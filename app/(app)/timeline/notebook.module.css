@@ -202,3 +202,33 @@
   .indexFoot { margin-top: auto; }
   .tabs a, .indexFoot a, .listTools :is(a,button), .paperActions :is(a,button) { min-height: 2.75rem; }
 }
+
+@media (min-width: 760px) {
+  :global([data-edition="shanjian"]) .month {
+    position: sticky;
+    z-index: 2;
+    inset-block-start: 0;
+    display: flex;
+    align-items: center;
+    min-block-size: 2.1rem;
+    margin-block: .85rem .2rem;
+    padding-inline: .42rem;
+    border-bottom: 1px solid var(--index-rule);
+    background: var(--index-texture), var(--directory);
+  }
+  :global([data-edition="shanjian"]) .monthGroup .row { scroll-margin-block-start: 2.35rem; }
+  :global([data-edition="shanjian"]) .row:hover {
+    box-shadow: inset 2px 0 currentColor;
+    background: color-mix(in srgb, var(--directory-active-ink) 9%, var(--directory-selected));
+  }
+  :global([data-edition="shanjian"]) .row:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+
+  :global([data-edition="shanjian"]) .indexFoot {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .45rem;
+  }
+}
