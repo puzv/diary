@@ -4,12 +4,14 @@ export type FoundEntry = {
   title: string;
   excerpt: string;
   mood: number | null;
+  tags?: string[];
 };
 
 export type SearchState = {
   phase: "idle" | "results" | "error";
   phrase: string;
   mood: string;
+  tag: string;
   entries: FoundEntry[];
   hasNewer: boolean;
   hasOlder: boolean;
@@ -17,7 +19,7 @@ export type SearchState = {
 };
 
 export const emptySearch: SearchState = {
-  phase: "idle", phrase: "", mood: "", entries: [], hasNewer: false, hasOlder: false, message: "",
+  phase: "idle", phrase: "", mood: "", tag: "", entries: [], hasNewer: false, hasOlder: false, message: "",
 };
 
 export type MemoryState = {

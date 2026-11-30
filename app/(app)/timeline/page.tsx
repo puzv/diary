@@ -6,8 +6,8 @@ import { AppearanceTrigger } from "@/components/appearance/appearance";
 import { NonMinimalControls } from "@/components/edition/edition";
 import { logoutAction } from "@/lib/actions/auth";
 import { requireUser } from "@/lib/auth";
-import { formatDiaryDate, formatUpdatedAt, isValidEntryDate, moodLabel } from "@/lib/entries";
-import { getNotebook } from "@/lib/notebook-data";
+import { formatDiaryDate, formatUpdatedAt, isValidEntryDate, moodLabel, todayInDiaryZone } from "@/lib/entries";
+import { getItemPhotos, getNotebook } from "@/lib/notebook-data";
 import type { NotebookData, NotebookTab } from "@/lib/notebook-types";
 import { solarTermOn } from "@/lib/solar-terms";
 import { NotebookDirectory } from "./notebook-directory";
@@ -46,12 +46,15 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
 
   const selectedIndex = data.rows.findIndex(item => item.selectedBody !== null);
   const selected = data.rows[selectedIndex];
+  const selectedPhotos = selected ? await getItemPhotos(user.id, selected.id) : [];
   const selectedMood = selected && moodLabel(selected.mood);
   const selectedTerm = selected?.date ? solarTermOn(selected.date) : null;
   const timestamp = selected?.selectedTimestamp?.toISOString();
   const characters = [...(selected?.selectedBody ?? "").replace(/\s/g, "")].length;
   const mobileReading = Boolean(requestedId && selected?.id === requestedId);
-  const rows = data.rows.map(({ id, kind, entryId, date, title, mood, favorite }) => ({ id, kind, entryId, date, title, mood, favorite }));
+  const rows = data.rows.map(({ id, kind, entryId, date, title, mood, tags, photoCount, favorite }) => ({
+    id, kind, entryId, date, title, mood, tags: tags ?? [], photoCount: photoCount ?? 0, favorite,
+  }));
   const [previous, next] = [rows[selectedIndex - 1], rows[selectedIndex + 1]].map(item =>
     item ? { title: item.title, href: timelineHref(tab, item.id, day) } : null);
 
@@ -73,7 +76,7 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
         </ViewTransition>
 
         <NotebookDirectory tab={tab} day={day} rows={rows} counts={data.counts} resume={data.resume} days={data.days}
-          initialDay={new Date().toISOString().slice(0, 10)}
+          initialDay={todayInDiaryZone()}
           selectedId={selected?.id || ""} mobileReading={mobileReading} />
 
         <section className={styles.reader} data-journal-reader aria-label={leafLabels[tab]}>
@@ -95,7 +98,8 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
                 tab={tab} day={day} body={selected.selectedBody ?? ""} characters={characters}
                 date={selected.date ? { value: selected.date, label: formatDiaryDate(selected.date) } : null}
                 timestamp={timestamp ? { value: timestamp, label: formatUpdatedAt(timestamp) } : null}
-                mood={selectedMood} solarTerm={selectedTerm?.name ?? null} previous={previous} next={next}
+                mood={selectedMood} solarTerm={selectedTerm?.name ?? null} tags={selected.tags ?? []}
+                photos={selectedPhotos} previous={previous} next={next}
               />
             ) : <NotebookEmpty tab={tab} day={day} />}
             <div data-appearance-outlet="" />

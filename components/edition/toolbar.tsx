@@ -12,6 +12,7 @@ const commands = [
   { label: "写今天", href: "/entries/new", keys: "write new xiejintian" },
   { label: "日记目录", href: "/timeline", keys: "home timeline mulu" },
   { label: "寻笺与回望", href: "/revisit", keys: "search find revisit memory xunjian huiwang 搜索" },
+  { label: "账号与岁时", href: "/account", keys: "account almanac backup export privacy password 账号 岁时 备份 导出 隐私锁 密码" },
   { label: "继续草稿", href: "/timeline?tab=drafts", keys: "drafts caogao" },
   { label: "查看收藏", href: "/timeline?tab=favorites", keys: "favorites shoucang" },
   { label: "打开回收站", href: "/timeline?tab=trash", keys: "trash huishouzhan" },
@@ -112,7 +113,12 @@ function MinimalToolbar() {
         <Link href="/revisit" data-minimal-desktop-link
           aria-current={pathname === "/revisit" ? "page" : undefined}>寻笺与回望</Link>
         <AppearanceTrigger />
-        <form action={logoutAction} className="logout-form"><button type="submit">退出登录</button></form>
+        <form action={logoutAction} className="logout-form">
+          <button type="submit">
+            <span data-minimal-desktop-only="">退出登录</span>
+            <span data-minimal-mobile-only="">退出</span>
+          </button>
+        </form>
       </div>
     </div>
   </nav>;

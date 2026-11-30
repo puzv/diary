@@ -7,14 +7,17 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import styles from "@/app/(app)/entries/new/writing-desk.module.css";
+import mediaStyles from "@/components/entry-media.module.css";
+import { compressImageFile, usePhotoAttachmentState } from "@/components/entry-media";
 import { useEdition } from "@/components/edition/edition";
 import type { EntryAction, EntryState } from "@/lib/entry-state";
 import { initialEntryState } from "@/lib/entry-state";
 import type { EntryView } from "@/lib/entry-view";
 
-import type { DraftView } from "@/lib/notebook-types";
+import type { DraftView, PhotoMeta } from "@/lib/notebook-types";
 import { saveDraftAction } from "@/lib/actions/drafts";
 import { currentSolarTerm } from "@/lib/solar-terms";
+import { MAX_TAGS, normalizeTag, parseTagsInput, serializeTags } from "@/lib/tags";
 import { EditorDraft } from "./editor-draft";
 import { MoodPicker } from "./mood-picker";
 import { isDesktopWidth, useDesktopWidth } from "./use-desktop-width";
@@ -43,6 +46,7 @@ type EntryFormProps = {
   scope: string;
   requestedId?: string | null;
   draft: DraftView | null;
+  initialPhotos?: PhotoMeta[];
   mode: "create" | "edit";
   action: EntryAction;
   entry?: EntryView;
@@ -58,6 +62,7 @@ function openEditor({ entry, ownerId, scope, requestedId = null, draft }: EntryF
       body: entry?.body ?? "",
       title: entry?.title ?? "",
       mood: String(entry?.mood ?? ""),
+      tags: serializeTags(entry?.tags ?? []),
     },
   }, saveDraftAction);
 }
@@ -76,7 +81,7 @@ export function EntryForm(props: EntryFormProps) {
   return <PaperEditor key={slot.key} {...props} editor={slot.editor} />;
 }
 
-function PaperEditor({ mode, action, entry, ownerId, editor }: EntryFormProps & { editor: EditorDraft }) {
+function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], editor }: EntryFormProps & { editor: EditorDraft }) {
   const router = useRouter();
   const { edition } = useEdition();
   const desktopWidth = useDesktopWidth();
@@ -85,13 +90,19 @@ function PaperEditor({ mode, action, entry, ownerId, editor }: EntryFormProps & 
   const isDesktop = desktopWidth && (edition === "shanjian" || edition === "minimal");
   const isEdit = mode === "edit";
   const current = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
-  const { date, body, title, mood } = current.fields;
-  const season = isDesktop && !isEdit ? currentSolarTerm(date) : null;
+  const { date, body, title, mood, tags } = current.fields;
+  const parsedTags = parseTagsInput(tags);
+  const season = (isDesktop || minimal) && !isEdit ? currentSolarTerm(date) : null;
   const seasonPrompt = season && season.date === date ? season.prompt : undefined;
   // Compare calendar dates at UTC midnight, not local instants that can straddle DST.
   const seasonNote = season && season.date !== date
     ? `${shanjianDesktop ? "· " : "时令 · "}${season.name}后第 ${(Date.parse(date) - Date.parse(season.date)) / 86_400_000} 天`
     : null;
+  const photoInput = useRef<HTMLInputElement>(null);
+  const tagInput = useRef<HTMLInputElement>(null);
+  const [tagDraft, setTagDraft] = useState("");
+  const [tagInputOpen, setTagInputOpen] = useState(false);
+  const { photos, setPhotos, uploading, setUploading, error: photoError, setError: setPhotoError } = usePhotoAttachmentState(initialPhotos);
   const submitting = useRef(false);
   const leaveDialog = useRef<HTMLDialogElement>(null);
   const destination = useRef<{ href: string; path: string } | null>(null);
@@ -104,11 +115,13 @@ function PaperEditor({ mode, action, entry, ownerId, editor }: EntryFormProps & 
         }
         const { id, revision, baseVersion } = editor.snapshot();
         data.set("editor_owner_id", ownerId);
-        if (id && revision > 0) {
+        if (id) {
           data.set("draft_id", id);
           data.set("draft_revision", String(revision));
         }
         if (baseVersion !== null) data.set("version", String(baseVersion));
+        data.set("tags", tags);
+        data.set("photos_json", JSON.stringify(photos.map(photo => ({ id: photo.id, caption: photo.caption }))));
         return await action(previous, data);
       } finally {
         submitting.current = false;
@@ -243,7 +256,7 @@ function PaperEditor({ mode, action, entry, ownerId, editor }: EntryFormProps & 
   const cleanIdleStatus = shanjianDesktop && current.status === "saved" && current.savedAt === null
     ? (isEdit && entry ? `第 ${entry.version} 版` : "")
     : undefined;
-  const draftStatus = cleanIdleStatus ?? (isDesktop ? draftLabels[current.status] : undefined) ?? current.message;
+  const draftStatus = cleanIdleStatus ?? (isDesktop || minimal ? draftLabels[current.status] : undefined) ?? current.message;
   const submitLabel = pending
     ? "正在保存…"
     : isEdit
@@ -255,7 +268,7 @@ function PaperEditor({ mode, action, entry, ownerId, editor }: EntryFormProps & 
       {body.length} / 50000
     </span>
   );
-  const savedTime = isDesktop && current.status === "saved" && current.savedAt !== null && (
+  const savedTime = (isDesktop || minimal) && current.status === "saved" && current.savedAt !== null && (
     <DraftSavedTime key={current.savedAt} savedAt={current.savedAt} />
   );
   const draftActions = (
@@ -291,12 +304,14 @@ function PaperEditor({ mode, action, entry, ownerId, editor }: EntryFormProps & 
       ) : null}
 
       <input type="hidden" name="editor_owner_id" value={ownerId} />
-      {current.id && current.revision > 0 && (
+      {current.id && (
         <>
           <input type="hidden" name="draft_id" value={current.id} />
           <input type="hidden" name="draft_revision" value={current.revision} />
         </>
       )}
+      <input type="hidden" name="tags" value={tags} />
+      <input type="hidden" name="photos_json" value={JSON.stringify(photos.map(photo => ({ id: photo.id, caption: photo.caption })))} />
 
       <div className="form-row">
         <div className="field">
@@ -327,11 +342,155 @@ function PaperEditor({ mode, action, entry, ownerId, editor }: EntryFormProps & 
           )}
           {!minimal && seasonNote && <p className={styles.seasonHint} id="entry-season-hint">{seasonNote}</p>}
         </div>
+        {minimal && seasonNote && <p data-minimal-season id="entry-season-hint">{seasonNote}</p>}
 
         <MoodPicker value={mood} disabled={disabled} error={fieldErrors.mood}
           onChange={value => editor.change("mood", value)} />
-        {minimal && seasonNote && <p data-minimal-season id="entry-season-hint">{seasonNote}</p>}
       </div>
+
+      <div className={mediaStyles.captureStrip} data-minimal-capture="">
+        <input
+          ref={photoInput}
+          type="file"
+          hidden
+          multiple
+          accept="image/*"
+          onChange={async event => {
+            const files = Array.from(event.currentTarget.files ?? []);
+            event.currentTarget.value = "";
+            if (!files.length) return;
+            setPhotoError("");
+            setUploading(true);
+            try {
+              const itemId = editor.ensureId();
+              let nextList = photos;
+              for (const file of files) {
+                if (nextList.length >= 3) break;
+                const compressed = await compressImageFile(file);
+                const payload = new FormData();
+                payload.set("itemId", itemId);
+                payload.set("file", compressed.blob, compressed.mimeType === "image/jpeg" ? "photo.jpg" : "photo.webp");
+                payload.set("width", String(compressed.width));
+                payload.set("height", String(compressed.height));
+                const response = await fetch("/api/photos", { method: "POST", body: payload });
+                const result = await response.json().catch(() => ({ ok: false, message: "附图上传失败。" }));
+                if (!response.ok || !result.ok || !result.photo) {
+                  throw new Error(result.message || "附图上传失败。");
+                }
+                nextList = [...nextList, result.photo];
+              }
+              setPhotos(nextList);
+            } catch (uploadError) {
+              setPhotoError(uploadError instanceof Error ? uploadError.message : "附图上传失败，请稍后重试。");
+            } finally {
+              setUploading(false);
+            }
+          }}
+        />
+        <button
+          type="button"
+          className={mediaStyles.captureButton}
+          disabled={disabled || uploading || photos.length >= 3}
+          onClick={() => photoInput.current?.click()}
+        >
+          {uploading ? "上传中…" : photos.length >= 3 ? "附图已达上限 (3/3)" : "+ 附图"}
+        </button>
+        <button
+          type="button"
+          className={mediaStyles.captureButton}
+          disabled={disabled || parsedTags.length >= MAX_TAGS}
+          onClick={() => {
+            setTagInputOpen(true);
+            queueMicrotask(() => tagInput.current?.focus());
+          }}
+        >
+          # 添加标签
+        </button>
+      </div>
+
+      {(parsedTags.length > 0 || tagInputOpen) && (
+        <div className={mediaStyles.tagEditor} data-minimal-tag-editor="">
+          {parsedTags.map(tag => (
+            <span key={tag} className={mediaStyles.editableTag}>
+              #{tag}
+              <button
+                type="button"
+                aria-label={`移除标签 ${tag}`}
+                disabled={disabled}
+                onClick={() => editor.change("tags", serializeTags(parsedTags.filter(item => item !== tag)))}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+          {tagInputOpen && parsedTags.length < MAX_TAGS && (
+            <span className={mediaStyles.tagInputForm}>
+              <input
+                ref={tagInput}
+                type="text"
+                className={mediaStyles.tagInput}
+                placeholder="输入标签后回车"
+                maxLength={28}
+                value={tagDraft}
+                disabled={disabled}
+                onChange={event => setTagDraft(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key !== "Enter" && event.key !== "," && event.key !== "，") return;
+                  if (event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  const nextTag = normalizeTag(tagDraft);
+                  if (nextTag && !parsedTags.includes(nextTag)) {
+                    editor.change("tags", serializeTags([...parsedTags, nextTag]));
+                  }
+                  setTagDraft("");
+                }}
+                onBlur={() => {
+                  const nextTag = normalizeTag(tagDraft);
+                  if (nextTag && !parsedTags.includes(nextTag)) {
+                    editor.change("tags", serializeTags([...parsedTags, nextTag]));
+                  }
+                  setTagDraft("");
+                  setTagInputOpen(false);
+                }}
+              />
+            </span>
+          )}
+        </div>
+      )}
+
+      {photoError && <p className={mediaStyles.captureStatus} role="alert">{photoError}</p>}
+
+      {photos.length > 0 && (
+        <div className={mediaStyles.photoList} data-minimal-photo-editor="">
+          {photos.map(photo => (
+            <div key={photo.id} className={mediaStyles.photoEditorCard}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/api/photos/${photo.id}`} alt={photo.caption || "附图预览"} width={photo.width} height={photo.height}
+                className={mediaStyles.photoThumb} />
+              <input
+                type="text"
+                className={mediaStyles.captionInput}
+                maxLength={200}
+                value={photo.caption}
+                placeholder="添加图注（如：窗外初晴 · 16:20）"
+                disabled={disabled}
+                onChange={event => {
+                  const value = event.target.value;
+                  setPhotos(prev => prev.map(item => item.id === photo.id ? { ...item, caption: value } : item));
+                }}
+              />
+              <button
+                type="button"
+                className={mediaStyles.removePhotoButton}
+                disabled={disabled}
+                onClick={() => setPhotos(prev => prev.filter(item => item.id !== photo.id))}
+              >
+                移除
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="field">
         <label className={minimal ? "sr-only" : "field-label"} htmlFor="entry-title">
@@ -419,17 +578,35 @@ function PaperEditor({ mode, action, entry, ownerId, editor }: EntryFormProps & 
           </div>
         )}
         <div className="form-actions">
-          <button type="submit" className="button-primary" disabled={disabled}>
-            {submitLabel}
-          </button>
-          <Link
-            href={cancelHref}
-            prefetch={true}
-            transitionTypes={cancelHref === "/timeline" ? ["return-journal"] : undefined}
-            className="text-link entry-cancel-link"
-          >
-            {minimal || (shanjianDesktop && isEdit) ? "取消" : "返回目录"}
-          </Link>
+          {minimal ? (
+            <>
+              <Link
+                href={cancelHref}
+                prefetch={true}
+                transitionTypes={cancelHref === "/timeline" ? ["return-journal"] : undefined}
+                className="text-link entry-cancel-link"
+              >
+                取消
+              </Link>
+              <button type="submit" className="button-primary" disabled={disabled}>
+                {submitLabel}
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="submit" className="button-primary" disabled={disabled}>
+                {submitLabel}
+              </button>
+              <Link
+                href={cancelHref}
+                prefetch={true}
+                transitionTypes={cancelHref === "/timeline" ? ["return-journal"] : undefined}
+                className="text-link entry-cancel-link"
+              >
+                {shanjianDesktop && isEdit ? "取消" : "返回目录"}
+              </Link>
+            </>
+          )}
         </div>
 
         {!minimal && (

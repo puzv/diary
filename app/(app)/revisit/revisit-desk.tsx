@@ -23,11 +23,13 @@ function EntryLink({ entry, minimal = false }: { entry: FoundEntry; minimal?: bo
     <Link href={`/entries/${entry.id}`} prefetch={false} className={styles.entry} data-revisit-entry={minimal ? "" : undefined}>
       <span className={styles.meta} data-revisit-date={minimal ? "" : undefined}>
         <time dateTime={entry.date}>{formatDiaryDate(entry.date)}</time>
-        {mood && <span>{mood}</span>}
+        {mood && <span>{" · "}{mood}</span>}
       </span>
       <strong>{entry.title}</strong>
       <span className={styles.excerpt} data-revisit-excerpt={minimal ? "" : undefined}>{entry.excerpt}</span>
-      <span className={styles.read} data-revisit-read={minimal ? "" : undefined} aria-hidden="true">阅读全文 →</span>
+      <span className={styles.read} data-revisit-read={minimal ? "" : undefined} aria-hidden="true">
+        {minimal ? "阅读" : "阅读全文 →"}
+      </span>
     </Link>
   );
 }
@@ -41,6 +43,7 @@ function PageTurn({ state, turn, action, pending }: {
       <input type="hidden" name="turn" value={turn} />
       <input type="hidden" name="phrase" value={state.phrase} />
       <input type="hidden" name="mood" value={state.mood} />
+      <input type="hidden" name="tag" value={state.tag} />
       <input type="hidden" name="cursorDate" value={cursor.date} />
       <input type="hidden" name="cursorId" value={cursor.id} />
       <button className={styles.textAction} disabled={pending}>{turn === "newer" ? "← 上一页" : "下一页 →"}</button>
@@ -48,18 +51,43 @@ function PageTurn({ state, turn, action, pending }: {
   );
 }
 
-function SearchPane({ owner, minimal }: { owner: string; minimal: boolean }) {
-  const [state, action, pending] = useActionState(searchJournal.bind(null, owner), emptySearch);
-  const [phrase, setPhrase] = useState("");
-  const [mood, setMood] = useState("");
+function SearchPane({
+  owner,
+  minimal,
+  availableTags,
+  memoryPreview,
+  initialSearch,
+}: {
+  owner: string;
+  minimal: boolean;
+  availableTags: string[];
+  memoryPreview: MemoryState | null;
+  initialSearch: SearchState;
+}) {
+  const [state, action, pending] = useActionState(searchJournal.bind(null, owner), initialSearch);
+  const [phrase, setPhrase] = useState(initialSearch.phrase);
+  const [mood, setMood] = useState(initialSearch.mood);
+  const [tag, setTag] = useState(initialSearch.tag);
   const output = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const tagInputRef = useRef<HTMLInputElement>(null);
+  const clearRef = useRef<HTMLButtonElement>(null);
+  const mounted = useRef(false);
+
   useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
     if (state.phase === "results") output.current?.focus();
   }, [state]);
+
   return (
     <>
-      <form action={action} className={styles.search}>
+      <form ref={formRef} action={action} className={styles.search}>
+        <input ref={tagInputRef} type="hidden" name="tag" value={tag} />
+        <button ref={clearRef} name="turn" value="clear" type="submit" hidden tabIndex={-1} aria-hidden="true" />
         <label htmlFor="revisit-phrase" className={minimal ? "sr-only" : undefined}>关键词</label>
         <div className={styles.queryLine} data-revisit-query={minimal ? "" : undefined}>
           <input id="revisit-phrase" ref={input} name="phrase" type="search" maxLength={120}
@@ -81,9 +109,33 @@ function SearchPane({ owner, minimal }: { owner: string; minimal: boolean }) {
             ))}
           </div>
         </fieldset>
-        {(phrase || mood || state.phase !== "idle") && (
+        {availableTags.length > 0 && (
+          <div data-revisit-tag-filters="">
+            {availableTags.map(item => (
+              <button
+                key={item}
+                type="button"
+                data-revisit-tag-chip=""
+                aria-pressed={tag === item}
+                onClick={() => {
+                  const next = tag === item ? "" : item;
+                  setTag(next);
+                  if (tagInputRef.current) tagInputRef.current.value = next;
+                  if (next || phrase.trim() || mood) {
+                    formRef.current?.requestSubmit();
+                  } else if (state.phase !== "idle" && clearRef.current) {
+                    formRef.current?.requestSubmit(clearRef.current);
+                  }
+                }}
+              >
+                #{item}
+              </button>
+            ))}
+          </div>
+        )}
+        {(phrase || mood || tag || state.phase !== "idle") && (
           <button name="turn" value="clear" type="submit" disabled={pending} className={styles.textAction}
-            onClick={() => { setPhrase(""); setMood(""); input.current?.focus(); }}>
+            onClick={() => { setPhrase(""); setMood(""); setTag(""); input.current?.focus(); }}>
             清除查找
           </button>
         )}
@@ -95,7 +147,7 @@ function SearchPane({ owner, minimal }: { owner: string; minimal: boolean }) {
             {state.entries.length ? `本页找到 ${state.entries.length} 篇` : state.message}
           </h2>
           {state.entries.length > 0 && (
-            <ol key={minimal ? JSON.stringify([state.phrase, state.mood, state.entries.map(entry => entry.id)]) : undefined}>
+            <ol key={minimal ? JSON.stringify([state.phrase, state.mood, state.tag, state.entries.map(entry => entry.id)]) : undefined}>
               {state.entries.map(entry => <li key={entry.id}><EntryLink entry={entry} minimal={minimal} /></li>)}
             </ol>
           )}
@@ -106,6 +158,13 @@ function SearchPane({ owner, minimal }: { owner: string; minimal: boolean }) {
             </nav>
           )}
         </section>
+      )}
+      {minimal && memoryPreview?.entry && (
+        <Link href={`/entries/${memoryPreview.entry.id}`} prefetch={false} data-revisit-memory-preview="">
+          <small>{memoryPreview.label} · {formatDiaryDate(memoryPreview.entry.date)}</small>
+          <strong>{memoryPreview.entry.title}</strong>
+          <span>{memoryPreview.entry.excerpt}</span>
+        </Link>
       )}
     </>
   );
@@ -194,7 +253,17 @@ function MinimalMemoryPane({ owner }: { owner: string }) {
   );
 }
 
-export function RevisitDesk({ owner }: { owner: string }) {
+export function RevisitDesk({
+  owner,
+  availableTags = [],
+  memoryPreview = null,
+  initialSearch = emptySearch,
+}: {
+  owner: string;
+  availableTags?: string[];
+  memoryPreview?: MemoryState | null;
+  initialSearch?: SearchState;
+}) {
   const { edition } = useEdition();
   const minimal = edition === "minimal";
   const [mode, setMode] = useState<"search" | "memory">("search");
@@ -202,11 +271,19 @@ export function RevisitDesk({ owner }: { owner: string }) {
     <div className={styles.sheet} data-revisit-sheet={minimal ? "" : undefined}>
       <div className={styles.modes} data-revisit-modes={minimal ? "" : undefined} role="group" aria-label="翻阅方式">
         <button type="button" aria-pressed={mode === "search"} aria-controls="revisit-search"
-          onClick={() => setMode("search")}>寻笺</button>
+          onClick={() => setMode("search")}>{minimal ? "查找" : "寻笺"}</button>
         <button type="button" aria-pressed={mode === "memory"} aria-controls="revisit-memory"
           onClick={() => setMode("memory")}>回望</button>
       </div>
-      <section id="revisit-search" hidden={mode !== "search"} aria-label="寻笺"><SearchPane owner={owner} minimal={minimal} /></section>
+      <section id="revisit-search" hidden={mode !== "search"} aria-label={minimal ? "查找" : "寻笺"}>
+        <SearchPane
+          owner={owner}
+          minimal={minimal}
+          availableTags={availableTags}
+          memoryPreview={memoryPreview}
+          initialSearch={initialSearch}
+        />
+      </section>
       <section id="revisit-memory" hidden={mode !== "memory"} aria-label="回望">
         {minimal ? <MinimalMemoryPane owner={owner} /> : <MemoryPane owner={owner} />}
       </section>

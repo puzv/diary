@@ -16,6 +16,21 @@ const notices: Record<NotebookOperation, string> = {
 async function changeItem(tx: Prisma.TransactionClient, ownerId: string, { id, kind, operation }: NotebookMutation) {
   const where = { id, ownerId };
   if (operation === "empty") {
+    const trashedEntries = await tx.entry.findMany({
+      where: { ownerId, deletedAt: { not: null } },
+      select: { id: true },
+    });
+    const trashedDrafts = await tx.entryDraft.findMany({
+      where: { ownerId, entryId: null, deletedAt: { not: null } },
+      select: { id: true },
+    });
+    const trashedIds = [
+      ...trashedEntries.map(item => item.id),
+      ...trashedDrafts.map(item => item.id),
+    ];
+    if (trashedIds.length) {
+      await tx.entryPhoto.deleteMany({ where: { ownerId, itemId: { in: trashedIds } } });
+    }
     await tx.entryDraft.deleteMany({ where: { ownerId, entryId: null, deletedAt: { not: null } } });
     await tx.entry.deleteMany({ where: { ownerId, deletedAt: { not: null } } });
     return true;
@@ -34,14 +49,22 @@ async function changeItem(tx: Prisma.TransactionClient, ownerId: string, { id, k
     })).count === 1;
   }
   if (kind === "entry") {
-    if (operation === "purge") return (await tx.entry.deleteMany({ where: { ...where, deletedAt: { not: null } } })).count === 1;
+    if (operation === "purge") {
+      const purged = (await tx.entry.deleteMany({ where: { ...where, deletedAt: { not: null } } })).count === 1;
+      if (purged) await tx.entryPhoto.deleteMany({ where: { ownerId, itemId: id } });
+      return purged;
+    }
     if (operation === "trash") return (await tx.$executeRaw`UPDATE entries SET deleted_at = now()
       WHERE id = ${id}::uuid AND owner_id = ${ownerId}::uuid AND deleted_at IS NULL`) === 1;
     if (operation === "restore") return (await tx.$executeRaw`UPDATE entries SET deleted_at = NULL
       WHERE id = ${id}::uuid AND owner_id = ${ownerId}::uuid AND deleted_at IS NOT NULL`) === 1;
   } else {
     const standalone = { ...where, entryId: null };
-    if (operation === "purge") return (await tx.entryDraft.deleteMany({ where: { ...standalone, deletedAt: { not: null } } })).count === 1;
+    if (operation === "purge") {
+      const purged = (await tx.entryDraft.deleteMany({ where: { ...standalone, deletedAt: { not: null } } })).count === 1;
+      if (purged) await tx.entryPhoto.deleteMany({ where: { ownerId, itemId: id } });
+      return purged;
+    }
     if (operation === "trash" || operation === "restore") {
       const trash = operation === "trash";
       return (await tx.entryDraft.updateMany({

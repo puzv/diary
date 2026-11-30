@@ -1,0 +1,250 @@
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 18px 0;
+}
+
+.tagChip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line, #e4e2dc);
+  background: var(--accent-wash, #f2f0eb);
+  color: var(--ink-soft, #55544f);
+  font: 400 12px / 18px var(--font-sans);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tagChip:hover,
+.tagChip:focus-visible {
+  color: var(--ink, #1c1c1a);
+  border-color: var(--line-strong, #cfccc4);
+}
+
+.figure {
+  display: grid;
+  gap: 6px;
+  margin: 18px 0;
+}
+
+.frameButton {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--line, #e4e2dc);
+  background: var(--accent-wash, #f2f0eb);
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.frameImage {
+  display: block;
+  width: 100%;
+  height: 196px;
+  object-fit: cover;
+}
+
+.caption {
+  color: var(--muted, #66645d);
+  font: 400 12px / 18px var(--font-sans);
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  width: min(92vw, 720px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 12px;
+  border: 1px solid var(--line, #e4e2dc);
+  background: var(--surface, #ffffff);
+  color: var(--ink, #1c1c1a);
+  box-shadow: 0 8px 32px rgb(28 28 26 / 12%);
+}
+
+.lightbox::backdrop {
+  background: rgb(28 28 26 / 45%);
+}
+
+.lightboxHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+}
+
+.lightboxHead p {
+  margin: 0;
+  color: var(--muted, #66645d);
+  font: 400 12px / 18px var(--font-sans);
+}
+
+.lightboxClose {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--ink, #1c1c1a);
+  font: 400 20px / 1 var(--font-sans);
+}
+
+.lightboxImage {
+  display: block;
+  width: 100%;
+  max-height: calc(100dvh - 110px);
+  object-fit: contain;
+  background: var(--accent-wash, #f2f0eb);
+}
+
+@media (min-width: 760px) {
+  .frameImage {
+    height: 280px;
+  }
+}
+
+/* Editor capture strip & attachments ------------------------------------- */
+.captureStrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.captureButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted, #66645d);
+  font: 400 12px / 18px var(--font-sans);
+}
+
+.captureButton:hover:not(:disabled),
+.captureButton:focus-visible:not(:disabled) {
+  color: var(--ink, #1c1c1a);
+}
+
+.captureButton:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+
+.tagEditor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.editableTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 6px 0 8px;
+  border: 1px solid var(--line, #e4e2dc);
+  background: var(--accent-wash, #f2f0eb);
+  color: var(--ink-soft, #55544f);
+  font: 400 12px / 18px var(--font-sans);
+}
+
+.editableTag button {
+  border: 0;
+  padding: 0 2px;
+  background: transparent;
+  color: var(--muted, #66645d);
+  font: inherit;
+  line-height: 1;
+}
+
+.editableTag button:hover {
+  color: var(--ink, #1c1c1a);
+}
+
+.tagInputForm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tagInput {
+  width: 112px;
+  min-height: 28px;
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong, #cfccc4);
+  background: transparent;
+  color: var(--ink, #1c1c1a);
+  font: 400 12px / 18px var(--font-sans);
+}
+
+.tagInput:focus {
+  outline: none;
+  border-bottom-color: var(--ink, #1c1c1a);
+}
+
+.photoList {
+  display: grid;
+  gap: 10px;
+}
+
+.photoEditorCard {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--line, #e4e2dc);
+  background: var(--surface, #ffffff);
+}
+
+.photoThumb {
+  width: 72px;
+  height: 52px;
+  object-fit: cover;
+  border: 1px solid var(--line, #e4e2dc);
+  background: var(--accent-wash, #f2f0eb);
+}
+
+.captionInput {
+  min-width: 0;
+  min-height: 32px;
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line, #e4e2dc);
+  background: transparent;
+  color: var(--ink, #1c1c1a);
+  font: 400 12px / 18px var(--font-sans);
+}
+
+.captionInput:focus {
+  outline: none;
+  border-bottom-color: var(--ink, #1c1c1a);
+}
+
+.removePhotoButton {
+  min-height: 32px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted, #66645d);
+  font: 400 12px / 18px var(--font-sans);
+}
+
+.removePhotoButton:hover {
+  color: var(--danger-ink, #a3402a);
+}
+
+.captureStatus {
+  margin: 0;
+  color: var(--danger-ink, #a3402a);
+  font: 400 12px / 18px var(--font-sans);
+}

@@ -234,7 +234,7 @@ export function AuthForm({ mode, action, next, enhanced = false, minimal = false
             用户名
           </label>
           {minimal ? <div data-minimal-auth-input>{usernameInput}</div> : usernameInput}
-          <p className="field-hint" id={`${id}-username-hint`}>
+          <p className={minimal && !isRegister ? "field-hint sr-only" : "field-hint"} id={`${id}-username-hint`}>
             {copy.usernameHint}
           </p>
           {usernameError ? (
@@ -273,7 +273,7 @@ export function AuthForm({ mode, action, next, enhanced = false, minimal = false
               });
             }}
           />
-          <p className="field-hint" id={`${id}-password-hint`}>
+          <p className={minimal && !isRegister ? "field-hint sr-only" : "field-hint"} id={`${id}-password-hint`}>
             {copy.passwordHint}
           </p>
           {passwordError ? (
@@ -343,10 +343,12 @@ export function AuthForm({ mode, action, next, enhanced = false, minimal = false
         {copy.switchText}
         {onSwitchMode ? (
           <button type="button" onClick={onSwitchMode} disabled={pending}>
-            {copy.switchLabel}
+            {minimal && !isRegister ? "创建账号" : copy.switchLabel}
           </button>
         ) : (
-          <Link href={authPageHref(copy.switchHref, next)}>{copy.switchLabel}</Link>
+          <Link href={authPageHref(copy.switchHref, next)}>
+            {minimal && !isRegister ? "创建账号" : copy.switchLabel}
+          </Link>
         )}
       </p>
     </>

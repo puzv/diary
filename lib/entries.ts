@@ -110,3 +110,12 @@ export function formatUpdatedAt(value: string): string {
     hour12: false,
   }).format(new Date(value));
 }
+
+export function todayInDiaryZone(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}

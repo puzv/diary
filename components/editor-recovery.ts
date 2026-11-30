@@ -19,13 +19,19 @@ export function isDraftId(id: unknown): id is string {
 
 function fieldsValid(fields: unknown): fields is DraftFields {
   if (!fields || typeof fields !== "object") return false;
+  const record = fields as Record<string, unknown>;
   return ["date", "title", "body", "mood"].every(
-    key => typeof (fields as Record<string, unknown>)[key] === "string",
-  );
+    key => typeof record[key] === "string",
+  ) && (record.tags === undefined || typeof record.tags === "string");
+}
+
+function normalizeFields(fields: DraftFields): DraftFields {
+  return { ...fields, tags: typeof fields.tags === "string" ? fields.tags : "" };
 }
 
 export function sameFields(a: DraftFields, b: DraftFields) {
-  return a.date === b.date && a.title === b.title && a.body === b.body && a.mood === b.mood;
+  return a.date === b.date && a.title === b.title && a.body === b.body && a.mood === b.mood &&
+    (a.tags ?? "") === (b.tags ?? "");
 }
 
 export function clearEditorRecovery(keepScope?: string) {
@@ -57,7 +63,11 @@ export function readPending(scope: string, id: string): PendingDraft | null {
       !(value.baseVersion === null || Number.isSafeInteger(value.baseVersion)) ||
       !Number.isSafeInteger(value.revision) || value.revision < 0 ||
       typeof value.writer !== "string") return null;
-    return value;
+    return {
+      ...value,
+      fields: normalizeFields(value.fields),
+      sending: value.sending ? normalizeFields(value.sending) : null,
+    };
   } catch { return null; }
 }
 

@@ -24,6 +24,7 @@ model User {
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   entries      Entry[]
   drafts       EntryDraft[]
+  photos       EntryPhoto[]
   sessions     Session[]
 
   @@map("users")
@@ -49,6 +50,7 @@ model Entry {
   title     String?   @db.VarChar(200)
   body      String    @db.Text
   mood      Int?      @db.SmallInt
+  tags      String[]  @default([])
   version   Int       @default(1)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -70,6 +72,7 @@ model EntryDraft {
   title       String    @db.VarChar(200)
   body        String    @db.Text
   mood        Int?      @db.SmallInt
+  tags        String[]  @default([])
   revision    Int       @default(autoincrement())
   baseVersion Int?      @map("base_version")
   deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
@@ -79,4 +82,21 @@ model EntryDraft {
 
   @@index([ownerId, updatedAt], map: "entry_drafts_owner_updated_idx")
   @@map("entry_drafts")
+}
+
+model EntryPhoto {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId   String   @map("owner_id") @db.Uuid
+  itemId    String   @map("item_id") @db.Uuid
+  mimeType  String   @map("mime_type") @db.VarChar(64)
+  data      Bytes    @db.ByteA
+  width     Int
+  height    Int
+  caption   String   @default("") @db.VarChar(200)
+  sortOrder Int      @default(0) @map("sort_order") @db.SmallInt
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, itemId, sortOrder], map: "entry_photos_owner_item_idx")
+  @@map("entry_photos")
 }

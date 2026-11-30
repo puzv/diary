@@ -14,6 +14,34 @@ import type { EntryState } from "@/lib/entry-state";
 
 import { isNotebookId } from "@/lib/notebook-data";
 import { lockNotebookItem } from "@/lib/notebook-write";
+import { parseTagsInput } from "@/lib/tags";
+
+type PhotoRef = { id: string; caption: string };
+
+function parsePhotosJson(raw: FormDataEntryValue | null): PhotoRef[] | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    const refs: PhotoRef[] = [];
+    const seen = new Set<string>();
+    for (const item of parsed) {
+      if (!item || typeof item !== "object") continue;
+      const id = String((item as Record<string, unknown>).id ?? "");
+      if (!isNotebookId(id) || seen.has(id)) continue;
+      seen.add(id);
+      const caption = String((item as Record<string, unknown>).caption ?? "")
+        .replace(/\u0000/g, "")
+        .trim()
+        .slice(0, 200);
+      refs.push({ id, caption });
+      if (refs.length >= 3) break;
+    }
+    return refs;
+  } catch {
+    return null;
+  }
+}
 
 type ParsedEntry =
   | {
@@ -22,6 +50,8 @@ type ParsedEntry =
       title: string | null;
       body: string;
       mood: Mood | null;
+      tags: string[];
+      photos: PhotoRef[] | null;
     }
   | {
       ok: false;
@@ -39,6 +69,8 @@ function parseEntryForm(formData: FormData): ParsedEntry {
   // editor count LF, including for the 50,000-character body limit.
   const body = String(formData.get("body") ?? "").replace(/\r\n/g, "\n");
   const rawMood = String(formData.get("mood") ?? "").trim();
+  const tags = parseTagsInput(String(formData.get("tags") ?? ""));
+  const photos = parsePhotosJson(formData.get("photos_json"));
   const fieldErrors: NonNullable<EntryState["fieldErrors"]> = {};
 
   if (!rawDate) {
@@ -85,6 +117,8 @@ function parseEntryForm(formData: FormData): ParsedEntry {
     title,
     body,
     mood,
+    tags,
+    photos,
   };
 }
 
@@ -104,7 +138,7 @@ async function publish(formData: FormData, editing: boolean): Promise<EntryState
   if (formData.has("editor_owner_id") && formData.get("editor_owner_id") !== user.id) {
     return { status: "error", message: "登录账号已切换，请重新打开日记。" };
   }
-  const data = { entryDate: toDatabaseDate(parsed.date), title: parsed.title, body: parsed.body, mood: parsed.mood };
+  const data = { entryDate: toDatabaseDate(parsed.date), title: parsed.title, body: parsed.body, mood: parsed.mood, tags: parsed.tags };
   try {
     const saved = await prisma.$transaction(async tx => {
       await lockNotebookItem(tx, id);
@@ -131,6 +165,22 @@ async function publish(formData: FormData, editing: boolean): Promise<EntryState
         }
         if (!draft && revision > 0) return false;
         await tx.entry.create({ data: { ...data, id, ownerId: user.id } });
+      }
+      if (parsed.photos !== null) {
+        const keptIds = parsed.photos.map(photo => photo.id);
+        await tx.entryPhoto.deleteMany({
+          where: {
+            ownerId: user.id,
+            itemId: id,
+            ...(keptIds.length ? { id: { notIn: keptIds } } : {}),
+          },
+        });
+        for (const [index, photo] of parsed.photos.entries()) {
+          await tx.entryPhoto.updateMany({
+            where: { id: photo.id, ownerId: user.id, itemId: id },
+            data: { caption: photo.caption, sortOrder: index },
+          });
+        }
       }
       if (draft) await tx.entryDraft.delete({ where: { id } });
       return true;
