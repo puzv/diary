@@ -1,5 +1,13 @@
 export type NotebookTab = "all" | "drafts" | "favorites" | "trash";
 
+export type PhotoMeta = {
+  id: string;
+  width: number;
+  height: number;
+  caption: string;
+  sortOrder: number;
+};
+
 export type NotebookItem = {
   id: string;
   kind: "entry" | "draft";
@@ -8,6 +16,8 @@ export type NotebookItem = {
   title: string;
   excerpt: string;
   mood: number | null;
+  tags: string[];
+  photoCount: number;
   favorite: boolean;
   hasDraft: boolean;
   selectedBody: string | null;
@@ -22,7 +32,7 @@ export type NotebookData = {
   days: Record<string, number>;
 };
 
-export type DraftFields = { date: string; title: string; body: string; mood: string };
+export type DraftFields = { date: string; title: string; body: string; mood: string; tags: string };
 export type DraftView = {
   id: string;
   entryId: string | null;

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSyncExternalStore, type CSSProperties } from "react";
 
+import { useEdition } from "@/components/edition/edition";
 import { monthLabel } from "./notebook-calendar";
 import { timelineHref } from "./notebook-links";
 import styles from "./mobile-journal-month.module.css";
@@ -32,6 +33,7 @@ type Props = {
 };
 
 export function MobileJournalMonth({ days, initialDay, latest, onOpenMonth }: Props) {
+  const { edition } = useEdition();
   const today = useSyncExternalStore(subscribeToDay, localDay, () => initialDay);
   const month = today.slice(0, 7);
   const end = new Date(month + "-01T00:00:00Z");
@@ -42,6 +44,30 @@ export function MobileJournalMonth({ days, initialDay, latest, onOpenMonth }: Pr
   });
   const recorded = dates.filter(day => day.count > 0).length;
   const entries = dates.reduce((sum, day) => sum + day.count, 0);
+
+  if (edition === "minimal") {
+    return (
+      <section className={styles.overview} data-mobile-journal="" data-minimal-mobile-overview="" aria-labelledby="mobile-journal-title">
+        <header className={styles.masthead}>
+          <h1 id="mobile-journal-title">我的日记</h1>
+        </header>
+        <p data-minimal-overview-stats="">
+          本月已记录 {recorded} 天 · {entries} 篇日记
+        </p>
+        <div data-minimal-overview-cta="">
+          <Link className="button-primary" href="/entries/new" transitionTypes={["write-journal"]}>
+            {latest ? "写今天" : "写下第一篇"}
+          </Link>
+        </div>
+        <div data-minimal-overview-links="">
+          <button data-day-control="" type="button" aria-haspopup="dialog" onClick={event => onOpenMonth(event.currentTarget, month)}>
+            按月翻阅
+          </button>
+          <Link href="/revisit">寻笺与回望</Link>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className={styles.overview} data-mobile-journal="" aria-labelledby="mobile-journal-title">

@@ -130,13 +130,7 @@ export class EditorDraft {
 
   change(name: keyof DraftFields, value: string) {
     if (["loading", "missing"].includes(this.state.status)) return;
-    if (!this.state.id) {
-      const id = crypto.randomUUID();
-      const url = new URL(window.location.href);
-      url.searchParams.set("draft", id);
-      window.history.replaceState(null, "", url);
-      this.update({ id });
-    }
+    this.ensureId();
     this.dirty = true;
     const conflicted = this.state.status === "conflict";
     this.update({
@@ -145,6 +139,16 @@ export class EditorDraft {
     });
     this.backUp();
     if (!conflicted) this.schedule();
+  }
+
+  ensureId(): string {
+    if (this.state.id) return this.state.id;
+    const id = crypto.randomUUID();
+    const url = new URL(window.location.href);
+    url.searchParams.set("draft", id);
+    window.history.replaceState(null, "", url);
+    this.update({ id });
+    return id;
   }
 
   private schedule() {

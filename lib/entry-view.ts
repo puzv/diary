@@ -13,6 +13,7 @@ export type EntryView = {
   title: string | null;
   body: string;
   mood: Mood | null;
+  tags: string[];
   version: number;
   created_at: string;
   updated_at: string;
@@ -27,6 +28,7 @@ export function toEntryView(entry: Entry): EntryView {
     title: entry.title,
     body: entry.body,
     mood: entry.mood !== null && isMood(entry.mood) ? entry.mood : null,
+    tags: entry.tags ?? [],
     version: entry.version,
     created_at: entry.createdAt.toISOString(),
     updated_at: entry.updatedAt.toISOString(),

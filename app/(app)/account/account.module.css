@@ -1,0 +1,233 @@
+.page {
+  width: 100%;
+  max-width: var(--m-writing-width, 680px);
+  margin: 0 auto;
+  padding: 16px 0 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  color: var(--ink, #1c1c1a);
+  font-family: var(--font-sans);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 22px;
+  color: var(--muted, #66645d);
+  font: 400 14px / 22px var(--font-sans);
+  text-decoration: none;
+}
+
+.back:hover,
+.back:focus-visible {
+  color: var(--ink, #1c1c1a);
+}
+
+.title {
+  margin: 0;
+  color: var(--ink, #1c1c1a);
+  font: 400 28px / 37px var(--journal-title-font, var(--font-serif));
+}
+
+.almanac {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line, #e4e2dc);
+}
+
+.sectionLabel {
+  margin: 0;
+  color: var(--muted, #66645d);
+  font: 400 12px / 18px var(--font-sans);
+}
+
+.metricRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.metricValue {
+  color: var(--ink, #1c1c1a);
+  font: 300 56px / 56px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.metricSummary {
+  color: var(--m-ink-2, var(--muted, #55544f));
+  font: 400 14px / 22px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  height: 6px;
+}
+
+.barSegment0 { background: var(--m-ink, var(--accent, #1c1c1a)); }
+.barSegment1 { background: var(--m-mark, #b5562f); }
+.barSegment2 { background: var(--m-ink-3, #66645d); }
+.barSegment3 { background: var(--m-line-strong, #cfccc4); }
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line, #e4e2dc);
+}
+
+.rowCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rowTitle {
+  color: var(--ink, #1c1c1a);
+  font: 400 15px / 22px var(--font-sans);
+}
+
+.rowSub {
+  color: var(--muted, #66645d);
+  font: 400 12px / 18px var(--font-sans);
+}
+
+.rowAction {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--m-ink-2, var(--muted, #55544f));
+  font: 400 13px / 19px var(--font-sans);
+  text-decoration: none;
+}
+
+.rowAction:hover,
+.rowAction:focus-visible {
+  color: var(--ink, #1c1c1a);
+}
+
+.footnote {
+  margin: 4px 0 0;
+  color: var(--muted, #66645d);
+  font: 400 12px / 18px var(--font-sans);
+}
+
+.toggle {
+  flex: none;
+  display: flex;
+  align-items: center;
+  width: 34px;
+  height: 20px;
+  padding: 3px;
+  border: 0;
+  background: var(--line-strong, #cfccc4);
+  justify-content: flex-start;
+  transition: background-color 160ms ease;
+}
+
+.toggle[aria-checked="true"] {
+  background: var(--m-ink, var(--accent, #1c1c1a));
+  justify-content: flex-end;
+}
+
+.thumb {
+  width: 14px;
+  height: 14px;
+  background: var(--surface, #ffffff);
+}
+
+.subPanel {
+  display: grid;
+  gap: 14px;
+  padding: 14px 0 18px;
+  border-bottom: 1px solid var(--line, #e4e2dc);
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+}
+
+.field label {
+  color: var(--muted, #66645d);
+  font: 400 12px / 18px var(--font-sans);
+}
+
+.field input {
+  min-height: 40px;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong, #cfccc4);
+  background: transparent;
+  color: var(--ink, #1c1c1a);
+  font: 400 15px / 22px var(--font-sans);
+}
+
+.field input:focus {
+  outline: none;
+  border-bottom-color: var(--ink, #1c1c1a);
+}
+
+.checkboxRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--m-ink-2, var(--muted, #55544f));
+  font: 400 13px / 19px var(--font-sans);
+}
+
+.panelActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.cancelBtn {
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted, #66645d);
+  font: 400 13px / 19px var(--font-sans);
+}
+
+.submitBtn {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  background: var(--m-accent, var(--accent, #1c1c1a));
+  color: var(--m-accent-ink, var(--accent-ink, #faf9f6));
+  font: 400 13px / 19px var(--font-sans);
+}
+
+.errorText {
+  margin: 0;
+  color: var(--danger-ink, #a3402a);
+  font: 400 12px / 18px var(--font-sans);
+}
+
+.successText {
+  margin: 0;
+  color: var(--ink, #1c1c1a);
+  font: 400 12px / 18px var(--font-sans);
+}

@@ -7,8 +7,13 @@ import { isMood, isValidEntryDate } from "@/lib/entries";
 import { isNotebookId } from "@/lib/notebook-data";
 import type { DraftResult, SaveDraftInput } from "@/lib/notebook-types";
 import { lockNotebookItem } from "@/lib/notebook-write";
+import { parseTagsInput } from "@/lib/tags";
 
 const stale: DraftResult = { ok: false, conflict: true, message: "草稿已在其他页面更改，请保留当前文字并重新打开。" };
+
+function sameStringArray(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
 
 export async function saveDraftAction(input: SaveDraftInput): Promise<DraftResult> {
   const { prisma, user } = await requireUser();
@@ -19,12 +24,14 @@ export async function saveDraftAction(input: SaveDraftInput): Promise<DraftResul
   if (!fields || typeof fields.title !== "string" || fields.title.length > 200 ||
       typeof fields.body !== "string" || fields.body.length > 50000 || typeof fields.date !== "string" ||
       (fields.date !== "" && !isValidEntryDate(fields.date)) || typeof fields.mood !== "string" ||
-      (fields.mood !== "" && !isMood(Number(fields.mood)))) {
-    return { ok: false, message: "草稿的日期、字数或情绪无效，请检查后重试。" };
+      (fields.mood !== "" && !isMood(Number(fields.mood))) ||
+      (fields.tags !== undefined && (typeof fields.tags !== "string" || fields.tags.length > 400))) {
+    return { ok: false, message: "草稿的日期、字数、情绪或标签无效，请检查后重试。" };
   }
+  const tags = parseTagsInput(fields.tags ?? "");
   const data = {
     entryDate: fields.date ? new Date(fields.date + "T00:00:00Z") : null,
-    title: fields.title, body: fields.body, mood: fields.mood ? Number(fields.mood) : null,
+    title: fields.title, body: fields.body, mood: fields.mood ? Number(fields.mood) : null, tags,
   };
   try {
     const result = await prisma.$transaction<DraftResult>(async tx => {
@@ -35,11 +42,12 @@ export async function saveDraftAction(input: SaveDraftInput): Promise<DraftResul
       if (current) {
         if (current.ownerId !== user.id || current.deletedAt || current.entryId !== entryId || current.baseVersion !== baseVersion) return stale;
         if (current.title === data.title && current.body === data.body && current.mood === data.mood &&
+            sameStringArray(current.tags ?? [], data.tags) &&
             current.entryDate?.getTime() === data.entryDate?.getTime()) return { ok: true, revision: current.revision };
         if (current.revision !== revision) return stale;
         const [updated] = await tx.$queryRaw<{revision: number}[]>`
           UPDATE entry_drafts SET title = ${data.title}, body = ${data.body}, mood = ${data.mood}::smallint,
-            entry_date = ${data.entryDate}::date, revision = nextval('entry_draft_revision_seq'), updated_at = now()
+            tags = ${data.tags}::text[], entry_date = ${data.entryDate}::date, revision = nextval('entry_draft_revision_seq'), updated_at = now()
           WHERE id = ${id}::uuid AND owner_id = ${user.id}::uuid AND revision = ${revision} AND deleted_at IS NULL RETURNING revision`;
         return updated ? { ok: true, revision: updated.revision } : stale;
       }

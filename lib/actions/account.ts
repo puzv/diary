@@ -1,0 +1,86 @@
+"use server";
+
+import { cookies } from "next/headers";
+
+import {
+  digestSessionToken,
+  hashPassword,
+  passwordValidationMessage,
+  requireUser,
+  SESSION_COOKIE_NAME,
+  verifyPassword,
+} from "@/lib/auth";
+import { confirmPasswordValidationMessage } from "@/lib/auth-rules";
+
+export type ChangePasswordState = {
+  status: "idle" | "error" | "success";
+  message?: string;
+  fieldErrors?: {
+    currentPassword?: string;
+    newPassword?: string;
+    confirmPassword?: string;
+  };
+};
+
+export async function changePasswordAction(
+  _previousState: ChangePasswordState,
+  formData: FormData,
+): Promise<ChangePasswordState> {
+  const { prisma, user } = await requireUser();
+  const currentPassword = String(formData.get("currentPassword") ?? "");
+  const newPassword = String(formData.get("newPassword") ?? "");
+  const confirmPassword = String(formData.get("confirmPassword") ?? "");
+  const fieldErrors: NonNullable<ChangePasswordState["fieldErrors"]> = {};
+
+  if (!currentPassword) {
+    fieldErrors.currentPassword = "请输入当前登录密码。";
+  }
+
+  const newError = passwordValidationMessage(newPassword);
+  if (newError) {
+    fieldErrors.newPassword = newError;
+  }
+
+  const confirmError = confirmPasswordValidationMessage(newPassword, confirmPassword);
+  if (confirmError) {
+    fieldErrors.confirmPassword = confirmError;
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return { status: "error", fieldErrors };
+  }
+
+  const account = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { passwordHash: true },
+  });
+
+  if (!account?.passwordHash || !(await verifyPassword(currentPassword, account.passwordHash))) {
+    return {
+      status: "error",
+      fieldErrors: { currentPassword: "当前密码不正确。" },
+    };
+  }
+
+  const nextHash = await hashPassword(newPassword);
+  const currentToken = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+  const currentDigest = currentToken ? digestSessionToken(currentToken) : null;
+
+  try {
+    await prisma.$transaction(async tx => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash: nextHash },
+      });
+      await tx.session.deleteMany({
+        where: {
+          userId: user.id,
+          ...(currentDigest ? { NOT: { tokenDigest: currentDigest } } : {}),
+        },
+      });
+    });
+    return { status: "success", message: "登录密码已更新。" };
+  } catch {
+    return { status: "error", message: "密码暂时没有更新成功，请稍后再试。" };
+  }
+}

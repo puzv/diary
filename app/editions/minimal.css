@@ -44,7 +44,7 @@ html[data-edition="minimal"] {
   --m-gutter: clamp(24px, 5vw, 64px);
   --m-bar-size: 56px;
   --m-writing-width: 680px;
-  --m-writing-gutter: clamp(var(--m-space-16), 3vw, var(--m-space-48));
+  --m-writing-gutter: clamp(var(--m-space-24), 4vw, var(--m-space-48));
 
   --m-ease: cubic-bezier(.2,.7,.2,1);
   --m-fast: 160ms;
@@ -203,7 +203,7 @@ html[data-edition="minimal"] [data-minimal-auth-stage] .field-control {
   color: var(--m-ink);
   background: transparent;
   box-shadow: none;
-  font-size: 1rem;
+  font-size: var(--m-text-17);
 }
 
 html[data-edition="minimal"] [data-minimal-auth-stage] .auth-password-control {
@@ -282,6 +282,7 @@ html[data-edition="minimal"] [data-minimal-auth-stage] .auth-switch :is(a, butto
   min-height: 44px;
   display: inline-flex;
   align-items: center;
+  color: var(--m-ink);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -919,26 +920,70 @@ html[data-edition="minimal"] [data-minimal-calendar]::backdrop {
   background: rgb(28 28 26 / 15%);
 }
 
+html[data-edition="minimal"] [data-minimal-calendar] > header {
+  min-height: 22px;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
 html[data-edition="minimal"] [data-minimal-calendar] > header h2 {
   color: var(--m-ink);
   font: 400 var(--m-text-14)/1.4 var(--m-sans);
+  letter-spacing: 0;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--m-space-8);
+  padding: 4px 0;
 }
 
 html[data-edition="minimal"] [data-minimal-calendar] h3 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--m-space-8);
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  margin: 0;
+  color: var(--m-ink);
+  font: 400 var(--m-text-20)/28px var(--journal-title-font, var(--m-serif));
 }
 
-html[data-edition="minimal"] [data-minimal-calendar] h3 > span:last-child {
-  font-size: var(--m-text-20);
-  letter-spacing: 0;
+html[data-edition="minimal"] [data-minimal-calendar] > div > div {
+  display: contents;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] > div > div button {
+  grid-row: 1;
+  width: auto;
+  min-height: 36px;
+  height: auto;
+  padding: 0;
+  color: var(--m-ink-3);
+  font: 400 var(--m-text-13)/19px var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] > div > div button:first-child {
+  grid-column: 1;
+  justify-self: start;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] > div > div button:last-child {
+  grid-column: 3;
+  justify-self: end;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] > div > div button::before {
+  content: none;
 }
 
 html[data-edition="minimal"] [data-minimal-calendar] :is(th, td) {
   color: var(--m-ink-3);
   font: 400 var(--m-text-13)/1.25 var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] thead {
+  border-block: 0;
 }
 
 html[data-edition="minimal"] [data-minimal-calendar] tbody tr {
@@ -948,22 +993,24 @@ html[data-edition="minimal"] [data-minimal-calendar] tbody tr {
 html[data-edition="minimal"] [data-minimal-calendar] td > :is(a, time) {
   display: grid;
   min-height: 44px;
-  grid-template-rows: 28px;
+  grid-template-rows: 26px;
   align-content: center;
   justify-items: center;
 }
 
 html[data-edition="minimal"] [data-minimal-calendar] [data-solar-terms] td > :is(a, time) {
-  grid-template-rows: 28px 12px;
+  grid-template-rows: 26px 14px;
+  row-gap: 3px;
 }
 
 html[data-edition="minimal"] [data-minimal-calendar] [data-day] > [data-minimal-calendar-term] {
-  margin-top: 6px;
+  margin-top: 2px;
 }
 
 html[data-edition="minimal"] [data-minimal-calendar] :is([data-day] > span:first-child, [data-minimal-calendar-number]) {
   display: grid;
-  width: min(28px, 100%);
+  width: 26px;
+  height: 26px;
   min-height: 0;
   place-items: center;
   font-weight: 400;
@@ -1007,10 +1054,15 @@ html[data-edition="minimal"] [data-minimal-calendar] [data-day][aria-current="da
   background: var(--m-ink);
 }
 
-html[data-edition="minimal"] [data-minimal-calendar-term] {
+html[data-edition="minimal"] [data-minimal-calendar] [data-minimal-calendar-term] {
   color: var(--m-ink-3);
-  font-size: .6875rem;
+  font-size: var(--m-text-12);
+  line-height: 14px;
   white-space: nowrap;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] [data-minimal-calendar-term][data-minimal-term-mark] {
+  color: var(--m-mark);
 }
 
 html[data-edition="minimal"] [data-minimal-meta],
@@ -1020,6 +1072,13 @@ html[data-edition="minimal"] [data-minimal-meta] time {
   letter-spacing: .04em;
 }
 
+html[data-edition="minimal"] [data-minimal-meta] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--m-space-12);
+}
+
 html[data-edition="minimal"] [data-minimal-meta] [data-notebook-bookmark] {
   flex: none;
   color: var(--m-ink-2);
@@ -1027,7 +1086,79 @@ html[data-edition="minimal"] [data-minimal-meta] [data-notebook-bookmark] {
 }
 
 html[data-edition="minimal"] [data-minimal-meta] [aria-pressed="true"] {
-  --m-link-ink: var(--m-ink);
+  --m-link-ink: var(--m-mark);
+  color: var(--m-mark);
+}
+
+html[data-edition="minimal"] .app-shell [data-journal-reader] [data-minimal-reading] {
+  max-width: 640px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  color: var(--m-ink);
+}
+
+html[data-edition="minimal"] .app-shell [data-minimal-reading]:not([data-revisit-leaf]) [data-notebook-reading-title] {
+  margin: var(--m-space-16) 0 var(--m-space-24);
+  font: 400 clamp(1.75rem, 3.2vw, var(--m-text-40))/1.3 var(--journal-title-font, var(--m-serif));
+}
+
+html[data-edition="minimal"] [data-minimal-paragraph-break] {
+  display: none;
+}
+
+html[data-edition="minimal"] [data-minimal-reading] .journal-prose > p:not(:first-child) {
+  margin-block-start: 1em;
+}
+
+html[data-edition="minimal"] [data-minimal-reading-note] {
+  display: block;
+  margin-block-start: var(--m-space-24);
+  color: var(--m-ink-3);
+  font-size: var(--m-text-12);
+}
+
+html[data-edition="minimal"] [data-minimal-reading-actions] {
+  gap: 0 var(--m-space-12);
+  margin-top: var(--m-space-16);
+  padding-top: var(--m-space-4);
+  border-top: var(--m-stroke) solid var(--m-line);
+  font-size: var(--m-text-14);
+}
+
+html[data-edition="minimal"] [data-minimal-reading-actions] :is(a, button) + :is(a, button)::before {
+  margin-inline-end: var(--m-space-12);
+  color: var(--m-ink-3);
+  content: "·" / "";
+}
+
+html[data-edition="minimal"] [data-minimal-page-turns] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--m-space-16);
+  margin-block-start: var(--m-space-24);
+}
+
+html[data-edition="minimal"] [data-minimal-page-turns] a {
+  display: grid;
+  align-content: start;
+  gap: var(--m-space-4);
+  padding-block: var(--m-space-8);
+  color: var(--m-ink-2);
+}
+
+html[data-edition="minimal"] [data-minimal-page-turns] [rel="next"] {
+  grid-column: 2;
+  text-align: end;
+}
+
+html[data-edition="minimal"] [data-minimal-page-turns] span {
+  color: var(--m-ink-3);
+  font-size: var(--m-text-12);
+}
+
+html[data-edition="minimal"] [data-minimal-page-turns] strong {
+  font-weight: 400;
 }
 
 /* 回望：与写作共用 680px 纸面宽度，不保留外层卡片。 */
@@ -1036,7 +1167,7 @@ html[data-edition="minimal"] [data-revisit-desk] {
   padding-block: 0 var(--m-space-48);
 }
 
-html[data-edition="minimal"] .app-shell .page-shell:has([data-revisit-desk]) {
+html[data-edition="minimal"] .app-shell .page-shell:has([data-revisit-desk], [data-account-page]) {
   padding-block-start: 0;
   padding-inline: max(var(--m-writing-gutter), env(safe-area-inset-left)) max(var(--m-writing-gutter), env(safe-area-inset-right));
 }
@@ -1122,6 +1253,55 @@ html[data-edition="minimal"] [data-revisit-options] span {
 html[data-edition="minimal"] [data-revisit-options] input:checked + span {
   color: var(--m-ink);
   font-weight: 400;
+}
+
+html[data-edition="minimal"] [data-revisit-tag-filters] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-space-8);
+  margin-block: var(--m-space-12);
+}
+
+html[data-edition="minimal"] [data-revisit-tag-chip] {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 var(--m-space-8);
+  border: var(--m-stroke) solid var(--m-line);
+  background: var(--m-hover);
+  color: var(--m-ink-2);
+  font: 400 var(--m-text-12)/18px var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-revisit-tag-chip][aria-pressed="true"] {
+  border-color: var(--m-ink);
+  color: var(--m-ink);
+  background: var(--m-select);
+}
+
+html[data-edition="minimal"] [data-revisit-memory-preview] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: var(--m-space-24);
+  padding-top: var(--m-space-16);
+  border-top: var(--m-stroke) solid var(--m-line);
+  text-decoration: none;
+}
+
+html[data-edition="minimal"] [data-revisit-memory-preview] small {
+  color: var(--m-mark);
+  font: 400 var(--m-text-12)/18px var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-revisit-memory-preview] strong {
+  color: var(--m-ink);
+  font: 400 var(--m-text-20)/28px var(--journal-title-font, var(--m-serif));
+}
+
+html[data-edition="minimal"] [data-revisit-memory-preview] span {
+  color: var(--m-ink-2);
+  font: 400 var(--m-text-14)/22px var(--m-sans);
 }
 
 html[data-edition="minimal"] .app-shell [data-revisit-desk] button[type="submit"]:not([name]),
@@ -1269,7 +1449,7 @@ html[data-edition="minimal"] [data-minimal-appearance] footer {
 
 /* 文字链接与等价操作；页签、日历日期和主按钮保留各自的控件样式。 */
 html[data-edition="minimal"] :is(.app-shell, [data-minimal-auth-stage]) :is(
-  a:not(:where([data-entry], [data-notebook-tab], [data-day], [data-revisit-entry], .button-primary, [data-mobile-journal] nav a[href="/entries/new"], [data-minimal-page-turns] > a)),
+  a:not(:where([data-entry], [data-notebook-tab], [data-day], [data-revisit-entry], .button-primary, [data-mobile-journal] nav a[href="/entries/new"], [data-minimal-page-turns] > a, [data-minimal-resume], [data-minimal-tags] > a, [data-revisit-memory-preview])),
   .auth-switch button, [data-minimal-nav] button, [data-minimal-writing-tools] button,
   [data-journal-directory] button[data-day-control], [data-minimal-reading-actions] button,
   [data-notebook-bookmark], [data-revisit-desk] button[name="turn"], [data-revisit-results] nav button,
@@ -1316,7 +1496,7 @@ html[data-edition="minimal"] :is([data-minimal-writing-tools] a, [data-minimal-r
   --m-link-ink: var(--m-ink-3);
 }
 
-html[data-edition="minimal"] [data-minimal-nav] :is([data-minimal-wordmark], [aria-current="page"], [aria-expanded="true"]) {
+html[data-edition="minimal"] :is([data-minimal-nav] :is([data-minimal-wordmark], [aria-current="page"], [aria-expanded="true"]), [data-minimal-auth-stage] .auth-switch :is(a, button)) {
   --m-link-ink: var(--m-ink);
 }
 
@@ -1371,31 +1551,66 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
     gap: var(--m-space-24);
   }
 
-  html[data-edition="minimal"] .app-shell:has([data-desktop-journal]) {
+  html[data-edition="minimal"] .app-shell:has([data-desktop-journal]:not([data-minimal-entry-detail])) {
     display: grid;
     height: 100dvh;
     grid-template-rows: auto minmax(0, 1fr);
     overflow: clip;
   }
 
-  html[data-edition="minimal"] .app-shell .page-shell:has([data-desktop-journal]) {
+  html[data-edition="minimal"] .app-shell .page-shell:has([data-desktop-journal]:not([data-minimal-entry-detail])) {
     padding-block: 0;
   }
 
-  html[data-edition="minimal"] [data-desktop-journal],
-  html[data-edition="minimal"] [data-desktop-journal] > [data-mobile-view] {
+  html[data-edition="minimal"] .app-shell .page-shell:has([data-minimal-entry-detail]) {
+    padding-block-start: 0;
+    padding-inline: max(var(--m-writing-gutter), env(safe-area-inset-left)) max(var(--m-writing-gutter), env(safe-area-inset-right));
+  }
+
+  html[data-edition="minimal"] [data-desktop-journal]:not([data-minimal-entry-detail]),
+  html[data-edition="minimal"] [data-desktop-journal]:not([data-minimal-entry-detail]) > [data-mobile-view] {
     height: 100%;
     min-height: 0;
   }
 
-  html[data-edition="minimal"] [data-desktop-journal] > [data-mobile-view] {
+  html[data-edition="minimal"] [data-desktop-journal]:not([data-minimal-entry-detail]) > [data-mobile-view] {
     grid-template-columns: 300px minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     font-family: var(--m-sans);
   }
 
-  html[data-edition="minimal"] [data-desktop-journal] :is([data-journal-cover], [data-minimal-mobile-only]),
-  html[data-edition="minimal"] [data-journal-reader] > :has(> [data-notebook-back]) {
+  html[data-edition="minimal"] [data-minimal-entry-detail] > [data-mobile-view] {
+    display: block;
+    height: auto;
+  }
+
+  html[data-edition="minimal"] [data-minimal-entry-detail] [data-journal-reader] {
+    max-width: var(--m-writing-width);
+    margin-inline: auto;
+    padding: var(--m-space-24) 0 var(--m-space-48);
+    background: var(--m-bg);
+  }
+
+  html[data-edition="minimal"] [data-minimal-entry-detail] [data-journal-reader] > div:first-child {
+    min-height: 22px;
+    padding: 0 0 var(--m-space-16);
+    border-bottom: 0;
+    justify-content: flex-start;
+  }
+
+  html[data-edition="minimal"] [data-minimal-entry-detail] [data-notebook-back] {
+    display: inline-flex;
+    min-height: 28px;
+    color: var(--m-ink-3);
+    font: 400 var(--m-text-14)/22px var(--m-sans);
+  }
+
+  html[data-edition="minimal"] [data-minimal-entry-detail] [data-journal-reader] > div:first-child > span {
+    display: none;
+  }
+
+  html[data-edition="minimal"] :is([data-desktop-journal] [data-journal-cover], [data-minimal-mobile-only]),
+  html[data-edition="minimal"] [data-desktop-journal]:not([data-minimal-entry-detail]) [data-journal-reader] > :has(> [data-notebook-back]) {
     display: none;
   }
 
@@ -1528,6 +1743,10 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
   }
 
   html[data-edition="minimal"] [data-minimal-index-foot] {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--m-space-12);
     border-top-color: var(--m-line);
   }
 
@@ -1537,80 +1756,21 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
       clamp(var(--m-space-64), 6.5vw, var(--m-space-96));
   }
 
-  html[data-edition="minimal"] .app-shell [data-journal-reader] [data-minimal-reading] {
-    max-width: 640px;
-    min-height: 0;
-    margin: 0;
-    padding: 0;
-    color: var(--m-ink);
-  }
-
   html[data-edition="minimal"] .app-shell [data-minimal-reading]:not([data-revisit-leaf]) [data-notebook-reading-title] {
     margin: var(--m-space-16) 0 var(--m-space-32);
     font: 400 clamp(2rem, 3.2vw, var(--m-text-40))/1.3 var(--journal-title-font, var(--m-serif));
   }
 
-  html[data-edition="minimal"] [data-minimal-meta] {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--m-space-12);
-  }
-
-  html[data-edition="minimal"] [data-minimal-paragraph-break] {
-    display: none;
-  }
-
-  html[data-edition="minimal"] [data-minimal-reading] .journal-prose > p:not(:first-child) {
-    margin-block-start: 1em;
-  }
-
   html[data-edition="minimal"] [data-minimal-reading-note] {
-    display: block;
     margin-block-start: var(--m-space-32);
-    color: var(--m-ink-3);
-    font-size: var(--m-text-12);
   }
 
   html[data-edition="minimal"] [data-minimal-reading-actions] {
     gap: 0 var(--m-space-8);
-    margin-top: var(--m-space-16);
-    padding-top: var(--m-space-4);
-    border-top: var(--m-stroke) solid var(--m-line);
-    font-size: var(--m-text-14);
   }
 
   html[data-edition="minimal"] [data-minimal-reading-actions] :is(a, button) + :is(a, button)::before {
     margin-inline-end: var(--m-space-8);
-    color: var(--m-ink-3);
-    content: "·" / "";
-  }
-
-  html[data-edition="minimal"] [data-minimal-page-turns] {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--m-space-16);
-    margin-block-start: var(--m-space-24);
-  }
-
-  html[data-edition="minimal"] [data-minimal-page-turns] a {
-    display: grid;
-    align-content: start;
-    gap: var(--m-space-4);
-    padding-block: var(--m-space-8);
-  }
-
-  html[data-edition="minimal"] [data-minimal-page-turns] [rel="next"] {
-    grid-column: 2;
-    text-align: end;
-  }
-
-  html[data-edition="minimal"] [data-minimal-page-turns] span {
-    color: var(--m-ink-3);
-    font-size: var(--m-text-12);
-  }
-
-  html[data-edition="minimal"] [data-minimal-page-turns] strong {
-    font-weight: 400;
   }
 
   html[data-edition="minimal"] .app-shell [data-journal-reader] [data-empty-scope] {
@@ -1664,12 +1824,13 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
 
 /* 手机端 */
 @media (width < 760px) {
-  html[data-edition="minimal"] [data-desktop-journal] [data-minimal-desktop-only] {
+  html[data-edition="minimal"] :is([data-minimal-desktop-only], [data-desktop-journal] [data-journal-cover]) {
     display: none;
   }
 
-  html[data-edition="minimal"] [data-minimal-reading] .journal-prose > p {
-    display: inline;
+  html[data-edition="minimal"] [data-auth-edition="minimal"] {
+    align-items: start;
+    padding-block-start: calc(7.25rem + env(safe-area-inset-top));
   }
 
   html[data-edition="minimal"] [data-minimal-nav] [data-minimal-desktop-link] {
@@ -1680,43 +1841,290 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
     padding: 0;
   }
 
-  html[data-edition="minimal"] .app-shell [data-mobile-journal] {
-    grid-template-columns: minmax(0, 1fr) minmax(7.3rem, 44%);
-    align-items: center;
-    gap: var(--m-space-12) 0;
-    padding-block-start: var(--m-space-24);
+  /* 02 · 首页与月历目录 */
+  html[data-edition="minimal"] [data-desktop-journal] > [data-mobile-view="index"] [data-journal-directory] {
+    min-height: calc(100dvh - var(--m-bar-size));
+    padding: var(--m-space-12) var(--m-space-24) var(--m-space-24);
+    border-right: 0;
+    background: var(--m-bg);
+    gap: var(--m-space-8);
   }
 
-  html[data-edition="minimal"] .app-shell [data-mobile-journal] > :is(header, dl, nav) {
+  html[data-edition="minimal"] [data-minimal-mobile-overview] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--m-space-12);
+    margin: -12px -24px 0;
+    padding: 28px var(--m-space-24) var(--m-space-24);
+    border-bottom: var(--m-stroke) solid var(--m-line);
+    background: var(--m-bg);
+  }
+
+  html[data-edition="minimal"] [data-minimal-mobile-overview] header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  html[data-edition="minimal"] [data-minimal-mobile-overview] header h1 {
+    margin: 0;
+    color: var(--m-ink);
+    font: 400 var(--m-text-28)/37px var(--journal-title-font, var(--m-serif));
+    letter-spacing: 0;
+  }
+
+  html[data-edition="minimal"] [data-minimal-overview-stats] {
+    margin: 0;
+    color: var(--m-ink-2);
+    font: 400 var(--m-text-13)/18px var(--m-sans);
+    font-variant-numeric: tabular-nums;
+  }
+
+  html[data-edition="minimal"] [data-minimal-overview-cta] {
+    padding-top: var(--m-space-12);
+  }
+
+  html[data-edition="minimal"] [data-minimal-overview-cta] a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 48px;
+    padding: 0 18px;
+    border: 0;
+    background: var(--m-accent);
+    color: var(--m-accent-ink);
+    font: 400 var(--m-text-14)/22px var(--m-sans);
+    text-decoration: none;
+  }
+
+  html[data-edition="minimal"] [data-minimal-overview-links] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 44px;
+    color: var(--m-ink-2);
+    font: 400 var(--m-text-14)/22px var(--m-sans);
+  }
+
+  html[data-edition="minimal"] [data-minimal-overview-links] :is(button, a) {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--m-ink-2);
+  }
+
+  html[data-edition="minimal"] [data-minimal-index-head] {
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+  }
+
+  html[data-edition="minimal"] .app-shell [data-minimal-index-head] h2 {
+    margin: 0;
+    color: var(--m-ink);
+    font: 400 18px/22px var(--m-sans);
+    letter-spacing: 0;
+  }
+
+  html[data-edition="minimal"] [data-minimal-tabs] {
+    gap: 28px;
+    padding: 0;
+  }
+
+  html[data-edition="minimal"] [data-minimal-tabs] a {
+    min-height: 36px;
+    padding: 0;
+    color: var(--m-ink-3);
+    font: 400 var(--m-text-14)/22px var(--m-sans);
+  }
+
+  html[data-edition="minimal"] [data-minimal-tabs] small {
+    display: none;
+  }
+
+  html[data-edition="minimal"] [data-minimal-tabs] a[aria-current="page"] {
+    color: var(--m-ink);
+    box-shadow: inset 0 -1px currentColor;
+  }
+
+  html[data-edition="minimal"] [data-minimal-resume] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    margin: 0;
+    padding: 0 var(--m-space-12);
+    border-bottom: var(--m-stroke) solid var(--m-line);
+    background: var(--m-select);
+  }
+
+  html[data-edition="minimal"] [data-minimal-resume] small {
+    color: var(--m-mark);
+    font: 400 var(--m-text-13)/18px var(--m-sans);
+  }
+
+  html[data-edition="minimal"] [data-minimal-resume] strong {
+    color: var(--m-ink);
+    font: 400 var(--m-text-15)/22px var(--m-sans);
+  }
+
+  html[data-edition="minimal"] .app-shell [data-minimal-month] {
+    margin: 4px 0 0;
+    color: var(--m-ink-3);
+    font: 400 var(--m-text-12)/18px var(--m-sans);
+    letter-spacing: 0;
+  }
+
+  html[data-edition="minimal"] .app-shell [data-minimal-month] button {
+    padding: 0;
+  }
+
+  html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry] {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    gap: var(--m-space-8);
+    min-height: 56px;
+    padding: 0 var(--m-space-8);
+    border-bottom: var(--m-stroke) solid var(--m-line);
+  }
+
+  html[data-edition="minimal"] [data-journal-directory] [data-entry] > :is(time, [aria-label="日期待填"]),
+  html[data-edition="minimal"] [data-minimal-row-copy] > small {
+    color: var(--m-ink-3);
+    font: 400 var(--m-text-12)/18px var(--m-sans);
+    font-variant-numeric: tabular-nums;
+  }
+
+  html[data-edition="minimal"] [data-minimal-row-copy] {
+    display: contents;
+  }
+
+  html[data-edition="minimal"] [data-minimal-row-copy] > span {
+    overflow: hidden;
+    color: var(--m-ink);
+    font: 400 var(--m-text-15)/22px var(--m-sans);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  html[data-edition="minimal"] [data-minimal-index-foot] {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: auto;
+    padding-top: 20px;
+    border-top: 0;
+    color: var(--m-ink-3);
+    font: 400 var(--m-text-13)/18px var(--m-sans);
+  }
+
+  html[data-edition="minimal"] [data-minimal-index-foot] a {
+    min-height: 36px;
+  }
+
+  /* 03 & 07 · 手机阅读页 */
+  html[data-edition="minimal"] [data-desktop-journal] > [data-mobile-view="leaf"] [data-journal-reader] {
+    min-height: calc(100dvh - var(--m-bar-size));
+    padding: var(--m-space-16) var(--m-space-24) var(--m-space-32);
+    background: var(--m-bg);
+  }
+
+  html[data-edition="minimal"] [data-desktop-journal] > [data-mobile-view="leaf"] [data-journal-reader] > div:first-child {
+    min-height: 22px;
+    padding: 0 0 18px;
+    border-bottom: 0;
+    justify-content: flex-start;
+  }
+
+  html[data-edition="minimal"] [data-desktop-journal] > [data-mobile-view="leaf"] [data-notebook-back] {
+    min-height: 28px;
+    color: var(--m-ink-3);
+    font: 400 var(--m-text-14)/22px var(--m-sans);
+  }
+
+  html[data-edition="minimal"] [data-desktop-journal] > [data-mobile-view="leaf"] [data-journal-reader] > div:first-child > span {
+    display: none;
+  }
+
+  html[data-edition="minimal"] [data-desktop-journal] > [data-mobile-view="leaf"] [data-minimal-reading] [data-notebook-reading-title] {
+    margin: 20px 0;
+    font: 400 var(--m-text-28)/37px var(--journal-title-font, var(--m-serif));
+  }
+
+  html[data-edition="minimal"] [data-minimal-reading-actions] {
+    padding-block: var(--m-space-12);
+    border-bottom: var(--m-stroke) solid var(--m-line);
+  }
+
+  /* 04 · 手机写作页 */
+  html[data-edition="minimal"] [data-minimal-writing-tools] {
+    position: static;
+    width: calc(100% - 2 * var(--m-space-24));
+    min-height: 44px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-writing] [data-writing-leaf] {
+    padding-top: var(--m-space-12);
+  }
+
+  html[data-edition="minimal"] [data-minimal-writing] .entry-form {
+    gap: 18px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-writing] .form-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 18px var(--m-space-12);
+  }
+
+  html[data-edition="minimal"] [data-minimal-writing] #entry-mood {
     grid-column: 1 / -1;
   }
 
-  html[data-edition="minimal"] .app-shell [data-mobile-journal] > [data-month-orbit] {
-    --diameter: clamp(5.5rem, 28vw, 8.5rem);
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: end;
-    margin: var(--m-space-8) 0;
-    padding: var(--m-space-4);
-  }
-
-  html[data-edition="minimal"] .app-shell [data-mobile-journal] > div {
-    grid-column: 1;
-    grid-row: 2;
-  }
-
-  html[data-edition="minimal"] .app-shell [data-mobile-journal] > div strong {
-    font-family: var(--m-sans);
-    font-size: clamp(3.7rem, 18vw, 6.2rem);
-    font-weight: 400;
-  }
-
-  html[data-edition="minimal"] .app-shell [data-mobile-journal] dl {
+  html[data-edition="minimal"] [data-minimal-writing] [data-minimal-season] {
     margin: 0;
+    justify-self: end;
   }
 
+  html[data-edition="minimal"] [data-minimal-writing] input[name="title"] {
+    font-size: var(--m-text-28);
+    line-height: 37px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-save-bar] {
+    width: calc(100% + 2 * var(--m-space-24));
+    margin-inline: calc(-1 * var(--m-space-24));
+    padding: var(--m-space-12) var(--m-space-24) max(var(--m-space-16), env(safe-area-inset-bottom));
+    flex-wrap: nowrap;
+  }
+
+  html[data-edition="minimal"] [data-minimal-save-meta] {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  /* 05 · 寻笺与回望 */
   html[data-edition="minimal"] [data-revisit-query] {
     gap: var(--m-space-12);
+  }
+
+  html[data-edition="minimal"] [data-revisit-read] {
+    visibility: visible;
+    color: var(--m-ink-3);
+  }
+
+  /* 06 · 手机按月翻阅浮层 */
+  html[data-edition="minimal"] .app-shell [data-minimal-calendar] {
+    width: min(342px, calc(100vw - 48px));
+    padding: 14px 16px 18px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-calendar] table td > :is(a, time) {
+    min-height: 46px;
   }
 }
 

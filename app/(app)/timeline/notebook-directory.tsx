@@ -17,14 +17,18 @@ const labels = { all: "全部", drafts: "草稿", favorites: "收藏", trash: "�
 const tabs = ["all", "drafts", "favorites"] as const;
 const desktopQuery = "(min-width: 760px)";
 
-type IndexRow = Pick<NotebookItem, "id" | "kind" | "entryId" | "date" | "title" | "mood" | "favorite">;
+type IndexRow = Pick<NotebookItem, "id" | "kind" | "entryId" | "date" | "title" | "mood" | "tags" | "photoCount" | "favorite">;
 type DirectoryProps = Pick<NotebookData, "counts" | "resume" | "days"> & {
   tab: NotebookTab; day: string; initialDay: string; selectedId: string; mobileReading: boolean; rows: IndexRow[];
 };
 
-function rowCaption(tab: NotebookTab, item: IndexRow) {
+function rowCaption(tab: NotebookTab, item: IndexRow, minimal = false) {
   if (tab === "trash") return item.kind === "draft" ? "草稿" : "日记";
   if (tab === "drafts") return item.entryId ? "修改草稿" : "未收进日记";
+  if (minimal) {
+    const primary = moodLabel(item.mood) || (item.tags[0] ? `#${item.tags[0]}` : null);
+    return [primary, item.photoCount > 0 ? "图" : null].filter(Boolean).join(" · ") || null;
+  }
   return moodLabel(item.mood);
 }
 
@@ -105,7 +109,7 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
   }
 
   function renderRow(item: IndexRow) {
-    const caption = rowCaption(tab, item);
+    const caption = rowCaption(tab, item, minimal);
     const mood = minimal && moodLabel(item.mood);
     const separateMood = mood && mood !== caption;
     return (
@@ -119,7 +123,7 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
             {separateMood && <small data-minimal-desktop-only="">{mood}</small>}
             {caption && <small data-minimal-mobile-only={separateMood ? "" : undefined}>{caption}</small>}
           </span>
-          {item.favorite && <i className={styles.ribbon} role="img" aria-label="已收藏" data-minimal-mobile-only={minimal ? "" : undefined} />}
+          {!minimal && item.favorite && <i className={styles.ribbon} role="img" aria-label="已收藏" />}
         </Link>
       </li>
     );
@@ -149,8 +153,16 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
               )}
             </div>
           </>
+        ) : minimal ? (
+          <>
+            <h2>
+              <span data-minimal-desktop-only="">目录</span>
+              <span data-minimal-mobile-only="">日记</span>
+            </h2>
+            <span data-minimal-desktop-only="">{visibleCount} 篇</span>
+          </>
         ) : (
-          <><h2>{minimal ? "目录" : "日记目录"}</h2><span>{visibleCount} 篇</span></>
+          <><h2>日记目录</h2><span>{visibleCount} 篇</span></>
         )}
       </header>
       <nav className={styles.tabs} aria-label="浏览范围" data-minimal-tabs={minimal ? "" : undefined}>
@@ -175,13 +187,18 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
           )}
         </div>
       )}
-      <Link className={styles.revisit} href="/revisit"
-        data-minimal-mobile-only={minimal ? "" : undefined}
-        data-shanjian-mobile-only={shanjian ? "" : undefined}>寻笺与回望 <span aria-hidden="true">↗</span></Link>
+      {(!minimal || tab !== "all" || Boolean(day)) && (
+        <Link className={styles.revisit} href="/revisit"
+          data-minimal-mobile-only={minimal ? "" : undefined}
+          data-shanjian-mobile-only={shanjian ? "" : undefined}>寻笺与回望 <span aria-hidden="true">↗</span></Link>
+      )}
       {tab === "all" && !day && resume && (
-        <Link className={styles.resume} href={draftHref(resume)} prefetch transitionTypes={["write-journal"]} data-minimal-mobile-only={minimal ? "" : undefined}>
-          <small>继续上次 <span aria-hidden="true">↗</span></small>
-          <strong>{resume.title}</strong><span>{resume.excerpt || "继续写这份草稿"}</span>
+        <Link className={styles.resume} href={draftHref(resume)} prefetch transitionTypes={["write-journal"]}
+          data-minimal-mobile-only={minimal ? "" : undefined}
+          data-minimal-resume={minimal ? "" : undefined}>
+          <small>{minimal ? "继续草稿" : <>继续上次 <span aria-hidden="true">↗</span></>}</small>
+          <strong>{resume.title}</strong>
+          {!minimal && <span>{resume.excerpt || "继续写这份草稿"}</span>}
         </Link>
       )}
       <div className={styles.indexContent} data-minimal-index-content={minimal ? "" : undefined}>
@@ -222,6 +239,7 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
           aria-current={tab === "trash" ? "page" : undefined}>
           {shanjian ? (counts.trash > 0 ? `回收站 · ${counts.trash}` : "回收站") : `回收站 · ${counts.trash}`}
         </Link>
+        {minimal && <Link href="/account">岁时与备份</Link>}
       </footer>
       {month && <NotebookCalendar initialMonth={month} days={days} onClose={closeMonth}
         selectedDay={minimal ? day || rows.find(row => row.id === selectedId)?.date : undefined} />}
