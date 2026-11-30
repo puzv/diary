@@ -1,7 +1,7 @@
 :root {
-  --journal-cover-width: clamp(13.45rem, 21vw, 29.7rem);
-  --journal-directory-width: clamp(16.25rem, 26vw, 31.25rem);
-  --journal-binding-width: clamp(9rem, 17vw, 24rem);
+  --journal-cover-width: clamp(11.5rem, 16.5vw, 20.5rem);
+  --journal-directory-width: clamp(14.75rem, 21vw, 22rem);
+  --journal-binding-width: clamp(7.25rem, 11vw, 13.5rem);
   /* The 1400 × 933 print puts the foreground pines at 18% and the sun at 84%. */
   --journal-art-width: max(calc(100dvh * 1400 / 933), var(--journal-cover-width));
   --journal-crop-left: clamp(calc(var(--journal-cover-width) - var(--journal-art-width)),
@@ -12,8 +12,8 @@
 
 @media (min-width: 1600px) {
   :root[data-edition="shanjian"]:is(:has([data-desktop-journal]), :active-view-transition-type(write-journal, return-journal)) {
-    --journal-cover-width: clamp(20rem, 22vw, 36rem);
-    --journal-directory-width: clamp(24rem, 26vw, 38rem);
+    --journal-cover-width: clamp(14.5rem, 16.5vw, 24rem);
+    --journal-directory-width: clamp(17.5rem, 20.5vw, 25rem);
   }
 }
 
@@ -41,7 +41,7 @@
   align-items: center;
   gap: 0.65rem;
   padding-block: 0.55rem;
-  border-bottom: 1px solid #ece1bb99;
+  border-bottom: 1px solid #ece1bb45;
   color: #fff4d7;
   font-size: clamp(0.84rem, 1vw, 1.05rem);
   letter-spacing: 0.09em;
@@ -56,7 +56,7 @@
 .journal-cover-title {
   align-self: center;
   writing-mode: vertical-rl;
-  font-size: clamp(2.35rem, min(3.9vw, 6.45dvh), 5.4rem);
+  font-size: clamp(2rem, min(3.2vw, 5.5dvh), 4.1rem);
   font-weight: 400;
   letter-spacing: 0.28em;
   line-height: 1.1;

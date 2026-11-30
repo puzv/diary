@@ -25,6 +25,46 @@
   margin-inline-start: 3rem;
 }
 
+.choices[hidden] {
+  display: none;
+}
+
+.compactField {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.compactTrigger {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.1rem;
+  padding: .15rem .1rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 400 .84rem/1.4 var(--font-sans);
+  cursor: pointer;
+}
+
+.compactTrigger[data-active],
+.compactTrigger:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.compactField .choices:not([hidden]) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .15rem;
+  margin-inline-start: 0;
+}
+
+.compactField .choice {
+  min-height: 2.1rem;
+  padding-inline: .36rem;
+  font-size: .86rem;
+}
+
 .choice {
   position: relative;
   display: inline-grid;
