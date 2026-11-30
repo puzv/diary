@@ -26,6 +26,7 @@ export function NotebookReader({ item, tab, day, body, characters, date, timesta
 }) {
   const { edition } = useEdition();
   const minimal = edition === "minimal";
+  const shanjian = edition === "shanjian";
   const text = body || "这份草稿还没有正文。";
   const dateText = date ? <time dateTime={date.value}>{date.label}</time> : <span>日期待填</span>;
   const legacyTerm = item.kind === "entry" ? solarTerm : null;
@@ -49,7 +50,7 @@ export function NotebookReader({ item, tab, day, body, characters, date, timesta
                   {legacyTerm && <span className={styles.solarTerm}>{" · "}{legacyTerm}</span>}
                 </time>
               ) : dateText}
-              {mood && <span className={styles.mood}>{mood}</span>}
+              {mood && <span className={styles.mood}>{shanjian ? `· ${mood}` : mood}</span>}
             </>
           )}
           <NotebookBookmark item={item} tab={tab} minimal={minimal} />
@@ -62,11 +63,13 @@ export function NotebookReader({ item, tab, day, body, characters, date, timesta
               : <p key={index}>{part}</p>)
             : text}
         </div>
-        <p className={`hidden ${styles.readingNote}`} data-minimal-reading-note={minimal ? "" : undefined}>
-          约 {characters} 字
-          {timestamp && <> · {timeLabel} <time dateTime={timestamp.value}>{timestamp.label}</time></>}
-        </p>
-        <NotebookEntryActions item={item} tab={tab} day={day} minimal={minimal} />
+        <div className={styles.paperFooterBar}>
+          <p className={`hidden ${styles.readingNote}`} data-minimal-reading-note={minimal ? "" : undefined}>
+            约 {characters} 字
+            {timestamp && <> · {timeLabel} <time dateTime={timestamp.value}>{timestamp.label}</time></>}
+          </p>
+          <NotebookEntryActions item={item} tab={tab} day={day} minimal={minimal} shanjian={shanjian} />
+        </div>
         <NotebookPageTurns selectedId={item.id} previous={previous} next={next} />
       </article>
     </NotebookReaderMotion>

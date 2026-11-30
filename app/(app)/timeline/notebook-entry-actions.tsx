@@ -22,8 +22,8 @@ export function NotebookBookmark({ item, tab = "all", minimal = false }: ActionP
   );
 }
 
-export function NotebookEntryActions({ item, tab = "all", day = "", editTransition = "write-journal", minimal = false }:
-  ActionProps & { editTransition?: "write-journal" | "open-paper" }) {
+export function NotebookEntryActions({ item, tab = "all", day = "", editTransition = "write-journal", minimal = false, shanjian = false }:
+  ActionProps & { editTransition?: "write-journal" | "open-paper"; shanjian?: boolean }) {
   const { kind, id } = item;
   if (tab === "trash") {
     return (
@@ -40,7 +40,7 @@ export function NotebookEntryActions({ item, tab = "all", day = "", editTransiti
     <div className={styles.paperActions} data-minimal-reading-actions={minimal ? "" : undefined}>
       <Link data-notebook-continue="" href={kind === "draft" ? draftHref(item) : `/entries/${id}/edit`}
         prefetch transitionTypes={[editTransition]}>
-        {kind === "draft" ? "继续写" : item.hasDraft ? "继续修改" : minimal ? "编辑" : "编辑这一篇"}
+        {kind === "draft" ? "继续写" : item.hasDraft ? "继续修改" : minimal || shanjian ? "编辑" : "编辑这一篇"}
       </Link>
       {kind === "draft" && item.entryId ? (
         <NotebookAction target={{ mutation: { operation: "discard", kind, id },

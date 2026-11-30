@@ -19,6 +19,7 @@
 .indexHead, .tabs, .resume, .indexFoot { flex-shrink: 0; }
 .indexHead { min-height: 3.1rem; padding-bottom: .9rem; border-bottom: 1px solid var(--index-rule); }
 .indexHead h2 { font-size: 1.5rem; font-weight: 400; letter-spacing: .05em; }
+.shanjianTools { display: none; }
 .revisit {
   display: inline-flex; align-self: flex-start; align-items: center; gap: .55rem;
   min-height: 2.75rem; color: var(--directory-active-ink);
@@ -204,25 +205,90 @@
 }
 
 @media (min-width: 760px) {
+  :global([data-edition="shanjian"]) .index {
+    padding: clamp(1.4rem, 2.4vw, 2.4rem) clamp(1rem, 1.75vw, 1.9rem) .9rem;
+  }
+  :global([data-edition="shanjian"]) .mobileCount,
+  :global([data-edition="shanjian"]) [data-shanjian-mobile-only],
+  :global([data-edition="shanjian"]) [data-shanjian-quiet-tools] {
+    display: none;
+  }
+  :global([data-edition="shanjian"]) .indexHead {
+    min-height: 2.2rem;
+    padding-bottom: .35rem;
+    border-bottom: 0;
+  }
+  :global([data-edition="shanjian"]) .indexHead h2 {
+    font-size: 1.18rem;
+    letter-spacing: .08em;
+  }
+  :global([data-edition="shanjian"]) .shanjianTools {
+    display: inline-flex;
+    align-items: center;
+    gap: .85rem;
+    font: 400 .8rem/1.4 var(--font-sans);
+    color: var(--directory-muted);
+  }
+  :global([data-edition="shanjian"]) .shanjianTools :is(a, button) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    padding: .15rem .1rem;
+    text-decoration: none;
+  }
+  :global([data-edition="shanjian"]) .shanjianTools :is(a, button):is(:hover, :focus-visible) {
+    color: var(--directory-active-ink);
+  }
+  :global([data-edition="shanjian"]) .tabs {
+    gap: .25rem 1.15rem;
+    padding: .2rem 0 .55rem;
+    margin-bottom: .35rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--directory-ink) 12%, transparent);
+  }
+  :global([data-edition="shanjian"]) .tabs a[aria-current="page"] {
+    box-shadow: inset 0 -1.5px currentColor;
+  }
+  :global([data-edition="shanjian"]) .listTools :is(button, a) {
+    text-decoration: none;
+    font-size: .78rem;
+  }
   :global([data-edition="shanjian"]) .month {
     position: sticky;
     z-index: 2;
     inset-block-start: 0;
     display: flex;
     align-items: center;
-    min-block-size: 2.1rem;
-    margin-block: .85rem .2rem;
+    min-block-size: 1.85rem;
+    margin-block: .65rem .1rem;
     padding-inline: .42rem;
-    border-bottom: 1px solid var(--index-rule);
+    border-bottom: 0;
+    font-size: .76rem;
+    opacity: .82;
     background: var(--index-texture), var(--directory);
   }
-  :global([data-edition="shanjian"]) .monthGroup .row { scroll-margin-block-start: 2.35rem; }
-  :global([data-edition="shanjian"]) .row:hover {
-    box-shadow: inset 2px 0 currentColor;
-    background: color-mix(in srgb, var(--directory-active-ink) 9%, var(--directory-selected));
+  :global([data-edition="shanjian"]) .monthGroup .row { scroll-margin-block-start: 2.1rem; }
+  :global([data-edition="shanjian"]) .row {
+    min-height: 3.35rem;
+    padding: .42rem .5rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--directory-ink) 7%, transparent);
+    border-radius: 3px;
+  }
+  :global([data-edition="shanjian"]) .row :is(time, [aria-label="日期待填"]) {
+    font-size: 1.12rem;
+    color: var(--directory-muted);
+  }
+  :global([data-edition="shanjian"]) .row[aria-current="page"] time {
+    color: var(--directory-active-ink);
+  }
+  :global([data-edition="shanjian"]) .row:hover:not([aria-current="page"]) {
+    box-shadow: none;
+    background: color-mix(in srgb, var(--directory-active-ink) 6%, transparent);
   }
   :global([data-edition="shanjian"]) .row:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
-
+  :global([data-edition="shanjian"]) .indexContent {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--directory-ink) 18%, transparent) transparent;
+  }
   :global([data-edition="shanjian"]) .indexFoot {
     position: relative;
     z-index: 3;
@@ -230,5 +296,37 @@
     justify-content: space-between;
     align-items: center;
     gap: .45rem;
+    margin-top: .5rem;
+    padding-top: .25rem;
+    border-top: 0;
   }
+  :global([data-edition="shanjian"]) .indexFoot a {
+    min-height: 2rem;
+    text-decoration: none;
+    font-size: .76rem;
+    opacity: .68;
+  }
+  :global([data-edition="shanjian"]) .indexFoot a:is(:hover, :focus-visible, [aria-current="page"]) {
+    opacity: 1;
+    color: var(--directory-active-ink);
+  }
+  :global([data-edition="shanjian"]) .bookmark[aria-pressed="false"] {
+    opacity: .55;
+    text-decoration: none;
+  }
+  :global([data-edition="shanjian"]) .bookmark[aria-pressed="false"]:is(:hover, :focus-visible) {
+    opacity: 1;
+  }
+  :global([data-edition="shanjian"]) .paperActions {
+    margin-top: 0;
+    gap: .35rem 1.1rem;
+    font: 400 .8rem/1.4 var(--font-sans);
+  }
+  :global([data-edition="shanjian"]) .paperActions :is(button, a) {
+    min-height: 2rem;
+    text-decoration: none;
+    color: var(--muted);
+  }
+  :global([data-edition="shanjian"]) .paperActions a:hover { color: var(--accent); }
+  :global([data-edition="shanjian"]) .paperActions button:hover { color: var(--danger-ink, var(--accent)); }
 }

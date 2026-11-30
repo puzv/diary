@@ -106,7 +106,7 @@
     letter-spacing: 0.13em;
   }
 
-  .card :global(.field-control) {
+  :global(html:not([data-edition="tech"]) .app-shell) .card :global(.field-control) {
     border: 0;
     border-radius: 0;
     color: var(--ink);
@@ -114,12 +114,13 @@
     box-shadow: none;
   }
 
-  .card :global(.field-control:focus-visible) {
-    outline: 1px solid var(--accent);
-    outline-offset: 3px;
+  :global(html:not([data-edition="tech"]) .app-shell) .card :global(.field-control:is(:hover, :focus, :focus-visible)) {
+    background-color: transparent;
+    box-shadow: none;
+    outline: none;
   }
 
-  .card :global(.field-control[aria-invalid="true"]) {
+  :global(html:not([data-edition="tech"]) .app-shell) .card :global(.field-control[aria-invalid="true"]) {
     outline: 1px solid var(--danger-ink);
   }
 
@@ -239,43 +240,132 @@
 
   :global(html[data-edition="shanjian"]) .sheet {
     min-height: 0;
-    padding-bottom: 0;
-    scroll-padding-block: 1rem 10rem;
+    padding: clamp(.85rem, 2dvh, 1.6rem) clamp(1.5rem, 4vw, 5rem) 0;
+    scroll-padding-block: 1rem 8rem;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--desk-ink) 18%, transparent) transparent;
   }
 
   :global(html[data-edition="shanjian"]) .leaf {
+    max-width: 48rem;
     /* Keep the breathing room after the paper in flow, not below the sticky scrollport. */
-    padding-bottom: 2.5rem;
+    padding-bottom: 2.25rem;
+  }
+
+  :global(html[data-edition="shanjian"]) .sheet .heading {
+    justify-content: flex-end;
+    min-height: 2.1rem;
+  }
+
+  :global(html[data-edition="shanjian"]) .seal,
+  :global(html[data-edition="shanjian"]) .heading::after {
+    display: none;
+  }
+
+  :global(html[data-edition="shanjian"]) .sheet .heading h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  :global(html[data-edition="shanjian"]) .appearanceControl {
+    font: 400 .8rem/1.4 var(--font-sans);
+    color: var(--desk-muted);
+    opacity: .72;
+    transition: opacity 150ms ease;
+  }
+
+  :global(html[data-edition="shanjian"]) .appearanceControl:is(:hover, :focus-within) {
+    opacity: 1;
+  }
+
+  :global(html[data-edition="shanjian"]) .sheet .card {
+    margin-top: .35rem;
+    padding: clamp(2rem, 3.6vw, 3.2rem) clamp(2rem, 4.2vw, 3.6rem) clamp(1.2rem, 2.2vw, 1.8rem);
   }
 
   :global(html[data-edition="shanjian"]) .card :global(.entry-form) {
-    --writing-size: clamp(1.1rem, 1.45vw, 1.32rem);
-    --writing-gutter: clamp(0.6rem, 1.4vw, 1.3rem);
-    /* A full-width Han glyph takes roughly one em, before the paper gutters. */
-    inline-size: min(100%, calc(39 * var(--writing-size) + 2 * var(--writing-gutter)));
+    --writing-size: clamp(1.06rem, 1.28vw, 1.22rem);
+    --writing-gutter: 0px;
+    inline-size: 100%;
+    max-inline-size: 38rem;
     margin-inline: auto;
-    gap: clamp(1.05rem, 2.4dvh, 1.55rem);
+    gap: 1.15rem;
+  }
+
+  :global(html[data-edition="shanjian"]) .card :global(.form-row) {
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1.25rem;
+  }
+
+  :global(html[data-edition="shanjian"]) .card :global(.form-row .field) {
+    display: inline-flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .5rem;
+  }
+
+  :global(html[data-edition="shanjian"]) .card label[for="entry-date"],
+  :global(html[data-edition="shanjian"]) .card :global(#entry-title-hint) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  :global(html[data-edition="shanjian"]) .card input[name="date"] {
+    min-height: 2.1rem;
+    padding: .15rem 0;
+    border-bottom: 1px solid transparent;
+    font: 400 .86rem/1.4 var(--font-sans);
+    color: var(--accent);
+  }
+
+  :global(html[data-edition="shanjian"]) .card input[name="date"]:hover {
+    border-bottom-color: var(--line);
+  }
+
+  :global(html[data-edition="shanjian"]) .card input[name="date"]:focus-visible {
+    border-bottom-color: var(--accent);
   }
 
   :global(html[data-edition="shanjian"]) .card input[name="title"] {
-    padding-inline: var(--writing-gutter);
-    font-size: clamp(1.85rem, 3vw, 3.35rem);
-    letter-spacing: 0.035em;
+    height: auto;
+    padding: .15rem 0 .65rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 48%, transparent);
+    font-size: clamp(1.6rem, 2.2vw, 2.15rem);
+    line-height: 1.4;
+    letter-spacing: .03em;
+  }
+
+  :global(html[data-edition="shanjian"]) .card input[name="title"]:focus-visible {
+    border-bottom-color: var(--accent);
+  }
+
+  :global(html[data-edition="shanjian"]) .card:has(textarea[name="body"]:focus-visible) input[name="title"] {
+    border-bottom-color: color-mix(in srgb, var(--accent) 55%, var(--line));
   }
 
   :global(html[data-edition="shanjian"]) .card textarea[name="body"] {
     --journal-leading: 1.9em;
-    padding-inline: var(--writing-gutter);
+    min-height: clamp(18rem, calc(82dvh - 16rem), 42rem);
+    padding: .2rem 0;
+    border-block: 0;
     overflow: hidden;
     font-size: var(--writing-size);
     line-height: var(--journal-leading);
   }
 
   :global(html[data-edition="shanjian"]) .seasonHint {
-    grid-column: 2;
+    grid-column: auto;
     margin: 0;
     color: var(--muted);
-    font: 400 .75rem/1.45 var(--font-sans);
+    font: 400 .8rem/1.4 var(--font-sans);
     font-variant-numeric: tabular-nums;
   }
 
@@ -284,43 +374,65 @@
     z-index: 2;
     bottom: 0;
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.45rem;
-    padding: 0.7rem var(--writing-gutter) 0.55rem;
-    border-top: 1px solid var(--line);
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: .8rem 0 .25rem;
+    border-top: 1px solid color-mix(in srgb, var(--line) 48%, transparent);
     background: var(--sheet-texture), var(--paper);
-    box-shadow: 0 -0.35rem 1rem color-mix(in srgb, var(--paper) 80%, transparent);
+    box-shadow: none;
   }
 
   :global(html[data-edition="shanjian"]) .saveBar :global(.form-actions) {
     justify-content: flex-end;
-    gap: 0.45rem 1rem;
+    gap: .45rem 1rem;
   }
 
   :global(html[data-edition="shanjian"]) .saveBar :global(.form-footnote) {
-    display: block;
-    padding: 0;
-    border: 0;
+    display: none;
+  }
+
+  :global(html[data-edition="shanjian"]) .saveBar :global(.entry-cancel-link) {
+    text-decoration: none;
     color: var(--muted);
-    text-align: end;
+    font-size: .82rem;
+  }
+
+  :global(html[data-edition="shanjian"]) .saveBar :global(.entry-cancel-link:hover) {
+    color: var(--ink);
+  }
+
+  :global(html[data-edition="shanjian"]) .card form:not(:has(input[name="entry_id"])) .saveBar :global(.entry-cancel-link) {
+    display: none;
+  }
+
+  :global(html[data-edition="shanjian"]) .card :global(.button-primary) {
+    min-height: 2.4rem;
+    padding-inline: 1.35rem;
+    font-size: .9rem;
+    letter-spacing: .09em;
   }
 
   :global(html[data-edition="shanjian"]) .draftSlip {
+    order: -1;
     max-inline-size: 100%;
-    padding: 0.22rem 0.6rem;
-    border: 1px solid var(--line);
-    border-radius: 2px;
+    padding: 0;
+    border: 0;
     color: var(--muted);
-    background: color-mix(in srgb, var(--surface) 68%, var(--paper));
-    font-size: 0.75rem;
-    line-height: 1.6;
-    text-align: end;
+    background: transparent;
+    font-size: .76rem;
+    line-height: 1.5;
+    text-align: start;
     overflow-wrap: anywhere;
   }
 
   :global(html[data-edition="shanjian"]) .draftSlip time {
     font-variant-numeric: tabular-nums;
+  }
+
+  :global(html[data-edition="shanjian"]) :global(.edit-back-link) {
+    display: none;
   }
 
   :global(html[data-edition="shanjian"]) .leaveDialog {

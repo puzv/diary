@@ -79,7 +79,7 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
         <section className={styles.reader} data-journal-reader aria-label={leafLabels[tab]}>
           <div className={styles.readerHeader}>
             <Link href={timelineHref(tab, "", day)} data-notebook-back="" className={styles.mobileBack} scroll={false}>← 返回目录</Link>
-            <span>{leafLabels[tab]}</span>
+            <span className={styles.leafLabel} data-tab={tab}>{leafLabels[tab]}</span>
             <NonMinimalControls>
               <div className={styles.readerTools}>
                 <AppearanceTrigger />

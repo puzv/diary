@@ -30,7 +30,7 @@ export default async function EditEntryPage({ params }: Props) {
       <EntryForm key={`${scope}:${id}`} mode="edit" action={updateEntryAction} entry={toEntryView(row)}
         ownerId={user.id} scope={scope} draft={draft} />
       <NonMinimalControls>
-        <Link href={`/entries/${id}`} className="back-link">返回阅读已保存的日记</Link>
+        <Link href={`/entries/${id}`} className="back-link edit-back-link">返回阅读已保存的日记</Link>
       </NonMinimalControls>
     </WritingDesk>
   );

@@ -81,6 +81,7 @@ function PaperEditor({ mode, action, entry, ownerId, editor }: EntryFormProps & 
   const { edition } = useEdition();
   const desktopWidth = useDesktopWidth();
   const minimal = edition === "minimal";
+  const shanjianDesktop = desktopWidth && edition === "shanjian";
   const isDesktop = desktopWidth && (edition === "shanjian" || edition === "minimal");
   const isEdit = mode === "edit";
   const current = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
@@ -89,7 +90,7 @@ function PaperEditor({ mode, action, entry, ownerId, editor }: EntryFormProps & 
   const seasonPrompt = season && season.date === date ? season.prompt : undefined;
   // Compare calendar dates at UTC midnight, not local instants that can straddle DST.
   const seasonNote = season && season.date !== date
-    ? `时令 · ${season.name}后第 ${(Date.parse(date) - Date.parse(season.date)) / 86_400_000} 天`
+    ? `${shanjianDesktop ? "· " : "时令 · "}${season.name}后第 ${(Date.parse(date) - Date.parse(season.date)) / 86_400_000} 天`
     : null;
   const submitting = useRef(false);
   const leaveDialog = useRef<HTMLDialogElement>(null);
@@ -239,13 +240,16 @@ function PaperEditor({ mode, action, entry, ownerId, editor }: EntryFormProps & 
   const textDisabled = unavailable || (pending && !readOnly);
   const fieldErrors = state.fieldErrors ?? {};
   const dateHintId = fieldErrors.date ? "entry-date-error" : "entry-date-hint";
-  const draftStatus = (isDesktop ? draftLabels[current.status] : undefined) ?? current.message;
+  const cleanIdleStatus = shanjianDesktop && current.status === "saved" && current.savedAt === null
+    ? (isEdit && entry ? `第 ${entry.version} 版` : "")
+    : undefined;
+  const draftStatus = cleanIdleStatus ?? (isDesktop ? draftLabels[current.status] : undefined) ?? current.message;
   const submitLabel = pending
     ? "正在保存…"
     : isEdit
       ? "保存修改"
       : minimal ? "保存" : "保存这篇";
-  const cancelHref = minimal && isEdit && entry ? `/entries/${entry.id}` : "/timeline";
+  const cancelHref = (minimal || shanjianDesktop) && isEdit && entry ? `/entries/${entry.id}` : "/timeline";
   const characterCount = (
     <span className="character-count" aria-hidden="true">
       {body.length} / 50000
@@ -360,11 +364,11 @@ function PaperEditor({ mode, action, entry, ownerId, editor }: EntryFormProps & 
       </div>
 
       <div className="field">
-        {minimal ? (
+        {minimal || (shanjianDesktop && body.length < 45_000) ? (
           <label className="sr-only" htmlFor="entry-body">正文</label>
         ) : (
           <div className="field-meta">
-            <label className="field-label" htmlFor="entry-body">
+            <label className={shanjianDesktop ? "sr-only" : "field-label"} htmlFor="entry-body">
               正文
             </label>
             {characterCount}
@@ -424,7 +428,7 @@ function PaperEditor({ mode, action, entry, ownerId, editor }: EntryFormProps & 
             transitionTypes={cancelHref === "/timeline" ? ["return-journal"] : undefined}
             className="text-link entry-cancel-link"
           >
-            {minimal ? "取消" : "返回目录"}
+            {minimal || (shanjianDesktop && isEdit) ? "取消" : "返回目录"}
           </Link>
         </div>
 
