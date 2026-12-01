@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSyncExternalStore, type CSSProperties } from "react";
 
 import { useEdition } from "@/components/edition/edition";
+import { useIntentPrefetch } from "@/lib/client-prefetch";
 import { monthLabel } from "./notebook-calendar";
 import { timelineHref } from "./notebook-links";
 import styles from "./mobile-journal-month.module.css";
@@ -34,6 +35,7 @@ type Props = {
 
 export function MobileJournalMonth({ days, initialDay, latest, onOpenMonth }: Props) {
   const { edition } = useEdition();
+  const { linkPrefetchProps } = useIntentPrefetch();
   const today = useSyncExternalStore(subscribeToDay, localDay, () => initialDay);
   const month = today.slice(0, 7);
   const end = new Date(month + "-01T00:00:00Z");
@@ -55,7 +57,7 @@ export function MobileJournalMonth({ days, initialDay, latest, onOpenMonth }: Pr
           本月已记录 {recorded} 天 · {entries} 篇日记
         </p>
         <div data-minimal-overview-cta="">
-          <Link className="button-primary" href="/entries/new" transitionTypes={["write-journal"]}>
+          <Link className="button-primary" href="/entries/new" {...linkPrefetchProps("/entries/new")} transitionTypes={["write-journal"]}>
             {latest ? "写今天" : "写下第一篇"}
           </Link>
         </div>
@@ -63,7 +65,7 @@ export function MobileJournalMonth({ days, initialDay, latest, onOpenMonth }: Pr
           <button data-day-control="" type="button" aria-haspopup="dialog" onClick={event => onOpenMonth(event.currentTarget, month)}>
             按月翻阅
           </button>
-          <Link href="/revisit">寻笺与回望</Link>
+          <Link href="/revisit" {...linkPrefetchProps("/revisit")}>寻笺与回望</Link>
         </div>
       </section>
     );
@@ -98,14 +100,15 @@ export function MobileJournalMonth({ days, initialDay, latest, onOpenMonth }: Pr
       <dl className={styles.summary}>
         <div><dt>本月日记</dt><dd>{entries} 篇</dd></div>
         <div><dt>最近一篇</dt><dd>{latest
-          ? <Link href={timelineHref("all", latest.id)} prefetch={false} scroll={false} data-mobile-latest={latest.id}>
+          ? <Link href={timelineHref("all", latest.id)} prefetch={false} scroll={false}
+              {...linkPrefetchProps(timelineHref("all", latest.id))} data-mobile-latest={latest.id}>
               <span>{latest.title}</span><i aria-hidden="true">↗</i>
             </Link>
           : "暂无记录"}</dd></div>
       </dl>
 
       <nav className={styles.actions} aria-label="日记快捷入口">
-        <Link className={styles.write} href="/entries/new" transitionTypes={["write-journal"]}>
+        <Link className={styles.write} href="/entries/new" {...linkPrefetchProps("/entries/new")} transitionTypes={["write-journal"]}>
           {latest ? "写今天" : "写下第一篇"}<span aria-hidden="true">↗</span>
         </Link>
         <a href="#notebook-index-title">浏览目录<span aria-hidden="true">↓</span></a>

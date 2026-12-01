@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { useEdition } from "@/components/edition/edition";
 import { useDesktopWidth } from "@/components/use-desktop-width";
+import { useIntentPrefetch } from "@/lib/client-prefetch";
 import { solarTermsOfMonth } from "@/lib/solar-terms";
 import { timelineHref } from "./notebook-links";
 import styles from "./calendar.module.css";
@@ -28,6 +29,7 @@ export function NotebookCalendar({ initialMonth, days, onClose, selectedDay }: {
   const monthHeading = useId();
   const [month, setMonth] = useState(initialMonth);
   const { edition } = useEdition();
+  const { linkPrefetchProps } = useIntentPrefetch();
   const minimal = edition === "minimal";
   const desktopWidth = useDesktopWidth();
   const weekdays = minimal ? sundayWeekdays : mondayWeekdays;
@@ -116,6 +118,7 @@ export function NotebookCalendar({ initialMonth, days, onClose, selectedDay }: {
                         href={timelineHref("all", "", day.date)}
                         scroll={false}
                         prefetch={false}
+                        {...linkPrefetchProps(timelineHref("all", "", day.date))}
                         aria-label={`${label}，${day.count} 篇日记`}
                         aria-current={current}
                         data-day={day.date}

@@ -16,6 +16,7 @@ import type { EntryView } from "@/lib/entry-view";
 
 import type { DraftView, PhotoMeta } from "@/lib/notebook-types";
 import { saveDraftAction } from "@/lib/actions/drafts";
+import { clearClientPrefetchCache } from "@/lib/client-prefetch";
 import { currentSolarTerm } from "@/lib/solar-terms";
 import { MAX_TAGS, normalizeTag, parseTagsInput, serializeTags } from "@/lib/tags";
 import { EditorDraft } from "./editor-draft";
@@ -64,7 +65,11 @@ function openEditor({ entry, ownerId, scope, requestedId = null, draft }: EntryF
       mood: String(entry?.mood ?? ""),
       tags: serializeTags(entry?.tags ?? []),
     },
-  }, saveDraftAction);
+  }, async input => {
+    const result = await saveDraftAction(input);
+    if (result.ok) clearClientPrefetchCache();
+    return result;
+  });
 }
 
 export function EntryForm(props: EntryFormProps) {
@@ -122,6 +127,7 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], editor 
         if (baseVersion !== null) data.set("version", String(baseVersion));
         data.set("tags", tags);
         data.set("photos_json", JSON.stringify(photos.map(photo => ({ id: photo.id, caption: photo.caption }))));
+        clearClientPrefetchCache();
         return await action(previous, data);
       } finally {
         submitting.current = false;

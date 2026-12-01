@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 
 import { getCurrentSessionUser } from "@/lib/auth";
@@ -66,6 +67,10 @@ export async function POST(request: Request) {
       },
       select: { id: true, width: true, height: true, caption: true, sortOrder: true },
     });
+    revalidatePath("/timeline");
+    revalidatePath("/entries/new");
+    revalidatePath(`/entries/${itemId}`);
+    revalidatePath(`/entries/${itemId}/edit`);
     return NextResponse.json({ ok: true, photo: created });
   } catch {
     return NextResponse.json({ ok: false, message: "附图上传失败，请稍后重试。" }, { status: 500 });

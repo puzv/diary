@@ -88,6 +88,9 @@ export async function mutateNotebook(input: NotebookMutation & { expectedOwnerId
     return { ok: false, message: "操作没有完成，请稍后重试。" };
   }
   revalidatePath("/timeline");
+  revalidatePath("/entries/new");
+  revalidatePath("/revisit");
+  revalidatePath("/account");
   if (input.operation !== "empty") {
     revalidatePath(`/entries/${input.id}`);
     revalidatePath(`/entries/${input.id}/edit`);
