@@ -1,6 +1,6 @@
 "use server";
 
-import { Prisma } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 
 import { requireUser } from "@/lib/auth";
 import { isMood, isValidEntryDate, todayInDiaryZone } from "@/lib/entries";
@@ -16,7 +16,7 @@ const entryFields = Prisma.sql`
     regexp_replace(body, '^[[:space:]]+', ''), chr(10), 1), 200), ''), '无题') AS title`;
 const pageSize = 12;
 
-async function runSearchQuery({
+async function runSearchQuery(prisma: PrismaClient, {
   ownerId,
   phrase,
   mood,
@@ -33,7 +33,6 @@ async function runSearchQuery({
   cursorDate?: string;
   cursorId?: string;
 }): Promise<SearchState> {
-  const { prisma } = await requireUser();
   const newer = turn === "newer";
   const older = turn === "older";
   const ascending = newer ? Prisma.sql`ASC` : Prisma.sql`DESC`;
@@ -75,7 +74,7 @@ async function runSearchQuery({
 export async function searchJournal(
   expectedOwner: string, _previous: SearchState, form: FormData,
 ): Promise<SearchState> {
-  const { user } = await requireUser();
+  const { prisma, user } = await requireUser();
   const error = (message: string): SearchState => ({ ...emptySearch, phase: "error", message });
   if (expectedOwner !== user.id) return error("登录账号已切换，请刷新页面。");
   const turn = form.get("turn");
@@ -107,7 +106,7 @@ export async function searchJournal(
   }
 
   try {
-    return await runSearchQuery({
+    return await runSearchQuery(prisma, {
       ownerId: user.id,
       phrase,
       mood,
@@ -133,8 +132,13 @@ export async function recallMinimalJournal(
   return readMemory(expectedOwner, form, true);
 }
 
-async function queryMemoryMatch(ownerId: string, today: string, choice: (typeof recallOptions)[number]["value"], minimal: boolean): Promise<MinimalMemoryState> {
-  const { prisma } = await requireUser();
+async function queryMemoryMatch(
+  prisma: PrismaClient,
+  ownerId: string,
+  today: string,
+  choice: (typeof recallOptions)[number]["value"],
+  minimal: boolean,
+): Promise<MinimalMemoryState> {
   const filter = choice === "anniversary" ? Prisma.sql`WHERE priority = 1`
     : choice === "last-month" ? Prisma.sql`WHERE priority = 2` : Prisma.empty;
   const order = choice === "latest" ? Prisma.empty : Prisma.sql`priority,`;
@@ -171,19 +175,24 @@ async function queryMemoryMatch(ownerId: string, today: string, choice: (typeof 
 }
 
 async function readMemory(expectedOwner: string, form: FormData, minimal: boolean): Promise<MinimalMemoryState> {
-  const { user } = await requireUser();
+  const { prisma, user } = await requireUser();
   if (expectedOwner !== user.id) return { message: "登录账号已切换，请刷新页面。" };
   const localDate = form.get("today");
   const today = typeof localDate === "string" && isValidEntryDate(localDate)
-    ? localDate : new Date().toISOString().slice(0, 10);
+    ? localDate : todayInDiaryZone();
   const choice = minimal ? recallOptions.find(option => option.value === form.get("recall"))?.value ?? "auto" : "auto";
 
   try {
-    return await queryMemoryMatch(user.id, today, choice, minimal);
+    return await queryMemoryMatch(prisma, user.id, today, choice, minimal);
   } catch {
     return { message: "旧日记暂时没有取回，请稍后重试。" };
   }
 }
+
+type RawRevisitBootstrap = {
+  available_tags: string[];
+  memory_match: (FoundEntry & { priority: number }) | null;
+};
 
 export async function getRevisitBootstrap(ownerId: string, rawTag: string): Promise<{
   availableTags: string[];
@@ -197,23 +206,61 @@ export async function getRevisitBootstrap(ownerId: string, rawTag: string): Prom
   const initialTag = normalizeTag(rawTag) ?? "";
   const today = todayInDiaryZone();
 
-  const [tagRows, memoryPreview, initialSearch] = await Promise.all([
-    prisma.$queryRaw<{ tag: string }[]>`
+  const [bootstrap] = await prisma.$queryRaw<RawRevisitBootstrap[]>`
+    WITH top_tags AS (
       SELECT tag
       FROM entries, unnest(tags) AS tag
       WHERE owner_id = ${user.id}::uuid AND deleted_at IS NULL
       GROUP BY tag
       ORDER BY count(*) DESC, tag ASC
-      LIMIT 12`,
-    queryMemoryMatch(user.id, today, "auto", false).catch(() => null),
-    initialTag
-      ? runSearchQuery({ ownerId: user.id, phrase: "", mood: "", tag: initialTag, turn: null }).catch(() => emptySearch)
-      : Promise.resolve(emptySearch),
-  ]);
+      LIMIT 12
+    ),
+    earlier AS (
+      SELECT e.id, e.entry_date, e.title, e.body, e.mood, e.tags,
+        CASE
+          WHEN extract(month FROM e.entry_date) = extract(month FROM ref.today)
+            AND extract(day FROM e.entry_date) = extract(day FROM ref.today) THEN 1
+          WHEN e.entry_date >= (date_trunc('month', ref.today::timestamp) - interval '1 month')::date
+            AND e.entry_date < date_trunc('month', ref.today::timestamp)::date
+            AND extract(day FROM e.entry_date) = extract(day FROM ref.today) THEN 2
+          ELSE 3
+        END AS priority
+      FROM entries e CROSS JOIN (SELECT ${today}::date AS today) ref
+      WHERE e.owner_id = ${user.id}::uuid AND e.deleted_at IS NULL AND e.entry_date < ref.today
+    ),
+    picked AS (
+      SELECT ${entryFields}, priority, left(body, 160) ||
+        (CASE WHEN char_length(body) > 160 THEN '…' ELSE '' END) AS excerpt
+      FROM earlier
+      ORDER BY priority, entry_date DESC, id DESC
+      LIMIT 1
+    )
+    SELECT
+      COALESCE((SELECT json_agg(tag) FROM top_tags), '[]'::json) AS available_tags,
+      (SELECT json_build_object(
+        'id', id,
+        'date', date,
+        'mood', mood,
+        'tags', tags,
+        'title', title,
+        'excerpt', excerpt,
+        'priority', priority
+      ) FROM picked) AS memory_match`;
+
+  let memoryPreview: MemoryState | null = null;
+  if (bootstrap?.memory_match) {
+    const { priority, ...entry } = bootstrap.memory_match;
+    const label = priority === 1 ? "往年今日" : priority === 2 ? "上月同日" : "最近的旧日记";
+    memoryPreview = { entry, label };
+  }
+
+  const initialSearch = initialTag
+    ? await runSearchQuery(prisma, { ownerId: user.id, phrase: "", mood: "", tag: initialTag, turn: null }).catch(() => emptySearch)
+    : emptySearch;
 
   return {
-    availableTags: tagRows.map(row => row.tag),
-    memoryPreview: memoryPreview?.entry ? memoryPreview : null,
+    availableTags: bootstrap?.available_tags ?? [],
+    memoryPreview,
     initialSearch,
   };
 }

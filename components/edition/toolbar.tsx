@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useEdition } from "./edition";
 import { AppearanceTrigger } from "@/components/appearance/appearance";
 import { logoutAction } from "@/lib/actions/auth";
+import { useIntentPrefetch } from "@/lib/client-prefetch";
 import styles from "./controls.module.css";
 
 const commands = [
@@ -104,13 +105,14 @@ export function WritingFocusControl() {
 
 function MinimalToolbar() {
   const pathname = usePathname();
+  const { linkPrefetchProps } = useIntentPrefetch();
   return <nav className={styles.toolbar} data-edition-toolbar data-minimal-nav aria-label="主题导航">
     <div data-minimal-nav-inner>
-      <Link href="/timeline" data-minimal-wordmark aria-current={pathname === "/timeline" ? "page" : undefined}>山笺</Link>
+      <Link href="/timeline" {...linkPrefetchProps("/timeline")} data-minimal-wordmark aria-current={pathname === "/timeline" ? "page" : undefined}>山笺</Link>
       <div data-minimal-nav-links>
-        <Link href="/entries/new" data-minimal-desktop-link transitionTypes={["write-journal"]}
+        <Link href="/entries/new" {...linkPrefetchProps("/entries/new")} data-minimal-desktop-link transitionTypes={["write-journal"]}
           aria-current={pathname === "/entries/new" ? "page" : undefined}>写今天</Link>
-        <Link href="/revisit" data-minimal-desktop-link
+        <Link href="/revisit" {...linkPrefetchProps("/revisit")} data-minimal-desktop-link
           aria-current={pathname === "/revisit" ? "page" : undefined}>寻笺与回望</Link>
         <AppearanceTrigger />
         <form action={logoutAction} className="logout-form">

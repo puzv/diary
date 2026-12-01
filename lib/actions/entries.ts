@@ -190,6 +190,9 @@ async function publish(formData: FormData, editing: boolean): Promise<EntryState
     return { status: "error", message: "这一篇没有保存成功，请稍后再试。" };
   }
   revalidatePath("/timeline");
+  revalidatePath("/entries/new");
+  revalidatePath("/revisit");
+  revalidatePath("/account");
   revalidatePath(`/entries/${id}`);
   revalidatePath(`/entries/${id}/edit`);
   redirect(`/entries/${id}`);

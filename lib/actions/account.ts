@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 
 import {
   digestSessionToken,
+  evictUserCachedSessions,
   hashPassword,
   passwordValidationMessage,
   requireUser,
@@ -79,6 +80,7 @@ export async function changePasswordAction(
         },
       });
     });
+    evictUserCachedSessions(user.id, currentDigest);
     return { status: "success", message: "登录密码已更新。" };
   } catch {
     return { status: "error", message: "密码暂时没有更新成功，请稍后再试。" };

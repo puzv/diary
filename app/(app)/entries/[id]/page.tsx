@@ -5,7 +5,7 @@ import { ViewTransition } from "react";
 
 import { InlinePhotoFigure, TagChipList } from "@/components/entry-media";
 import { requireUser } from "@/lib/auth";
-import { getItemPhotos } from "@/lib/notebook-data";
+import { getEntryDetailBundle } from "@/lib/notebook-data";
 import { NotebookBookmark, NotebookEntryActions } from "../../timeline/notebook-entry-actions";
 import { timelineHref } from "../../timeline/notebook-links";
 import {
@@ -14,7 +14,6 @@ import {
   formatUpdatedAt,
   moodLabel,
 } from "@/lib/entries";
-import { toEntryView } from "@/lib/entry-view";
 import { solarTermOn } from "@/lib/solar-terms";
 import { EntryDetailView } from "./entry-detail-view";
 
@@ -40,50 +39,30 @@ export default async function EntryPage({ params }: EntryPageProps) {
     notFound();
   }
 
-  const { prisma, user } = await requireUser();
-  const [row, photos, neighbors] = await Promise.all([
-    prisma.entry.findFirst({
-      where: {
-        id,
-        ownerId: user.id,
-        deletedAt: null,
-      },
-      include: { draft: { select: { ownerId: true, deletedAt: true } } },
-    }),
-    getItemPhotos(user.id, id),
-    prisma.entry.findMany({
-      where: { ownerId: user.id, deletedAt: null },
-      orderBy: [{ entryDate: "desc" }, { createdAt: "desc" }, { id: "desc" }],
-      select: { id: true, title: true, body: true },
-      take: 200,
-    }),
-  ]);
+  const { user } = await requireUser();
+  const bundle = await getEntryDetailBundle(user.id, id);
 
-  if (!row) {
+  if (!bundle) {
     notFound();
   }
 
-  const entry = toEntryView(row);
-
+  const { entry, photos } = bundle;
   const item = {
-    id: row.id,
+    id: entry.id,
     kind: "entry" as const,
-    entryId: row.id,
-    favorite: row.favorite,
-    hasDraft: row.draft?.ownerId === user.id && row.draft.deletedAt === null,
+    entryId: entry.id,
+    favorite: entry.favorite,
+    hasDraft: entry.hasDraft,
     title: entryTitle(entry),
-    revised: row.version > 1,
+    revised: entry.version > 1,
   };
   const mood = moodLabel(entry.mood);
   const title = item.title;
   const characters = [...entry.body.replace(/\s/g, "")].length;
   const solarTerm = solarTermOn(entry.entry_date)?.name ?? null;
-  const timestampValue = row.version > 1 ? entry.updated_at : entry.created_at;
-  const currentIndex = neighbors.findIndex(neighbor => neighbor.id === row.id);
-  const [previous, next] = [
-    currentIndex > 0 ? neighbors[currentIndex - 1] : null,
-    currentIndex >= 0 && currentIndex + 1 < neighbors.length ? neighbors[currentIndex + 1] : null,
-  ].map(neighbor => neighbor ? { title: entryTitle(neighbor), href: timelineHref("all", neighbor.id) } : null);
+  const timestampValue = entry.version > 1 ? entry.updated_at : entry.created_at;
+  const previous = bundle.previous ? { title: bundle.previous.title, href: timelineHref("all", bundle.previous.id) } : null;
+  const next = bundle.next ? { title: bundle.next.title, href: timelineHref("all", bundle.next.id) } : null;
 
   const fallback = (
     <main className="entry-detail">

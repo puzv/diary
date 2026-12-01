@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useEdition } from "@/components/edition/edition";
+import { useIdleRoutePrefetch, useIntentPrefetch } from "@/lib/client-prefetch";
 import { dateParts, formatDiaryDate, moodLabel } from "@/lib/entries";
 import type { NotebookData, NotebookItem, NotebookTab } from "@/lib/notebook-types";
 import { MobileJournalMonth } from "./mobile-journal-month";
@@ -59,6 +60,15 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
   const openedFromLatest = useRef(false);
   const previousEntry = useRef(selectedId);
   const previousDay = useRef(day);
+  const { linkPrefetchProps } = useIntentPrefetch();
+  const idleRowTargets = rows
+    .filter(row => row.id !== selectedId)
+    .slice(0, 2)
+    .map(row => timelineHref(tab, row.id, day));
+  useIdleRoutePrefetch([
+    ...idleRowTargets,
+    counts.drafts > 0 && tab !== "drafts" ? timelineHref("drafts") : null,
+  ]);
 
   useLayoutEffect(() => {
     if ((edition !== "shanjian" && edition !== "minimal") || !matchMedia(desktopQuery).matches) return;
@@ -112,9 +122,11 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
     const caption = rowCaption(tab, item, minimal);
     const mood = minimal && moodLabel(item.mood);
     const separateMood = mood && mood !== caption;
+    const href = timelineHref(tab, item.id, day);
     return (
       <li key={item.kind + item.id}>
-        <Link className={styles.row} href={timelineHref(tab, item.id, day)} prefetch={false} scroll={false}
+        <Link className={styles.row} href={href} prefetch={false} scroll={false}
+          {...linkPrefetchProps(href)}
           transitionTypes={minimal && item.id !== selectedId ? ["minimal-read"] : undefined}
           aria-current={item.id === selectedId ? "page" : undefined} data-entry={item.id}>
           {item.date ? <time dateTime={item.date} aria-label={formatDiaryDate(item.date)}>{minimal ? item.date.slice(-2) : dateParts(item.date).day}</time> : <span aria-label="日期待填">—</span>}
@@ -166,18 +178,22 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
         )}
       </header>
       <nav className={styles.tabs} aria-label="浏览范围" data-minimal-tabs={minimal ? "" : undefined}>
-        {tabs.map(key => (
-          <Link key={key} href={timelineHref(key)} scroll={false} prefetch={false} data-notebook-tab={key}
-            transitionTypes={minimal ? ["minimal-read"] : undefined}
-            aria-current={key === tab ? "page" : undefined}>
-            {labels[key]}
-            {(!shanjian || (key === "drafts" && counts.drafts > 0)) && <small>{counts[key]}</small>}
-          </Link>
-        ))}
+        {tabs.map(key => {
+          const href = timelineHref(key);
+          return (
+            <Link key={key} href={href} scroll={false} prefetch={false} data-notebook-tab={key}
+              {...linkPrefetchProps(href)}
+              transitionTypes={minimal ? ["minimal-read"] : undefined}
+              aria-current={key === tab ? "page" : undefined}>
+              {labels[key]}
+              {(!shanjian || (key === "drafts" && counts.drafts > 0)) && <small>{counts[key]}</small>}
+            </Link>
+          );
+        })}
       </nav>
       {minimal && (
         <div data-minimal-directory-tools="" data-minimal-desktop-only="">
-          <Link href="/revisit">寻笺与回望</Link>
+          <Link href="/revisit" {...linkPrefetchProps("/revisit")}>寻笺与回望</Link>
           {tab === "all" && (
             <button data-day-control={day ? undefined : ""} type="button" aria-haspopup="dialog"
               onClick={event => openMonth(event.currentTarget)}>按月翻阅</button>
@@ -189,6 +205,7 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
       )}
       {(!minimal || tab !== "all" || Boolean(day)) && (
         <Link className={styles.revisit} href="/revisit"
+          {...linkPrefetchProps("/revisit")}
           data-minimal-mobile-only={minimal ? "" : undefined}
           data-shanjian-mobile-only={shanjian ? "" : undefined}>寻笺与回望 <span aria-hidden="true">↗</span></Link>
       )}
@@ -235,11 +252,12 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
       </div>
       <footer className={styles.indexFoot} data-minimal-index-foot={minimal ? "" : undefined}>
         <Link href={timelineHref("trash")} scroll={false} prefetch={false} data-notebook-tab="trash"
+          {...linkPrefetchProps(timelineHref("trash"))}
           transitionTypes={minimal ? ["minimal-read"] : undefined}
           aria-current={tab === "trash" ? "page" : undefined}>
           {shanjian ? (counts.trash > 0 ? `回收站 · ${counts.trash}` : "回收站") : `回收站 · ${counts.trash}`}
         </Link>
-        {minimal && <Link href="/account">岁时与备份</Link>}
+        {minimal && <Link href="/account" {...linkPrefetchProps("/account")}>岁时与备份</Link>}
       </footer>
       {month && <NotebookCalendar initialMonth={month} days={days} onClose={closeMonth}
         selectedDay={minimal ? day || rows.find(row => row.id === selectedId)?.date : undefined} />}

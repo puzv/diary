@@ -55,7 +55,14 @@ export async function saveDraftAction(input: SaveDraftInput): Promise<DraftResul
       const draft = await tx.entryDraft.create({ data: { ...data, id, entryId, baseVersion, ownerId: user.id }, select: { revision: true } });
       return { ok: true, revision: draft.revision };
     });
-    if (result.ok) revalidatePath("/timeline");
+    if (result.ok) {
+      revalidatePath("/timeline");
+      revalidatePath("/entries/new");
+      if (entryId) {
+        revalidatePath(`/entries/${entryId}`);
+        revalidatePath(`/entries/${entryId}/edit`);
+      }
+    }
     return result;
   } catch {
     return { ok: false, message: "草稿暂时没有保存成功，请稍后重试。" };

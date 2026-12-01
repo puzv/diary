@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, useTrans
 import { useRouter } from "next/navigation";
 
 import { mutateNotebook } from "@/lib/actions/notebook";
+import { clearClientPrefetchCache } from "@/lib/client-prefetch";
 import { timelineHref } from "./notebook-links";
 import styles from "./notebook.module.css";
 
@@ -37,6 +38,10 @@ export function NotebookActionsProvider({ children, ownerId }: { children: React
   const confirmBodyId = useId();
 
   useEffect(() => {
+    clearClientPrefetchCache();
+  }, [ownerId]);
+
+  useEffect(() => {
     if (target && !dialog.current?.open) dialog.current?.showModal();
   }, [target]);
 
@@ -64,6 +69,7 @@ export function NotebookActionsProvider({ children, ownerId }: { children: React
           focus: "reader" as const,
         } : undefined;
         setNotice({ text: result.message, undo, focus: item.focus });
+        clearClientPrefetchCache();
         if (item.destination && item.destination !== location.pathname + location.search) {
           router.replace(item.destination, { scroll: false });
         } else {

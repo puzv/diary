@@ -1,6 +1,7 @@
 "use server";
 
 import { Prisma } from "@prisma/client";
+import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -85,7 +86,7 @@ export async function loginAction(
 
     const account = await getPrisma().user.findUnique({
       where: { username },
-      select: { id: true, passwordHash: true },
+      select: { id: true, displayName: true, username: true, passwordHash: true },
     });
 
     if (!account?.passwordHash) {
@@ -101,8 +102,13 @@ export async function loginAction(
       return { status: "error", message: INVALID_LOGIN_MESSAGE };
     }
 
-    const token = await issueSession(account.id, maxAge);
+    const token = await issueSession(account.id, maxAge, {
+      id: account.id,
+      displayName: account.displayName,
+      username: account.username,
+    });
     await setSessionCookie(token, maxAge);
+    revalidatePath("/", "layout");
     outcome = "success";
   } catch {
     return { status: "error", message: LOGIN_UNAVAILABLE_MESSAGE };
@@ -165,6 +171,7 @@ export async function registerAction(
   }
 
   await setSessionCookie(token);
+  revalidatePath("/", "layout");
 
   // Registration auto-logs in through the user/session transaction above.
   redirect(safeAuthNext(formData.get("next")) ?? DEFAULT_AUTH_DESTINATION);
@@ -188,6 +195,7 @@ export async function logoutAction(): Promise<void> {
     ...SESSION_COOKIE_OPTIONS,
     maxAge: 0,
   });
+  revalidatePath("/", "layout");
 
   redirect("/login");
 }

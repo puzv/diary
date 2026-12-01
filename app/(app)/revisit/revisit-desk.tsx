@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 
 import { useEdition } from "@/components/edition/edition";
+import { useIntentPrefetch } from "@/lib/client-prefetch";
 import { formatDiaryDate, MOOD_OPTIONS, moodLabel } from "@/lib/entries";
 import { solarTermOn } from "@/lib/solar-terms";
 import { recallJournal, recallMinimalJournal, searchJournal } from "./actions";
@@ -12,15 +13,18 @@ import styles from "./revisit.module.css";
 
 export function RevisitBackLink() {
   const { edition } = useEdition();
-  return <Link href="/timeline" className={styles.back} data-minimal-revisit-back={edition === "minimal" ? "" : undefined}>
+  const { linkPrefetchProps } = useIntentPrefetch();
+  return <Link href="/timeline" {...linkPrefetchProps("/timeline")} className={styles.back} data-minimal-revisit-back={edition === "minimal" ? "" : undefined}>
     {edition === "minimal" ? "← 目录" : "← 返回目录"}
   </Link>;
 }
 
 function EntryLink({ entry, minimal = false }: { entry: FoundEntry; minimal?: boolean }) {
   const mood = moodLabel(entry.mood);
+  const { linkPrefetchProps } = useIntentPrefetch();
+  const href = `/entries/${entry.id}`;
   return (
-    <Link href={`/entries/${entry.id}`} prefetch={false} className={styles.entry} data-revisit-entry={minimal ? "" : undefined}>
+    <Link href={href} prefetch={false} {...linkPrefetchProps(href)} className={styles.entry} data-revisit-entry={minimal ? "" : undefined}>
       <span className={styles.meta} data-revisit-date={minimal ? "" : undefined}>
         <time dateTime={entry.date}>{formatDiaryDate(entry.date)}</time>
         {mood && <span>{" · "}{mood}</span>}
@@ -65,6 +69,7 @@ function SearchPane({
   initialSearch: SearchState;
 }) {
   const [state, action, pending] = useActionState(searchJournal.bind(null, owner), initialSearch);
+  const { linkPrefetchProps } = useIntentPrefetch();
   const [phrase, setPhrase] = useState(initialSearch.phrase);
   const [mood, setMood] = useState(initialSearch.mood);
   const [tag, setTag] = useState(initialSearch.tag);
@@ -160,7 +165,8 @@ function SearchPane({
         </section>
       )}
       {minimal && memoryPreview?.entry && (
-        <Link href={`/entries/${memoryPreview.entry.id}`} prefetch={false} data-revisit-memory-preview="">
+        <Link href={`/entries/${memoryPreview.entry.id}`} prefetch={false}
+          {...linkPrefetchProps(`/entries/${memoryPreview.entry.id}`)} data-revisit-memory-preview="">
           <small>{memoryPreview.label} · {formatDiaryDate(memoryPreview.entry.date)}</small>
           <strong>{memoryPreview.entry.title}</strong>
           <span>{memoryPreview.entry.excerpt}</span>
@@ -202,6 +208,7 @@ function MemoryPane({ owner }: { owner: string }) {
 
 function MinimalMemoryPane({ owner }: { owner: string }) {
   const [state, action, pending] = useActionState(recallMinimalJournal.bind(null, owner), {});
+  const { linkPrefetchProps } = useIntentPrefetch();
   const [choice, setChoice] = useState<(typeof recallOptions)[number]["value"]>("auto");
   const date = useRef<HTMLInputElement>(null);
   const { entry } = state;
@@ -246,7 +253,7 @@ function MinimalMemoryPane({ owner }: { owner: string }) {
               ? <span key={index} data-minimal-paragraph-break="">{part}</span>
               : <p key={index}>{part}</p>)}
           </div>
-          <Link href={`/entries/${entry.id}`} prefetch={false}>阅读全文 →</Link>
+          <Link href={`/entries/${entry.id}`} prefetch={false} {...linkPrefetchProps(`/entries/${entry.id}`)}>阅读全文 →</Link>
         </article>
       )}
     </div>

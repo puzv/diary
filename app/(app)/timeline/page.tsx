@@ -7,7 +7,7 @@ import { NonMinimalControls } from "@/components/edition/edition";
 import { logoutAction } from "@/lib/actions/auth";
 import { requireUser } from "@/lib/auth";
 import { formatDiaryDate, formatUpdatedAt, isValidEntryDate, moodLabel, todayInDiaryZone } from "@/lib/entries";
-import { getItemPhotos, getNotebook } from "@/lib/notebook-data";
+import { getNotebook } from "@/lib/notebook-data";
 import type { NotebookData, NotebookTab } from "@/lib/notebook-types";
 import { solarTermOn } from "@/lib/solar-terms";
 import { NotebookDirectory } from "./notebook-directory";
@@ -46,7 +46,7 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
 
   const selectedIndex = data.rows.findIndex(item => item.selectedBody !== null);
   const selected = data.rows[selectedIndex];
-  const selectedPhotos = selected ? await getItemPhotos(user.id, selected.id) : [];
+  const selectedPhotos = data.selectedPhotos;
   const selectedMood = selected && moodLabel(selected.mood);
   const selectedTerm = selected?.date ? solarTermOn(selected.date) : null;
   const timestamp = selected?.selectedTimestamp?.toISOString();

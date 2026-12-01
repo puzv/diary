@@ -30,6 +30,7 @@ export type NotebookData = {
   counts: Record<NotebookTab, number>;
   resume: { id: string; entryId: string | null; title: string; excerpt: string } | null;
   days: Record<string, number>;
+  selectedPhotos: PhotoMeta[];
 };
 
 export type DraftFields = { date: string; title: string; body: string; mood: string; tags: string };
