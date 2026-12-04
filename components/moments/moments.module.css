@@ -1,140 +1,294 @@
 /* Tactile micro-controls & light primitives inspired by guanmo-ai/ui-moments (MIT). */
 
-.inkSwitch {
+/* 3D Rocker Switch (Mode: 极简 | 哈基米) */
+.rockerSwitch {
   position: relative;
-  display: inline-grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  padding: 3px;
-  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
-  border-radius: 999px;
+  display: inline-block;
+  width: 112px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--m-line-strong, rgb(28 28 26 / 18%));
+  border-radius: 10px;
   background: var(--m-inset, #f3f0e9);
-  box-shadow: inset 0 1px 2px rgb(28 28 26 / 5%);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 10%);
+  perspective: 260px;
   user-select: none;
 }
 
-.inkThumb {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: calc(50% - 3px);
-  height: calc(100% - 6px);
-  border: 1px solid rgb(28 28 26 / 8%);
-  border-radius: 999px;
-  background: var(--m-surface, #ffffff);
-  box-shadow: 0 2px 6px -2px rgb(28 28 26 / 14%), inset 0 1px 0 rgb(255 255 255 / 90%);
-  pointer-events: none;
-  transition: transform 340ms cubic-bezier(.22, 1.18, .36, 1);
-}
-
-.inkSwitch[data-active-mode="hachimi"] .inkThumb {
-  transform: translateX(100%);
-}
-
-.inkSquish[data-active-mode="hachimi"] .inkThumb {
-  transform: translateX(92%) scaleX(1.09) scaleY(0.94);
-}
-
-.inkSquish[data-active-mode="minimal"] .inkThumb {
-  transform: translateX(8%) scaleX(1.09) scaleY(0.94);
-}
-
-.inkBtn {
+.rockerFace {
   position: relative;
-  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--m-surface, #ffffff) 86%, var(--m-ink, #1c1c1a)) 50%,
+    var(--m-surface, #ffffff) 50%
+  );
+  box-shadow: 0 2px 6px -2px rgb(28 28 26 / 18%), inset 0 1px 0 rgb(255 255 255 / 45%);
+  transform-style: preserve-3d;
+  transform: rotateY(-13deg);
+  transition: transform 200ms cubic-bezier(.3, 1.45, .5, 1), background 240ms ease;
+}
+
+.rockerSwitch[data-active-mode="hachimi"] .rockerFace {
+  transform: rotateY(13deg);
+  background: linear-gradient(
+    90deg,
+    var(--m-surface, #ffffff) 50%,
+    color-mix(in srgb, var(--m-surface, #ffffff) 86%, var(--m-ink, #1c1c1a)) 50%
+  );
+}
+
+.rockerSwitch[data-pressing="minimal"] .rockerFace {
+  transform: rotateY(-16deg) scale(0.985);
+}
+
+.rockerSwitch[data-pressing="hachimi"] .rockerFace {
+  transform: rotateY(16deg) scale(0.985);
+}
+
+.rockerHalf {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-height: 30px;
+  width: 100%;
+  height: 100%;
   min-width: 0;
-  padding: 4px 12px;
+  padding: 0 4px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 7px;
   background: transparent;
   color: var(--m-ink-3, #7a776e);
-  font: 500 12px/1.25 var(--m-sans, system-ui, sans-serif);
+  font: 500 11.5px/1 var(--m-sans, system-ui, sans-serif);
   white-space: nowrap;
   cursor: pointer;
   transition: color 180ms ease;
 }
 
-.inkBtn:hover {
+.rockerHalf:hover {
   color: var(--m-ink, #1c1c1a);
 }
 
-.inkBtn[aria-pressed="true"] {
+.rockerHalf[aria-pressed="true"] {
   color: var(--m-ink, #1c1c1a);
-  font-weight: 600;
+  font-weight: 650;
 }
 
-.inkDot {
-  width: 6px;
-  height: 6px;
+.rockerText {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.rockerDot {
+  width: 5px;
+  height: 5px;
+  flex: none;
   border-radius: 50%;
   background: var(--m-mark, #c84b38);
-  opacity: 0.38;
-  transform: scale(0.84);
-  transition: opacity 200ms ease, transform 320ms cubic-bezier(.2, .9, .34, 1.18);
+  opacity: 0.36;
+  transform: scale(0.8);
+  transition: opacity 180ms ease, transform 320ms cubic-bezier(.3, 1.45, .5, 1);
 }
 
-.inkSwitch[data-active-mode="hachimi"] .inkDot {
+.rockerSwitch[data-active-mode="hachimi"] .rockerDot {
   opacity: 1;
   transform: scale(1.08);
 }
 
-/* PaperFoldLoader */
+/* Ink Drop Switch (Day | Night with Sun / Moon inside circular knob) */
+.themeInk {
+  position: relative;
+  flex: none;
+  width: 62px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--m-line-strong, rgb(28 28 26 / 18%));
+  border-radius: 999px;
+  background: #e6e0d5;
+  overflow: hidden;
+  isolation: isolate;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.themeInkFill {
+  position: absolute;
+  inset: 0;
+  background: #1b1a18;
+  clip-path: circle(0px at 26% 50%);
+  pointer-events: none;
+}
+
+.themeInk[aria-checked="true"] .themeInkFill {
+  clip-path: circle(72px at 74% 50%);
+}
+
+.themeInkSplash i {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  width: 4px;
+  height: 4px;
+  margin: -2px;
+  border-radius: 50%;
+  background: #1b1a18;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.themeInkKnob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #c84b38;
+  box-shadow: 0 2px 6px -1px rgb(28 28 26 / 24%), inset 0 1px 0 rgb(255 255 255 / 90%);
+  transition:
+    translate 520ms cubic-bezier(.3, 1.45, .5, 1),
+    background-color 260ms ease,
+    color 260ms ease,
+    box-shadow 260ms ease;
+}
+
+.themeInk:hover .themeInkKnob {
+  box-shadow: 0 2px 8px -1px rgb(28 28 26 / 30%), 0 0 0 3px rgb(200 75 56 / 14%);
+}
+
+.themeInk[aria-checked="true"] .themeInkKnob {
+  translate: 30px 0;
+  background: #2f2d29;
+  color: #f4d68c;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 50%), inset 0 0 0 1px rgb(255 248 232 / 18%);
+}
+
+.themeInk[aria-checked="true"]:hover .themeInkKnob {
+  box-shadow: 0 2px 10px rgb(0 0 0 / 60%), 0 0 0 3px rgb(244 214 140 / 16%), inset 0 0 0 1px rgb(255 248 232 / 24%);
+}
+
+.themeSunIcon,
+.themeMoonIcon {
+  grid-area: 1 / 1;
+  width: 14px;
+  height: 14px;
+  transition: transform 360ms cubic-bezier(.3, 1.45, .5, 1), opacity 220ms ease;
+}
+
+.themeSunIcon {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+.themeMoonIcon {
+  opacity: 0;
+  transform: rotate(-45deg) scale(0.35);
+}
+
+.themeInk[aria-checked="true"] .themeSunIcon {
+  opacity: 0;
+  transform: rotate(45deg) scale(0.35);
+}
+
+.themeInk[aria-checked="true"] .themeMoonIcon {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+@media (width < 760px) {
+  .rockerSwitch {
+    width: 104px;
+    height: 30px;
+  }
+
+  .rockerHalf {
+    font-size: 11.5px;
+  }
+
+  .themeInk {
+    width: 56px;
+    height: 30px;
+  }
+
+  .themeInkKnob {
+    width: 22px;
+    height: 22px;
+  }
+
+  .themeInk[aria-checked="true"] .themeInkKnob {
+    translate: 26px 0;
+  }
+
+  .themeSunIcon,
+  .themeMoonIcon {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+/* PaperFoldLoader (um-paper-fold 3-sheet diagonal page fold) */
 .paperFold {
   display: inline-grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px;
+  place-items: center;
   flex: none;
-  perspective: 80px;
+  vertical-align: middle;
+  perspective: calc(var(--fold-size, 16px) * 1.8);
+  transform-style: preserve-3d;
 }
 
-.paperFold span {
-  display: block;
-  border-radius: 2px;
-  background: var(--m-ink, #1c1c1a);
-  transform-origin: center;
-  animation: hachimiPaperFold 1.5s infinite cubic-bezier(.45, .05, .55, .95);
+.paperLeaf {
+  grid-area: 1 / 1;
+  width: 58%;
+  height: 70%;
+  border: 1.15px solid currentColor;
+  border-radius: 10% 20% 16% 10%;
+  background: color-mix(in srgb, currentColor var(--leaf-ink, 36%), transparent);
+  box-shadow: inset 0 0 0 0.6px color-mix(in srgb, currentColor 18%, transparent);
+  transform-origin: 10% 88%;
+  transform: translate(18%, var(--leaf-shift, 0%)) rotateZ(-38deg) rotateY(0deg);
+  animation: hachimiOpenLeaf 1.75s cubic-bezier(.58, .03, .24, .99) var(--leaf-delay, 0s) infinite;
 }
 
-.paperFold span:nth-child(2) {
-  background: var(--m-mark, #c84b38);
-  animation-delay: 0.16s;
+.paperLeafBack {
+  --leaf-shift: 14%;
+  --leaf-delay: -0.03s;
+  --leaf-ink: 20%;
 }
 
-.paperFold span:nth-child(3) {
-  background: #b8b2a4;
-  animation-delay: 0.48s;
+.paperLeafMid {
+  --leaf-shift: 0%;
+  --leaf-delay: -0.14s;
+  --leaf-ink: 42%;
 }
 
-.paperFold span:nth-child(4) {
-  background: var(--m-ink-3, #7a776e);
-  animation-delay: 0.32s;
+.paperLeafFront {
+  --leaf-shift: -14%;
+  --leaf-delay: -0.27s;
+  --leaf-ink: 72%;
 }
 
-.paperFoldOnDark span:nth-child(1) {
-  background: #faf8f4;
-}
-
-.paperFoldOnDark span:nth-child(2) {
-  background: #e66a55;
-}
-
-.paperFoldOnDark span:nth-child(3) {
-  background: #d7d1c4;
-}
-
-.paperFoldOnDark span:nth-child(4) {
-  background: #a8a194;
-}
-
-@keyframes hachimiPaperFold {
-  0%, 15% { transform: rotateY(0deg) scale(1); opacity: 1; }
-  48% { transform: rotateY(180deg) scale(0.82); opacity: 0.32; }
-  80%, 100% { transform: rotateY(360deg) scale(1); opacity: 1; }
+@keyframes hachimiOpenLeaf {
+  0%, 15%, 90%, 100% {
+    transform: translate(18%, var(--leaf-shift)) rotateZ(-38deg) rotateY(0deg);
+  }
+  49% {
+    transform: translate(22%, calc(var(--leaf-shift) * 1.55 - 12%)) rotateZ(-52deg) rotateY(-68deg);
+  }
+  72% {
+    transform: translate(18%, var(--leaf-shift)) rotateZ(-34deg) rotateY(8deg);
+  }
 }
 
 /* HoldConfirmButton */
@@ -147,24 +301,26 @@
   gap: 6px;
   min-height: 34px;
   padding: 0 14px;
-  border: 1px solid rgb(200 75 56 / 30%);
+  border: 1px solid rgb(200 75 56 / 34%);
   border-radius: 999px;
   background: var(--m-mark-soft, #faf0ed);
   color: var(--m-mark, #c84b38);
   font: 500 12.5px/1.2 var(--m-sans, system-ui, sans-serif);
   white-space: nowrap;
   user-select: none;
-  touch-action: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
   cursor: pointer;
-  transition: transform 80ms cubic-bezier(.2, .8, .2, 1), border-color 180ms ease, background-color 180ms ease;
+  transition: transform 240ms cubic-bezier(.3, 1.45, .5, 1), border-color 180ms ease, background-color 200ms ease, color 200ms ease;
 }
 
 .holdBtn:hover:not(:disabled) {
-  border-color: rgb(200 75 56 / 52%);
+  border-color: rgb(200 75 56 / 58%);
 }
 
+.holdBtn[data-holding],
 .holdBtn:active:not(:disabled) {
-  transform: scale(0.975);
+  transform: scale(0.96);
 }
 
 .holdBtn:disabled {
@@ -174,22 +330,52 @@
 
 .holdFill {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 0%;
+  inset: 0;
   background: var(--m-mark, #c84b38);
+  opacity: 0.22;
+  transform-origin: left center;
+  transform: scaleX(0);
   pointer-events: none;
+}
+
+.holdBtn[data-holding] .holdFill {
+  opacity: 0.3;
 }
 
 .holdLabel {
   position: relative;
   z-index: 1;
-  transition: color 120ms ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.holdCheck {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  animation: hachimiHoldCheck 320ms cubic-bezier(.16, 1, .3, 1) forwards;
+}
+
+@keyframes hachimiHoldCheck {
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 .holdDone {
-  border-color: rgb(61 122 90 / 35%);
-  background: #eef5f1;
-  color: var(--m-sage, #3d7a5a);
+  border-color: var(--m-sage, #3d7a5a);
+  background: var(--m-sage, #3d7a5a);
+  color: var(--m-accent-ink, #faf8f4);
+}
+
+.holdDone .holdFill {
+  opacity: 0;
 }
 
 /* PinBoxes + code-shake */
@@ -203,19 +389,6 @@
   position: relative;
   display: inline-flex;
   gap: 10px;
-}
-
-.pinShake {
-  animation: hachimiPinShake 420ms cubic-bezier(.36, .07, .19, .97);
-}
-
-@keyframes hachimiPinShake {
-  0%, 100% { transform: translateX(0); }
-  18% { transform: translateX(-8px); }
-  36% { transform: translateX(7px); }
-  54% { transform: translateX(-5px); }
-  72% { transform: translateX(3px); }
-  88% { transform: translateX(-2px); }
 }
 
 .pinInput {
@@ -235,26 +408,26 @@
 .pinCell {
   width: 46px;
   height: 52px;
-  border: 1px solid var(--m-line-strong, rgb(28 28 26 / 18%));
+  border: 1.5px solid var(--m-line-strong, rgb(28 28 26 / 18%));
   border-radius: var(--m-radius-sm, 10px);
   background: var(--m-inset, #f3f0e9);
   display: grid;
   place-items: center;
-  transition: border-color 150ms ease, background-color 150ms ease, transform 180ms cubic-bezier(.2, .9, .34, 1.16), box-shadow 150ms ease;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
 }
 
 .pinCellFilled {
   background: var(--m-surface, #ffffff);
-  transform: scale(1.03);
 }
 
 .pinCellActive {
   border-color: var(--m-ink, #1c1c1a);
   background: var(--m-surface, #ffffff);
-  box-shadow: 0 0 0 2px rgb(28 28 26 / 8%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--m-ink, #1c1c1a) 9%, transparent);
 }
 
 .pinShake .pinCell {
+  border-style: dashed;
   border-color: var(--m-mark, #c84b38);
   background: var(--m-mark-soft, #faf0ed);
 }
@@ -264,7 +437,7 @@
   height: 9px;
   border-radius: 50%;
   background: var(--m-ink, #1c1c1a);
-  animation: hachimiDotPop 180ms cubic-bezier(.2, .9, .34, 1.16);
+  animation: hachimiDotPop 220ms cubic-bezier(.3, 1.45, .5, 1);
 }
 
 .pinShake .pinDot {
@@ -276,7 +449,7 @@
   to { transform: scale(1); opacity: 1; }
 }
 
-/* StrengthMeter */
+/* StrengthMeter (4-segment staggered wipe) */
 .meterWrap {
   display: grid;
   gap: 6px;
@@ -290,20 +463,64 @@
 }
 
 .meterSeg {
+  display: block;
   height: 5px;
   border-radius: 999px;
-  background: #e4e1d8;
-  transition: background-color 200ms ease;
+  background: var(--m-line-strong, rgb(28 28 26 / 14%));
+  overflow: hidden;
+}
+
+.meterSeg::after {
+  content: "";
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tone, var(--m-mark, #c84b38));
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 350ms cubic-bezier(.16, 1, .3, 1) calc(var(--seg-i, 0) * 50ms), background-color 280ms ease;
+}
+
+.meterSeg[data-on]::after {
+  transform: scaleX(1);
 }
 
 .meterText {
   margin: 0;
   color: var(--m-ink-3, #7a776e);
   font: 400 12px/1.4 var(--m-sans, system-ui, sans-serif);
+  transition: color 240ms ease;
 }
 
-/* DownloadRing & CopyMorph pills */
-.pillAction {
+/* Shared vertical roll label */
+.labelSwap {
+  display: grid;
+  overflow: hidden;
+  line-height: 1.25;
+}
+
+.labelSwap > span {
+  grid-area: 1 / 1;
+  transition: translate 380ms cubic-bezier(.3, 1.45, .5, 1), opacity 220ms ease;
+}
+
+.labelSwap > span:last-child {
+  translate: 0 115%;
+  opacity: 0;
+}
+
+[data-done] .labelSwap > span:first-child {
+  translate: 0 -115%;
+  opacity: 0;
+}
+
+[data-done] .labelSwap > span:last-child {
+  translate: 0 0;
+  opacity: 1;
+}
+
+/* CopyMorphButton */
+.copyBtn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -314,50 +531,266 @@
   background: var(--m-inset, #f3f0e9);
   color: var(--m-ink-2, #55544f);
   font: 500 12.5px/1.2 var(--m-sans, system-ui, sans-serif);
-  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: transform 70ms cubic-bezier(.2, .8, .2, 1), border-color 180ms ease, background-color 180ms ease, color 180ms ease;
+  transition:
+    scale 260ms cubic-bezier(.3, 1.45, .5, 1),
+    border-color 180ms ease,
+    background-color 200ms ease,
+    color 200ms ease;
 }
 
-.pillAction:hover {
+.copyBtn:hover {
   border-color: var(--m-line-strong, rgb(28 28 26 / 18%));
   background: var(--m-hover, #efece4);
   color: var(--m-ink, #1c1c1a);
 }
 
-.pillAction:active {
-  transform: scale(0.975);
+.copyBtn:active {
+  scale: 0.95;
+  transition-duration: 80ms;
 }
 
-.pillActionDone {
-  border-color: rgb(61 122 90 / 35%);
-  background: #eef5f1;
+.copyBtn[data-done] {
+  border-color: color-mix(in srgb, var(--m-sage, #3d7a5a) 42%, transparent);
+  background: var(--m-sage-soft, #eef5f1);
   color: var(--m-sage, #3d7a5a);
 }
 
-.ringSvg {
+.copyIcon {
+  display: grid;
   width: 14px;
   height: 14px;
   flex: none;
-  transform: rotate(-90deg);
 }
 
-.ringTrack {
-  fill: none;
-  stroke: rgb(28 28 26 / 14%);
-  stroke-width: 2;
+.copyClip,
+.copyCheck {
+  grid-area: 1 / 1;
+  width: 14px;
+  height: 14px;
 }
 
-.ringProgress {
+.copyClip {
+  transition: scale 320ms cubic-bezier(.3, 1.45, .5, 1), opacity 180ms ease;
+}
+
+.copyCheck {
+  stroke-width: 2.2;
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  transition: stroke-dashoffset 340ms cubic-bezier(.16, 1, .3, 1) 80ms;
+}
+
+.copyBtn[data-done] .copyClip {
+  scale: 0.4;
+  opacity: 0;
+}
+
+.copyBtn[data-done] .copyCheck {
+  stroke-dashoffset: 0;
+}
+
+/* DownloadRingLink (morphs pill width -> progress ring -> checkmark) */
+.dlPill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  border-radius: 999px;
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-ink-2, #55544f);
+  font: 500 12.5px/1.2 var(--m-sans, system-ui, sans-serif);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    width 440ms cubic-bezier(.3, 1.45, .5, 1),
+    scale 260ms cubic-bezier(.3, 1.45, .5, 1),
+    border-color 200ms ease,
+    background-color 240ms ease,
+    color 240ms ease;
+}
+
+.dlPill:hover {
+  border-color: var(--m-line-strong, rgb(28 28 26 / 18%));
+  background: var(--m-hover, #efece4);
+  color: var(--m-ink, #1c1c1a);
+}
+
+.dlPill:active {
+  scale: 0.95;
+  transition-duration: 80ms;
+}
+
+.dlPill[data-state="loading"],
+.dlPill[data-state="done"] {
+  width: 34px;
+  padding: 0;
+}
+
+.dlLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: opacity 180ms ease;
+}
+
+.dlPill:not([data-state="idle"]) .dlLabel {
+  opacity: 0;
+}
+
+.dlRing,
+.dlCheck {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dlRing {
+  width: 24px;
+  height: 24px;
+  rotate: -90deg;
+  transition: opacity 220ms ease 100ms;
+}
+
+.dlTrack {
   fill: none;
-  stroke: var(--m-sage, #3d7a5a);
-  stroke-width: 2;
+  stroke: var(--m-line-strong, rgb(28 28 26 / 18%));
+  stroke-width: 2.5;
+}
+
+.dlBar {
+  fill: none;
+  stroke: var(--m-ink, #1c1c1a);
+  stroke-width: 2.5;
   stroke-linecap: round;
-  transition: stroke-dashoffset 550ms cubic-bezier(.22, 1, .36, 1);
+  stroke-dasharray: 69.12;
+  stroke-dashoffset: 69.12;
 }
 
-/* Sliding tab indicator */
+.dlPill[data-state="loading"] .dlRing {
+  opacity: 1;
+}
+
+.dlCheck {
+  width: 16px;
+  height: 16px;
+}
+
+.dlCheck path {
+  stroke-dasharray: 18;
+  stroke-dashoffset: 18;
+  transition: stroke-dashoffset 320ms cubic-bezier(.16, 1, .3, 1) 80ms;
+}
+
+.dlPill[data-state="done"] {
+  border-color: var(--m-sage, #3d7a5a);
+  background: var(--m-sage, #3d7a5a);
+  color: var(--m-accent-ink, #faf8f4);
+}
+
+.dlPill[data-state="done"] .dlCheck {
+  opacity: 1;
+}
+
+.dlPill[data-state="done"] .dlCheck path {
+  stroke-dashoffset: 0;
+}
+
+/* BookmarkBurstButton */
+.burstBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--m-ink-2, #55544f);
+  font: 500 12.5px/1.2 var(--m-sans, system-ui, sans-serif);
+  cursor: pointer;
+  transition: color 200ms ease, background-color 180ms ease;
+}
+
+.burstBtn:hover:not(:disabled) {
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-ink, #1c1c1a);
+}
+
+.burstBtn[aria-pressed="true"] {
+  color: var(--m-mark, #c84b38);
+}
+
+.burstGlyph {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.burstSvg {
+  width: 14px;
+  height: 14px;
+  fill: transparent;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linejoin: round;
+  transition: fill 220ms ease;
+}
+
+.burstBtn[aria-pressed="true"] .burstSvg {
+  fill: currentColor;
+}
+
+.burstRing {
+  position: absolute;
+  inset: -3px;
+  border: 1.5px solid var(--m-mark, #c84b38);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.burstSparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.burstSparks i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px;
+  border-radius: 50%;
+  background: var(--m-mark, #c84b38);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.burstSparks i:nth-child(even) {
+  background: var(--m-ink, #1c1c1a);
+  width: 3px;
+  height: 3px;
+  margin: -1.5px;
+}
+
+/* Sliding tab indicator (driven by damped harmonic spring) */
 .slidingHost {
   position: relative;
 }
@@ -369,9 +802,9 @@
   height: 2px;
   border-radius: 2px;
   background: var(--m-ink, #1c1c1a);
+  transform-origin: center;
   pointer-events: none;
   opacity: 0;
-  transition: transform 260ms cubic-bezier(.2, .9, .34, 1.16), width 260ms cubic-bezier(.2, .9, .34, 1.16), opacity 140ms ease;
 }
 
 /* DiaryDatePicker */
@@ -419,7 +852,7 @@
 .dateChevron {
   flex: none;
   color: var(--m-ink-3, #7a776e);
-  transition: transform 180ms cubic-bezier(.2, .8, .2, 1);
+  transition: transform 220ms cubic-bezier(.3, 1.45, .5, 1);
 }
 
 .dateTrigger[aria-expanded="true"] .dateChevron {
@@ -437,11 +870,12 @@
   border-radius: var(--m-radius, 16px);
   background: var(--m-surface, #ffffff);
   box-shadow: var(--m-float-shadow, 0 16px 40px -16px rgb(28 28 26 / 22%));
-  animation: hachimiPopoverIn 160ms cubic-bezier(.2, .8, .2, 1) both;
+  transform-origin: top left;
+  animation: hachimiPopoverIn 240ms cubic-bezier(.3, 1.32, .45, 1) both;
 }
 
 @keyframes hachimiPopoverIn {
-  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
   to { opacity: 1; transform: none; }
 }
 
@@ -476,12 +910,16 @@
   background: transparent;
   color: var(--m-ink-2, #55544f);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease, scale 220ms cubic-bezier(.3, 1.45, .5, 1);
 }
 
 .dateNavBtn:hover {
   background: var(--m-inset, #f3f0e9);
   color: var(--m-ink, #1c1c1a);
+}
+
+.dateNavBtn:active {
+  scale: 0.9;
 }
 
 .dateWeekdays {
@@ -514,7 +952,7 @@
   font: 400 13px/1.15 var(--m-sans, system-ui, sans-serif);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, transform 50ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 200ms cubic-bezier(.3, 1.45, .5, 1);
 }
 
 .dateCell:hover {
@@ -522,7 +960,7 @@
 }
 
 .dateCell:active {
-  transform: scale(0.95);
+  transform: scale(0.92);
 }
 
 .dateCellOutside {
@@ -531,7 +969,7 @@
 }
 
 .dateCellToday:not(.dateCellSelected) {
-  border-color: rgb(200 75 56 / 42%);
+  border-color: rgb(200 75 56 / 45%);
   color: var(--m-mark, #c84b38);
   font-weight: 500;
 }
@@ -554,7 +992,7 @@
 }
 
 .dateCellSelected .dateTerm {
-  color: rgb(250 248 244 / 82%);
+  color: color-mix(in srgb, var(--m-accent-ink, #faf8f4) 84%, transparent);
 }
 
 .dateCellOutside .dateTerm {
@@ -581,7 +1019,7 @@
   color: var(--m-ink, #1c1c1a);
   font: 500 12px/1.2 var(--m-sans, system-ui, sans-serif);
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, scale 220ms cubic-bezier(.3, 1.45, .5, 1);
 }
 
 .dateTodayBtn:hover {
@@ -589,15 +1027,31 @@
   border-color: var(--m-line-strong, rgb(28 28 26 / 18%));
 }
 
+.dateTodayBtn:active {
+  scale: 0.95;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .inkThumb,
-  .inkDot,
+  .rockerFace,
+  .rockerDot,
+  .themeInk,
+  .themeInkKnob,
+  .themeSunIcon,
+  .themeMoonIcon,
   .holdBtn,
   .pinCell,
-  .meterSeg,
-  .pillAction,
-  .ringProgress,
-  .slidingCursor,
+  .meterSeg::after,
+  .meterText,
+  .labelSwap > span,
+  .copyBtn,
+  .copyClip,
+  .copyCheck,
+  .dlPill,
+  .dlLabel,
+  .dlRing,
+  .dlCheck path,
+  .burstBtn,
+  .burstSvg,
   .dateTrigger,
   .dateChevron,
   .dateNavBtn,
@@ -606,9 +1060,9 @@
     transition: none;
   }
 
-  .paperFold span,
-  .pinShake,
+  .paperLeaf,
   .pinDot,
+  .holdCheck,
   .datePopover {
     animation: none;
   }

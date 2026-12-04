@@ -70,7 +70,7 @@
 }
 
 .lightbox::backdrop {
-  background: rgb(28 28 26 / 45%);
+  background: var(--m-scrim, rgb(28 28 26 / 45%));
 }
 
 .lightboxHead {

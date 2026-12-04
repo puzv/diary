@@ -1,28 +1,25 @@
+import type { CSSProperties } from "react";
 import moments from "./moments.module.css";
 
 export function PaperFoldLoader({
-  size = 15,
-  tone = "light",
+  size = 16,
   className,
 }: {
   size?: number;
   tone?: "light" | "onDark";
   className?: string;
 }) {
-  const classes = [
-    moments.paperFold,
-    tone === "onDark" ? moments.paperFoldOnDark : "",
-    className ?? "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const classes = className ? `${moments.paperFold} ${className}` : moments.paperFold;
 
   return (
-    <span className={classes} style={{ width: size, height: size }} aria-hidden="true">
-      <span />
-      <span />
-      <span />
-      <span />
+    <span
+      className={classes}
+      style={{ "--fold-size": `${size}px`, width: size, height: size } as CSSProperties}
+      aria-hidden="true"
+    >
+      <span className={`${moments.paperLeaf} ${moments.paperLeafBack}`} />
+      <span className={`${moments.paperLeaf} ${moments.paperLeafMid}`} />
+      <span className={`${moments.paperLeaf} ${moments.paperLeafFront}`} />
     </span>
   );
 }

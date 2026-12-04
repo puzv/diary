@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { AuthForm } from "@/components/auth-form";
 import { BrandIcon } from "@/components/brand-icon";
-import { EditionPicker } from "@/components/edition/edition";
+import { EditionPicker, ThemeInkSwitch } from "@/components/edition/edition";
 import type { AuthAction, AuthMode } from "@/lib/auth-state";
 
 type EditionAuthProps = {
@@ -120,7 +120,10 @@ export function EditionAuth({ initialMode, loginAction, registerAction, next }: 
   return (
     <div data-auth-edition="minimal" data-route={initialMode}>
       <header data-minimal-auth-picker="">
-        <EditionPicker />
+        <div data-minimal-switch-group="">
+          <EditionPicker />
+          <ThemeInkSwitch />
+        </div>
       </header>
       <main data-minimal-auth-column>
         <div data-minimal-auth-brand>

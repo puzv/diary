@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import moments from "./moments.module.css";
 
 function evaluateStrength(password: string): { score: number; label: string; color: string } {
@@ -27,13 +28,14 @@ export function StrengthMeter({ password }: { password: string }) {
   const { score, label, color } = evaluateStrength(password);
 
   return (
-    <div className={moments.meterWrap} aria-live="polite">
+    <div className={moments.meterWrap} style={{ "--tone": color } as CSSProperties} aria-live="polite">
       <div className={moments.meterBars} aria-hidden="true">
         {[0, 1, 2, 3].map(index => (
-          <div
+          <i
             key={index}
             className={moments.meterSeg}
-            style={{ backgroundColor: index < score ? color : undefined }}
+            style={{ "--seg-i": index } as CSSProperties}
+            data-on={index < score ? "" : undefined}
           />
         ))}
       </div>

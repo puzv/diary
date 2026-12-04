@@ -1,5 +1,6 @@
 /* 令牌 */
 html[data-edition="minimal"] {
+  color-scheme: light;
   --m-bg: #faf8f4;
   --m-surface: #ffffff;
   --m-inset: #f3f0e9;
@@ -15,7 +16,9 @@ html[data-edition="minimal"] {
   --m-mark: #c84b38;
   --m-mark-soft: #faf0ed;
   --m-sage: #3d7a5a;
+  --m-sage-soft: #eef5f1;
   --m-danger: #b43e2b;
+  --m-scrim: rgb(28 28 26 / 20%);
 
   --m-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", serif;
   --m-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
@@ -49,6 +52,10 @@ html[data-edition="minimal"] {
   --m-card-shadow: var(--m-card-highlight), 0 2px 10px -4px rgb(36 30 22 / 6%);
   --m-card-shadow-hover: var(--m-card-highlight), 0 14px 30px -18px rgb(36 30 22 / 20%);
   --m-float-shadow: var(--m-card-highlight), 0 16px 40px -16px rgb(28 28 26 / 22%);
+  --m-card-spot: rgb(200 75 56 / 10%);
+  --m-card-spot-2: rgb(186 130 68 / 4.5%);
+  --m-card-edge: rgb(200 75 56 / 78%);
+  --m-card-edge-2: rgb(28 28 26 / 34%);
   --m-content-max: 1200px;
   --m-gutter: clamp(24px, 5vw, 64px);
   --m-bar-size: 56px;
@@ -56,11 +63,43 @@ html[data-edition="minimal"] {
   --m-writing-gutter: clamp(var(--m-space-24), 4vw, var(--m-space-48));
 
   --m-ease: cubic-bezier(.2,.7,.2,1);
+  --m-ui-ease: cubic-bezier(.16,1,.3,1);
+  --m-spring: cubic-bezier(.3,1.45,.5,1);
   --m-press-ease: cubic-bezier(.2,.8,.2,1);
   --m-fast: 160ms;
   --m-base: 220ms;
   --m-slow: 280ms;
   --m-exit: 120ms;
+}
+
+html[data-edition="minimal"][data-theme="dark"] {
+  color-scheme: dark;
+  --m-bg: #111110;
+  --m-surface: #191917;
+  --m-inset: #22211e;
+  --m-hover: #292824;
+  --m-select: #312f2a;
+  --m-ink: #f2efe8;
+  --m-ink-2: #b9b4a8;
+  --m-ink-3: #878277;
+  --m-line: rgb(242 239 232 / 9.5%);
+  --m-line-strong: rgb(242 239 232 / 21%);
+  --m-accent: #f2efe8;
+  --m-accent-ink: #141413;
+  --m-mark: #e26a56;
+  --m-mark-soft: rgb(226 106 86 / 15%);
+  --m-sage: #5ca87c;
+  --m-sage-soft: rgb(92 168 124 / 15%);
+  --m-danger: #e56b58;
+  --m-scrim: rgb(0 0 0 / 62%);
+  --m-card-highlight: inset 0 1px 0 rgb(255 252 245 / 6.5%);
+  --m-card-shadow: var(--m-card-highlight), 0 2px 12px -4px rgb(0 0 0 / 50%);
+  --m-card-shadow-hover: var(--m-card-highlight), 0 16px 36px -18px rgb(0 0 0 / 72%);
+  --m-float-shadow: var(--m-card-highlight), 0 20px 48px -16px rgb(0 0 0 / 76%);
+  --m-card-spot: rgb(255 246 234 / 11%);
+  --m-card-spot-2: rgb(226 106 86 / 5.5%);
+  --m-card-edge: rgb(255 248 238 / 58%);
+  --m-card-edge-2: rgb(226 106 86 / 44%);
 }
 
 /* 登录与注册 */
@@ -77,7 +116,7 @@ html[data-edition="minimal"] [data-auth-edition="minimal"] {
   min-height: 100dvh;
   padding-block: calc(var(--m-space-64) + env(safe-area-inset-top)) calc(var(--m-space-96) + env(safe-area-inset-bottom));
   padding-inline: max(var(--m-space-24), env(safe-area-inset-left)) max(var(--m-space-24), env(safe-area-inset-right));
-  color-scheme: light;
+  color-scheme: inherit;
   font: var(--m-text-14)/1.6 var(--m-sans);
   font-variant-numeric: tabular-nums;
 }
@@ -86,11 +125,17 @@ html[data-edition="minimal"] [data-minimal-auth-picker] {
   display: contents;
 }
 
-html[data-edition="minimal"] [data-minimal-auth-picker] [data-edition-picker] {
+html[data-edition="minimal"] [data-minimal-auth-picker] [data-minimal-switch-group] {
   position: absolute;
   top: calc(var(--m-space-12) + env(safe-area-inset-top));
   right: max(var(--m-space-24), env(safe-area-inset-right));
-  z-index: 1;
+  z-index: 2;
+}
+
+html[data-edition="minimal"] [data-minimal-switch-group] {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
 html[data-edition="minimal"] [data-minimal-auth-column] {
@@ -201,14 +246,37 @@ html[data-edition="minimal"] [data-minimal-auth-stage] .field-control {
 }
 
 html[data-edition="minimal"] [data-minimal-auth-stage] .auth-password-control {
-  padding-right: 3.25rem;
+  padding-right: 2.85rem;
 }
 
 html[data-edition="minimal"] [data-minimal-auth-stage] .auth-password-toggle {
   position: absolute;
-  inset: 0 var(--m-space-12) 0 auto;
-  min-width: 36px;
-  text-align: right;
+  inset: 0 6px 0 auto;
+  margin-block: auto;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  transition: color var(--m-fast) ease, background-color var(--m-fast) ease;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-password-toggle:enabled:hover {
+  background: var(--m-hover);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-eye-lid {
+  transform-origin: center;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-eye-slash {
+  stroke-dasharray: 22;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 280ms var(--m-ui-ease);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-password-toggle[aria-pressed="true"] .auth-eye-slash {
+  stroke-dashoffset: 22;
 }
 
 html[data-edition="minimal"] [data-minimal-auth-stage] :is(.auth-password-toggle, .auth-switch button):enabled:hover {
@@ -316,6 +384,10 @@ html[data-edition="minimal"] [data-minimal-auth-stage] .auth-switch :is(a, butto
 }
 
 /* 外壳与共享控件 */
+html[data-edition="minimal"] :is(.app-shell, [data-auth-edition="minimal"], [data-minimal-nav][data-edition-toolbar]) {
+  overflow-x: clip;
+}
+
 html[data-edition="minimal"] body:has(.app-shell) {
   color: var(--m-ink);
   background: var(--m-bg);
@@ -357,7 +429,7 @@ html[data-edition="minimal"] body .app-shell {
   --page-radius: var(--m-radius);
   --page-shadow: none;
   --panel-shadow: var(--m-float-shadow);
-  color-scheme: light;
+  color-scheme: inherit;
   color: var(--m-ink);
   background: var(--m-bg);
   font: var(--m-text-14)/1.6 var(--m-sans);
@@ -378,7 +450,7 @@ html[data-edition="minimal"] [data-minimal-nav][data-edition-toolbar] {
   padding: 0;
   border-bottom: var(--m-stroke) solid var(--m-line);
   color: var(--m-ink-2);
-  background: rgb(250 248 244 / 88%);
+  background: color-mix(in srgb, var(--m-bg) 86%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   font: 400 var(--m-text-14)/1.4 var(--m-sans);
@@ -403,7 +475,7 @@ html[data-edition="minimal"] [data-minimal-wordmark] {
   letter-spacing: .1em;
 }
 
-html[data-edition="minimal"] [data-minimal-nav] :is(a, button):not([data-choice]) {
+html[data-edition="minimal"] [data-minimal-nav] :is(a, button):where(:not([data-choice]):not([data-moment-control])) {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -531,7 +603,7 @@ html[data-edition="minimal"] .app-shell .journal-paper {
 }
 
 html[data-edition="minimal"] .app-shell .journal-paper::before,
-html[data-edition="minimal"] .app-shell .journal-paper::after,
+html[data-edition="minimal"] .app-shell .journal-paper:not([data-minimal-reading])::after,
 html[data-edition="minimal"] .app-shell [data-empty-scope] > [aria-hidden="true"] {
   display: none;
 }
@@ -566,18 +638,18 @@ html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry] {
   position: relative;
   border: var(--m-stroke) solid transparent;
   border-radius: var(--m-radius-sm);
-  transition: background-color var(--m-fast) ease, border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease), transform 60ms var(--m-press-ease);
+  transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease), transform 60ms var(--m-press-ease);
 }
 
 html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry]:hover {
   border-color: var(--m-line);
-  background: var(--m-surface);
+  background-color: var(--m-surface);
   box-shadow: var(--m-card-shadow);
 }
 
 html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry][aria-current="page"] {
   border-color: var(--m-line-strong);
-  background: var(--m-surface);
+  background-color: var(--m-surface);
   box-shadow: var(--m-card-shadow);
 }
 
@@ -909,7 +981,7 @@ html[data-edition="minimal"] [data-minimal-leave-dialog] {
 }
 
 html[data-edition="minimal"] [data-minimal-leave-dialog]::backdrop {
-  background: rgb(28 28 26 / 16%);
+  background: var(--m-scrim);
 }
 
 html[data-edition="minimal"] .app-shell [data-minimal-leave-dialog] h2 {
@@ -942,7 +1014,7 @@ html[data-edition="minimal"] .app-shell [data-minimal-calendar] {
 }
 
 html[data-edition="minimal"] [data-minimal-calendar]::backdrop {
-  background: rgb(28 28 26 / 15%);
+  background: var(--m-scrim);
 }
 
 html[data-edition="minimal"] [data-minimal-calendar] > header {
@@ -1410,7 +1482,7 @@ html[data-edition="minimal"] [data-revisit-entry] {
 html[data-edition="minimal"] [data-revisit-entry]:is(:hover, :focus-visible) {
   color: var(--m-ink);
   border-color: var(--m-line-strong);
-  background: var(--m-surface);
+  background-color: var(--m-surface);
   box-shadow: var(--m-card-shadow-hover);
 }
 
@@ -1547,7 +1619,7 @@ html[data-edition="minimal"] :is(.app-shell, [data-minimal-auth-stage]) :is(
   background-position: left var(--m-link-line, bottom);
   background-size: 0 var(--m-stroke);
   @media (prefers-reduced-motion: no-preference) {
-    transition: color var(--m-fast) var(--m-ease), background-size var(--m-fast) var(--m-ease);
+    transition: background-size var(--m-fast) var(--m-ease);
   }
 
   &:is(:hover, :focus-visible):not(:disabled) {
@@ -1814,7 +1886,7 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
   html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry]:hover,
   html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry][aria-current="page"] {
     border-color: var(--m-line);
-    background: var(--m-surface);
+    background-color: var(--m-surface);
   }
 
   html[data-edition="minimal"] [data-journal-directory] [data-entry] > :is(time, [aria-label="日期待填"]),
@@ -1926,8 +1998,32 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
     padding-block-start: calc(7.25rem + env(safe-area-inset-top));
   }
 
-  html[data-edition="minimal"] [data-minimal-nav] [data-minimal-desktop-link] {
+  html[data-edition="minimal"] [data-minimal-nav-inner] {
+    padding-inline: 20px;
+    gap: 10px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-wordmark] {
+    min-width: 36px;
+    gap: 0;
+    background-image: none;
+  }
+
+  html[data-edition="minimal"] [data-minimal-wordmark] svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-nav] a[data-minimal-desktop-link] {
     display: none;
+  }
+
+  html[data-edition="minimal"] [data-minimal-nav-links] {
+    gap: 10px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-switch-group] {
+    gap: 6px;
   }
 
   html[data-edition="minimal"] .app-shell .page-shell:has([data-desktop-journal]) {
@@ -2388,13 +2484,26 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
   to { transform: scaleY(1); }
 }
 
-/* Option B: cursor-following 1px masked border light & soft surface glow (desktop fine pointer) */
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+/* Dual-layer cursor spotlight + 140px proximity edge pre-lighting (desktop fine pointer) */
+@media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
   html[data-edition="minimal"] :is(
     [data-lit-card],
     [data-journal-directory] [data-entry],
     [data-minimal-resume],
-    [data-journal-reader] [data-minimal-reading],
+    [data-journal-reader] .journal-paper,
+    [data-minimal-page-turns] > a,
+    [data-revisit-memory-preview],
+    [data-revisit-entry],
+    [data-revisit-leaf]
+  ) {
+    position: relative;
+  }
+
+  html[data-edition="minimal"] :is(
+    [data-lit-card],
+    [data-journal-directory] [data-entry],
+    [data-minimal-resume],
+    [data-journal-reader] .journal-paper,
     [data-minimal-page-turns] > a,
     [data-revisit-memory-preview],
     [data-revisit-entry],
@@ -2402,7 +2511,7 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
   )::after {
     display: block;
     position: absolute;
-    inset: 0;
+    inset: -1px;
     z-index: 4;
     padding: 1px;
     border-radius: inherit;
@@ -2410,20 +2519,29 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
     pointer-events: none;
     opacity: 0;
     background:
-      radial-gradient(140px circle at var(--light-x, 50%) var(--light-y, 50%), rgb(200 75 56 / 26%), rgb(28 28 26 / 22%) 42%, transparent 72%);
+      radial-gradient(200px circle at var(--light-x, 50%) var(--light-y, 50%), var(--m-card-edge), var(--m-card-edge-2) 48%, transparent 76%);
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor;
     mask-composite: exclude;
-    transition: opacity 190ms var(--m-ease);
+    transition: opacity 180ms var(--m-ui-ease);
   }
 
-  html[data-edition="minimal"] [data-card-lit]::after {
+  html[data-edition="minimal"] [data-card-lit="near"]::after {
+    opacity: 0.72;
+  }
+
+  html[data-edition="minimal"] [data-card-lit="inside"]::after {
     opacity: 1;
+  }
+
+  html[data-edition="minimal"] [data-card-lit="inside"] {
+    background-image: radial-gradient(260px circle at var(--light-x, 50%) var(--light-y, 50%), var(--m-card-spot), var(--m-card-spot-2) 44%, transparent 72%);
+    background-repeat: no-repeat;
   }
 }
 
-/* Touch/mobile two-stage press feedback */
+/* Touch/mobile springy press feedback */
 html[data-edition="minimal"] :is(
   [data-journal-directory] [data-entry],
   [data-minimal-resume],
@@ -2431,8 +2549,8 @@ html[data-edition="minimal"] :is(
   [data-revisit-memory-preview],
   [data-revisit-entry]
 ):active {
-  transform: scale(0.985);
-  transition-duration: 45ms;
+  transform: scale(0.98);
+  transition-duration: 50ms;
 }
 
 @media (prefers-reduced-motion: reduce) {

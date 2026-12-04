@@ -93,7 +93,7 @@
 .barSegment0 { background: var(--m-ink, var(--accent, #1c1c1a)); }
 .barSegment1 { background: var(--m-mark, #c84b38); }
 .barSegment2 { background: var(--m-sage, #3d7a5a); }
-.barSegment3 { background: #b8b2a4; }
+.barSegment3 { background: var(--m-ink-3, #8c867a); opacity: 0.45; }
 
 .row {
   display: flex;
