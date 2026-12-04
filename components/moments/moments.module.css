@@ -1,0 +1,615 @@
+/* Tactile micro-controls & light primitives inspired by guanmo-ai/ui-moments (MIT). */
+
+.inkSwitch {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  padding: 3px;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  border-radius: 999px;
+  background: var(--m-inset, #f3f0e9);
+  box-shadow: inset 0 1px 2px rgb(28 28 26 / 5%);
+  user-select: none;
+}
+
+.inkThumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  height: calc(100% - 6px);
+  border: 1px solid rgb(28 28 26 / 8%);
+  border-radius: 999px;
+  background: var(--m-surface, #ffffff);
+  box-shadow: 0 2px 6px -2px rgb(28 28 26 / 14%), inset 0 1px 0 rgb(255 255 255 / 90%);
+  pointer-events: none;
+  transition: transform 340ms cubic-bezier(.22, 1.18, .36, 1);
+}
+
+.inkSwitch[data-active-mode="hachimi"] .inkThumb {
+  transform: translateX(100%);
+}
+
+.inkSquish[data-active-mode="hachimi"] .inkThumb {
+  transform: translateX(92%) scaleX(1.09) scaleY(0.94);
+}
+
+.inkSquish[data-active-mode="minimal"] .inkThumb {
+  transform: translateX(8%) scaleX(1.09) scaleY(0.94);
+}
+
+.inkBtn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  min-width: 0;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--m-ink-3, #7a776e);
+  font: 500 12px/1.25 var(--m-sans, system-ui, sans-serif);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 180ms ease;
+}
+
+.inkBtn:hover {
+  color: var(--m-ink, #1c1c1a);
+}
+
+.inkBtn[aria-pressed="true"] {
+  color: var(--m-ink, #1c1c1a);
+  font-weight: 600;
+}
+
+.inkDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--m-mark, #c84b38);
+  opacity: 0.38;
+  transform: scale(0.84);
+  transition: opacity 200ms ease, transform 320ms cubic-bezier(.2, .9, .34, 1.18);
+}
+
+.inkSwitch[data-active-mode="hachimi"] .inkDot {
+  opacity: 1;
+  transform: scale(1.08);
+}
+
+/* PaperFoldLoader */
+.paperFold {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  flex: none;
+  perspective: 80px;
+}
+
+.paperFold span {
+  display: block;
+  border-radius: 2px;
+  background: var(--m-ink, #1c1c1a);
+  transform-origin: center;
+  animation: hachimiPaperFold 1.5s infinite cubic-bezier(.45, .05, .55, .95);
+}
+
+.paperFold span:nth-child(2) {
+  background: var(--m-mark, #c84b38);
+  animation-delay: 0.16s;
+}
+
+.paperFold span:nth-child(3) {
+  background: #b8b2a4;
+  animation-delay: 0.48s;
+}
+
+.paperFold span:nth-child(4) {
+  background: var(--m-ink-3, #7a776e);
+  animation-delay: 0.32s;
+}
+
+.paperFoldOnDark span:nth-child(1) {
+  background: #faf8f4;
+}
+
+.paperFoldOnDark span:nth-child(2) {
+  background: #e66a55;
+}
+
+.paperFoldOnDark span:nth-child(3) {
+  background: #d7d1c4;
+}
+
+.paperFoldOnDark span:nth-child(4) {
+  background: #a8a194;
+}
+
+@keyframes hachimiPaperFold {
+  0%, 15% { transform: rotateY(0deg) scale(1); opacity: 1; }
+  48% { transform: rotateY(180deg) scale(0.82); opacity: 0.32; }
+  80%, 100% { transform: rotateY(360deg) scale(1); opacity: 1; }
+}
+
+/* HoldConfirmButton */
+.holdBtn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgb(200 75 56 / 30%);
+  border-radius: 999px;
+  background: var(--m-mark-soft, #faf0ed);
+  color: var(--m-mark, #c84b38);
+  font: 500 12.5px/1.2 var(--m-sans, system-ui, sans-serif);
+  white-space: nowrap;
+  user-select: none;
+  touch-action: none;
+  cursor: pointer;
+  transition: transform 80ms cubic-bezier(.2, .8, .2, 1), border-color 180ms ease, background-color 180ms ease;
+}
+
+.holdBtn:hover:not(:disabled) {
+  border-color: rgb(200 75 56 / 52%);
+}
+
+.holdBtn:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.holdBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.holdFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  background: var(--m-mark, #c84b38);
+  pointer-events: none;
+}
+
+.holdLabel {
+  position: relative;
+  z-index: 1;
+  transition: color 120ms ease;
+}
+
+.holdDone {
+  border-color: rgb(61 122 90 / 35%);
+  background: #eef5f1;
+  color: var(--m-sage, #3d7a5a);
+}
+
+/* PinBoxes + code-shake */
+.pinWrap {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.pinGrid {
+  position: relative;
+  display: inline-flex;
+  gap: 10px;
+}
+
+.pinShake {
+  animation: hachimiPinShake 420ms cubic-bezier(.36, .07, .19, .97);
+}
+
+@keyframes hachimiPinShake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-8px); }
+  36% { transform: translateX(7px); }
+  54% { transform: translateX(-5px); }
+  72% { transform: translateX(3px); }
+  88% { transform: translateX(-2px); }
+}
+
+.pinInput {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  opacity: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  cursor: text;
+}
+
+.pinCell {
+  width: 46px;
+  height: 52px;
+  border: 1px solid var(--m-line-strong, rgb(28 28 26 / 18%));
+  border-radius: var(--m-radius-sm, 10px);
+  background: var(--m-inset, #f3f0e9);
+  display: grid;
+  place-items: center;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 180ms cubic-bezier(.2, .9, .34, 1.16), box-shadow 150ms ease;
+}
+
+.pinCellFilled {
+  background: var(--m-surface, #ffffff);
+  transform: scale(1.03);
+}
+
+.pinCellActive {
+  border-color: var(--m-ink, #1c1c1a);
+  background: var(--m-surface, #ffffff);
+  box-shadow: 0 0 0 2px rgb(28 28 26 / 8%);
+}
+
+.pinShake .pinCell {
+  border-color: var(--m-mark, #c84b38);
+  background: var(--m-mark-soft, #faf0ed);
+}
+
+.pinDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--m-ink, #1c1c1a);
+  animation: hachimiDotPop 180ms cubic-bezier(.2, .9, .34, 1.16);
+}
+
+.pinShake .pinDot {
+  background: var(--m-mark, #c84b38);
+}
+
+@keyframes hachimiDotPop {
+  from { transform: scale(0.3); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* StrengthMeter */
+.meterWrap {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.meterBars {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.meterSeg {
+  height: 5px;
+  border-radius: 999px;
+  background: #e4e1d8;
+  transition: background-color 200ms ease;
+}
+
+.meterText {
+  margin: 0;
+  color: var(--m-ink-3, #7a776e);
+  font: 400 12px/1.4 var(--m-sans, system-ui, sans-serif);
+}
+
+/* DownloadRing & CopyMorph pills */
+.pillAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  border-radius: 999px;
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-ink-2, #55544f);
+  font: 500 12.5px/1.2 var(--m-sans, system-ui, sans-serif);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 70ms cubic-bezier(.2, .8, .2, 1), border-color 180ms ease, background-color 180ms ease, color 180ms ease;
+}
+
+.pillAction:hover {
+  border-color: var(--m-line-strong, rgb(28 28 26 / 18%));
+  background: var(--m-hover, #efece4);
+  color: var(--m-ink, #1c1c1a);
+}
+
+.pillAction:active {
+  transform: scale(0.975);
+}
+
+.pillActionDone {
+  border-color: rgb(61 122 90 / 35%);
+  background: #eef5f1;
+  color: var(--m-sage, #3d7a5a);
+}
+
+.ringSvg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  transform: rotate(-90deg);
+}
+
+.ringTrack {
+  fill: none;
+  stroke: rgb(28 28 26 / 14%);
+  stroke-width: 2;
+}
+
+.ringProgress {
+  fill: none;
+  stroke: var(--m-sage, #3d7a5a);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 550ms cubic-bezier(.22, 1, .36, 1);
+}
+
+/* Sliding tab indicator */
+.slidingHost {
+  position: relative;
+}
+
+.slidingCursor {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--m-ink, #1c1c1a);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 260ms cubic-bezier(.2, .9, .34, 1.16), width 260ms cubic-bezier(.2, .9, .34, 1.16), opacity 140ms ease;
+}
+
+/* DiaryDatePicker */
+.datePickerRoot {
+  position: relative;
+  display: inline-block;
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.dateTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  border-radius: var(--m-radius-sm, 10px);
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-ink, #1c1c1a);
+  font: 400 13.5px/1.3 var(--m-sans, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 180ms ease;
+}
+
+.dateTrigger:hover:not(:disabled),
+.dateTrigger[aria-expanded="true"] {
+  border-color: var(--m-line-strong, rgb(28 28 26 / 18%));
+  background: var(--m-surface, #ffffff);
+  box-shadow: var(--m-card-shadow, 0 2px 10px -4px rgb(36 30 22 / 6%));
+}
+
+.dateTrigger[data-invalid="true"] {
+  border-color: var(--m-danger, #b43e2b);
+}
+
+.dateTrigger:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.dateChevron {
+  flex: none;
+  color: var(--m-ink-3, #7a776e);
+  transition: transform 180ms cubic-bezier(.2, .8, .2, 1);
+}
+
+.dateTrigger[aria-expanded="true"] .dateChevron {
+  transform: rotate(180deg);
+}
+
+.datePopover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
+  width: min(308px, calc(100vw - 40px));
+  padding: 14px;
+  border: 1px solid var(--m-line-strong, rgb(28 28 26 / 18%));
+  border-radius: var(--m-radius, 16px);
+  background: var(--m-surface, #ffffff);
+  box-shadow: var(--m-float-shadow, 0 16px 40px -16px rgb(28 28 26 / 22%));
+  animation: hachimiPopoverIn 160ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+@keyframes hachimiPopoverIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.dateHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.dateMonthLabel {
+  margin: 0;
+  color: var(--m-ink, #1c1c1a);
+  font: 500 15px/1.3 var(--m-serif, Georgia, serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.dateNavGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dateNavBtn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--m-ink-2, #55544f);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.dateNavBtn:hover {
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-ink, #1c1c1a);
+}
+
+.dateWeekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-bottom: 4px;
+  text-align: center;
+  color: var(--m-ink-3, #7a776e);
+  font: 400 11.5px/24px var(--m-sans, system-ui, sans-serif);
+}
+
+.dateGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.dateCell {
+  min-height: 38px;
+  padding: 3px 1px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--m-ink, #1c1c1a);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font: 400 13px/1.15 var(--m-sans, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 50ms ease;
+}
+
+.dateCell:hover {
+  background: var(--m-inset, #f3f0e9);
+}
+
+.dateCell:active {
+  transform: scale(0.95);
+}
+
+.dateCellOutside {
+  color: var(--m-ink-3, #7a776e);
+  opacity: 0.48;
+}
+
+.dateCellToday:not(.dateCellSelected) {
+  border-color: rgb(200 75 56 / 42%);
+  color: var(--m-mark, #c84b38);
+  font-weight: 500;
+}
+
+.dateCellSelected {
+  background: var(--m-ink, #1c1c1a);
+  color: var(--m-accent-ink, #faf8f4);
+  font-weight: 500;
+}
+
+.dateCellSelected:hover {
+  background: var(--m-ink, #1c1c1a);
+}
+
+.dateTerm {
+  font-size: 9.5px;
+  line-height: 1.1;
+  color: var(--m-mark, #c84b38);
+  white-space: nowrap;
+}
+
+.dateCellSelected .dateTerm {
+  color: rgb(250 248 244 / 82%);
+}
+
+.dateCellOutside .dateTerm {
+  color: var(--m-ink-3, #7a776e);
+}
+
+.dateFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  color: var(--m-ink-3, #7a776e);
+  font: 400 11.5px/1.3 var(--m-sans, system-ui, sans-serif);
+}
+
+.dateTodayBtn {
+  padding: 4px 11px;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  border-radius: 999px;
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-ink, #1c1c1a);
+  font: 500 12px/1.2 var(--m-sans, system-ui, sans-serif);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.dateTodayBtn:hover {
+  background: var(--m-hover, #efece4);
+  border-color: var(--m-line-strong, rgb(28 28 26 / 18%));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inkThumb,
+  .inkDot,
+  .holdBtn,
+  .pinCell,
+  .meterSeg,
+  .pillAction,
+  .ringProgress,
+  .slidingCursor,
+  .dateTrigger,
+  .dateChevron,
+  .dateNavBtn,
+  .dateCell,
+  .dateTodayBtn {
+    transition: none;
+  }
+
+  .paperFold span,
+  .pinShake,
+  .pinDot,
+  .datePopover {
+    animation: none;
+  }
+}

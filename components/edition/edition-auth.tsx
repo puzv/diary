@@ -112,7 +112,7 @@ export function EditionAuth({ initialMode, loginAction, registerAction, next }: 
       motion.removeEventListener("change", handleMotionChange);
       cancelAnimations();
     };
-  }, [mode]);
+  }, []);
 
   const panels = [{ mode, revision, active: true }];
   if (leavingMode) panels.unshift({ mode: leavingMode, revision: revision - 1, active: false });
@@ -128,29 +128,31 @@ export function EditionAuth({ initialMode, loginAction, registerAction, next }: 
           <p>今日哈基米</p>
           <p>把日子写下来</p>
         </div>
-        <section ref={stageRef} data-minimal-auth-stage aria-labelledby={`minimal-auth-title-${mode}`}>
-          {panels.map(({ mode: panelMode, revision: key, active }: { mode: AuthMode; revision: number; active: boolean }) => (
-            <div
-              key={key}
-              ref={active ? activeRef : leavingRef}
-              data-minimal-auth-leaving={!active || undefined}
-              inert={!active}
-              aria-hidden={!active || undefined}
-            >
-              <h1 id={`minimal-auth-title-${panelMode}`} ref={active ? headingRef : undefined} tabIndex={-1}>
-                {panelMode === "register" ? "创建账号" : "登录"}
-              </h1>
-              <AuthForm
-                mode={panelMode}
-                action={panelMode === "register" ? registerAction : loginAction}
-                next={next}
-                onSwitchMode={switchMode}
-                enhanced
-                minimal
-              />
-            </div>
-          ))}
-        </section>
+        <div data-minimal-auth-card="" data-lit-card="">
+          <section ref={stageRef} data-minimal-auth-stage aria-labelledby={`minimal-auth-title-${mode}`}>
+            {panels.map(({ mode: panelMode, revision: key, active }: { mode: AuthMode; revision: number; active: boolean }) => (
+              <div
+                key={key}
+                ref={active ? activeRef : leavingRef}
+                data-minimal-auth-leaving={!active || undefined}
+                inert={!active}
+                aria-hidden={!active || undefined}
+              >
+                <h1 id={`minimal-auth-title-${panelMode}`} ref={active ? headingRef : undefined} tabIndex={-1}>
+                  {panelMode === "register" ? "创建账号" : "登录"}
+                </h1>
+                <AuthForm
+                  mode={panelMode}
+                  action={panelMode === "register" ? registerAction : loginAction}
+                  next={next}
+                  onSwitchMode={switchMode}
+                  enhanced
+                  minimal
+                />
+              </div>
+            ))}
+          </section>
+        </div>
       </main>
     </div>
   );

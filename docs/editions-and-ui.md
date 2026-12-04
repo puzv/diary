@@ -6,7 +6,7 @@ Load this before modifying mode styles, layout grids, `<BrandIcon />`, or `<View
 
 | Mode Key | Display Name | Scope & Status |
 | :--- | :--- | :--- |
-| `minimal` | **极简** | Core journaling only: distraction-free reading/writing (`app/editions/minimal.css`), including `?focus=1` (`专注`) mode in the writing desk. |
+| `minimal` | **极简** | Core journaling only: distraction-free reading/writing (`app/editions/minimal.css`). |
 | `hachimi` | **哈基米** | Companion mode cookie & `html[data-mode="hachimi"]` hook are live; currently shares the clean `minimal` layout baseline until the dedicated visual & pet companion designs are planned and approved. |
 
 - Legacy `山水` (`shanjian`) and `科技` (`tech`) themes, WebGL scenes, bundled font packs, and `AppearancePanel` have been retired.
@@ -34,5 +34,5 @@ Load this before modifying mode styles, layout grids, `<BrandIcon />`, or `<View
 - **Source & License**: `https://github.com/guanmo-ai/ui-moments` (MIT; preserve `CREDITS.md` attribution when adapting upstream code).
 - **Integration Rule**: Extract and adapt lightweight React/CSS primitives (e.g. under `components/moments/`) rather than installing heavy third-party UI bundles (`@fluentui/react-components` or Astryx). Always respect `prefers-reduced-motion`.
 - **Two Confirmed Pillars to Incorporate**:
-  1. **Tactile, elastic original micro-controls (`gallery/originals/` & `gallery/loaders/`)**: Spring/liquid mode switch (`ink-switch`), paper-fold JSX loader (`paper-fold`), hold-to-confirm (`hold-confirm`), tactile mood/checklist/revisit controls (`pebble-rating`, `stroke-checklist`, `flip-coin`), and companion interactions (`jelly-pad`, `breath-orb`, `pull-lamp`, `like-burst`). Keep `minimal` writing calm and distraction-free; let `hachimi` mode and shared safety/mode controls carry playful tactility.
-  2. **Card border & light/shadow craftsmanship**: Crisp hairline borders, subtle layered surface depth, and soft light/shadow polish adapted to 今日哈基米's warm ivory (`#FAF6EE`), ink, and vermilion (`#C84B38`) palette.
+  1. **Tactile, elastic original micro-controls (`gallery/originals/` & `gallery/loaders/`)**: Implemented in `components/moments/` (`InkModeSwitch` in `edition.tsx`, `PaperFoldLoader`, `HoldConfirmButton`, `PinBoxes` with `code-shake`, `StrengthMeter`, `DownloadRingLink` & `CopyMorphButton`, plus `useSlidingCursor` on tabs). Writing desk body paper remains calm and distraction-free.
+  2. **Card border & light/shadow craftsmanship**: Implemented in `app/editions/minimal.css` + `CardLightTracker` with warm-paper 3-tier surfaces (`#FAF8F4` / `#FFFFFF` / `#F3F0E9`), `10px / 16px / 24px / 999px` radii, negative-spread shadows, and desktop Option B cursor-following `1px` masked border glow across all cards (disabled on mobile/touch in favor of `45ms` press feedback).

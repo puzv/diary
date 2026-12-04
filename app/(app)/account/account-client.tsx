@@ -3,6 +3,11 @@
 import Link from "next/link";
 import { useActionState, useState, useSyncExternalStore } from "react";
 
+import { DownloadRingLink } from "@/components/moments/action-feedback";
+import { HoldConfirmButton } from "@/components/moments/hold-confirm-button";
+import { PaperFoldLoader } from "@/components/moments/paper-fold-loader";
+import { PinBoxes } from "@/components/moments/pin-boxes";
+import { StrengthMeter } from "@/components/moments/strength-meter";
 import { usePrivacyLockConfig } from "@/components/privacy-lock";
 import { changePasswordAction, type ChangePasswordState } from "@/lib/actions/account";
 import styles from "./account.module.css";
@@ -62,9 +67,11 @@ export function AccountClient({
   );
   const [pinPanelOpen, setPinPanelOpen] = useState(false);
   const [pin, setPin] = useState("");
+  const [pinShake, setPinShake] = useState(0);
   const [useBiometric, setUseBiometric] = useState(false);
   const [pinError, setPinError] = useState("");
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [newPasswordValue, setNewPasswordValue] = useState("");
   const [passwordState, passwordAction, passwordPending] = useActionState<ChangePasswordState, FormData>(
     changePasswordAction,
     { status: "idle" },
@@ -82,6 +89,7 @@ export function AccountClient({
   async function savePin(event: React.FormEvent) {
     event.preventDefault();
     if (!/^\d{4}$/.test(pin)) {
+      setPinShake(count => count + 1);
       setPinError("请输入 4 位数字密码。");
       return;
     }
@@ -101,7 +109,7 @@ export function AccountClient({
 
       <h1 className={styles.title}>账号与岁时</h1>
 
-      <section className={styles.almanac} aria-labelledby="almanac-heading">
+      <section className={styles.almanac} data-lit-card="" aria-labelledby="almanac-heading">
         <p id="almanac-heading" className={styles.sectionLabel}>{year} 岁时节律</p>
         <div className={styles.metricRow}>
           <span className={styles.metricValue}>{recordedDays}</span>
@@ -129,72 +137,73 @@ export function AccountClient({
         </p>
       </section>
 
-      <section className={styles.section} aria-labelledby="backup-heading">
+      <section className={styles.section} data-lit-card="" aria-labelledby="backup-heading">
         <p id="backup-heading" className={styles.sectionLabel}>数据主权与备份</p>
         <div className={styles.row}>
           <div className={styles.rowCopy}>
             <span className={styles.rowTitle}>导出全部日记 (.md 归档)</span>
             <span className={styles.rowSub}>按年月分卷打包，离线可读</span>
           </div>
-          <a href="/api/export/markdown" download className={styles.rowAction} onClick={recordBackup}>
-            下载
-          </a>
+          <DownloadRingLink href="/api/export/markdown" onDownload={recordBackup} label="导出 .md" />
         </div>
         <div className={styles.row}>
           <div className={styles.rowCopy}>
             <span className={styles.rowTitle}>导出 JSON 完整备份</span>
             <span className={styles.rowSub}>包含草稿、标签与修改记录</span>
           </div>
-          <a href="/api/export/json" download className={styles.rowAction} onClick={recordBackup}>
-            下载
-          </a>
+          <DownloadRingLink href="/api/export/json" onDownload={recordBackup} label="导出 .json" />
         </div>
         <p className={styles.footnote}>
           {lastBackup ? `上次备份：${lastBackup} · ` : ""}所有数据归属当前账号
         </p>
       </section>
 
-      <section className={styles.section} aria-labelledby="privacy-heading">
+      <section className={styles.section} data-lit-card="" aria-labelledby="privacy-heading">
         <p id="privacy-heading" className={styles.sectionLabel}>本机隐私与账号</p>
         <div className={styles.row}>
           <div className={styles.rowCopy}>
             <span className={styles.rowTitle}>本机隐私锁</span>
             <span className={styles.rowSub}>Face ID / 4 位数字密码 · 离开 5 分钟后锁定</span>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-label="本机隐私锁"
-            aria-checked={Boolean(config?.enabled)}
-            className={styles.toggle}
-            onClick={() => {
-              if (config?.enabled) {
+          {config?.enabled ? (
+            <HoldConfirmButton
+              onConfirm={() => {
                 disableLock();
                 setPinPanelOpen(false);
-              } else {
+              }}
+            >
+              长按关闭锁
+            </HoldConfirmButton>
+          ) : (
+            <button
+              type="button"
+              data-moment-control=""
+              className={styles.rowPillAction}
+              aria-expanded={pinPanelOpen}
+              onClick={() => {
                 setPin("");
                 setPinError("");
                 setPinPanelOpen(open => !open);
-              }
-            }}
-          >
-            <span className={styles.thumb} />
-          </button>
+              }}
+            >
+              {pinPanelOpen ? "收起" : "开启隐私锁"}
+            </button>
+          )}
         </div>
 
         {pinPanelOpen && !config?.enabled && (
-          <form className={styles.subPanel} onSubmit={savePin}>
+          <form className={styles.subPanel} onSubmit={savePin} noValidate>
             <div className={styles.field}>
               <label htmlFor="privacy-pin">设置 4 位数字密码</label>
-              <input
+              <PinBoxes
                 id="privacy-pin"
-                type="password"
-                inputMode="numeric"
-                pattern="[0-9]{4}"
-                maxLength={4}
-                placeholder="例如 2026"
                 value={pin}
-                onChange={event => setPin(event.target.value.replace(/\D/g, "").slice(0, 4))}
+                onChange={next => {
+                  setPin(next);
+                  if (pinError) setPinError("");
+                }}
+                shakeCount={pinShake}
+                autoFocus
                 required
               />
             </div>
@@ -205,7 +214,7 @@ export function AccountClient({
             {pinError && <p className={styles.errorText} role="alert">{pinError}</p>}
             <div className={styles.panelActions}>
               <button type="button" className={styles.cancelBtn} onClick={() => setPinPanelOpen(false)}>取消</button>
-              <button type="submit" className={styles.submitBtn}>开启隐私锁</button>
+              <button type="submit" data-moment-control="" className={styles.submitBtn}>开启隐私锁</button>
             </div>
           </form>
         )}
@@ -217,7 +226,8 @@ export function AccountClient({
             </div>
             <button
               type="button"
-              className={styles.rowAction}
+              data-moment-control=""
+              className={styles.rowPillAction}
               onClick={() => window.dispatchEvent(new Event("hachimi-lock-now"))}
             >
               立即锁定
@@ -232,7 +242,8 @@ export function AccountClient({
           </div>
           <button
             type="button"
-            className={styles.rowAction}
+            data-moment-control=""
+            className={styles.rowPillAction}
             aria-expanded={passwordOpen}
             onClick={() => setPasswordOpen(open => !open)}
           >
@@ -251,7 +262,16 @@ export function AccountClient({
             </div>
             <div className={styles.field}>
               <label htmlFor="account-new-password">新密码（8–128 个字符）</label>
-              <input id="account-new-password" name="newPassword" type="password" autoComplete="new-password" required />
+              <input
+                id="account-new-password"
+                name="newPassword"
+                type="password"
+                autoComplete="new-password"
+                value={newPasswordValue}
+                onChange={event => setNewPasswordValue(event.currentTarget.value)}
+                required
+              />
+              <StrengthMeter password={newPasswordValue} />
               {passwordState.fieldErrors?.newPassword && (
                 <p className={styles.errorText}>{passwordState.fieldErrors.newPassword}</p>
               )}
@@ -270,8 +290,13 @@ export function AccountClient({
             )}
             <div className={styles.panelActions}>
               <button type="button" className={styles.cancelBtn} onClick={() => setPasswordOpen(false)}>取消</button>
-              <button type="submit" className={styles.submitBtn} disabled={passwordPending}>
-                {passwordPending ? "保存中…" : "更新密码"}
+              <button type="submit" data-moment-control="" className={styles.submitBtn} disabled={passwordPending}>
+                {passwordPending ? (
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <PaperFoldLoader size={13} tone="onDark" />
+                    <span>保存中…</span>
+                  </span>
+                ) : "更新密码"}
               </button>
             </div>
           </form>

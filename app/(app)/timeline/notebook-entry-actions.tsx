@@ -30,9 +30,8 @@ export function NotebookEntryActions({ item, tab = "all", day = "", editTransiti
       <div className={styles.paperActions} data-minimal-reading-actions={minimal ? "" : undefined}>
         <NotebookAction target={{ mutation: { operation: "restore", kind, id },
           destination: timelineHref(kind === "draft" ? "drafts" : "all", id), focus: "reader" }}>恢复</NotebookAction>
-        <NotebookAction className={styles.danger} target={{ mutation: { operation: "purge", kind, id },
-          destination: timelineHref("trash"), focus: "tab",
-          confirmation: kind === "draft" ? "这份草稿将被永久删除，无法恢复。" : "这篇日记与它尚未收进日记的修改将被永久删除，无法恢复。" }}>永久删除</NotebookAction>
+        <NotebookAction holdConfirm target={{ mutation: { operation: "purge", kind, id },
+          destination: timelineHref("trash"), focus: "tab" }}>长按永久删除</NotebookAction>
       </div>
     );
   }
@@ -43,8 +42,8 @@ export function NotebookEntryActions({ item, tab = "all", day = "", editTransiti
         {kind === "draft" ? "继续写" : item.hasDraft ? "继续修改" : minimal || shanjian ? "编辑" : "编辑这一篇"}
       </Link>
       {kind === "draft" && item.entryId ? (
-        <NotebookAction target={{ mutation: { operation: "discard", kind, id },
-          destination: timelineHref("all", item.entryId), confirmation: "放弃这份修改草稿后，原日记仍可照常翻阅。", focus: "reader" }}>放弃修改</NotebookAction>
+        <NotebookAction holdConfirm target={{ mutation: { operation: "discard", kind, id },
+          destination: timelineHref("all", item.entryId), focus: "reader" }}>长按放弃修改</NotebookAction>
       ) : (
         <NotebookAction target={{ mutation: { operation: "trash", kind, id },
           destination: timelineHref(tab, "", day) }}>移入回收站</NotebookAction>

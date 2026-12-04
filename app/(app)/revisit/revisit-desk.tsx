@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 
+import { PaperFoldLoader } from "@/components/moments/paper-fold-loader";
+import { SlidingTabs } from "@/components/moments/sliding-tabs";
 import { useIntentPrefetch } from "@/lib/client-prefetch";
 import { formatDiaryDate, MOOD_OPTIONS, moodLabel } from "@/lib/entries";
 import { solarTermOn } from "@/lib/solar-terms";
@@ -97,7 +99,12 @@ function SearchPane({
             value={phrase} onChange={event => setPhrase(event.target.value)}
             autoComplete="off" placeholder="搜索标题或正文" enterKeyHint="search" />
           <button type="submit" disabled={pending} className={styles.primary}>
-            {pending ? "查找中…" : "查找"}
+            {pending ? (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <PaperFoldLoader size={13} tone="onDark" />
+                <span>查找中…</span>
+              </span>
+            ) : "查找"}
           </button>
         </div>
         <fieldset className={styles.moods} data-revisit-filter={minimal ? "" : undefined}>
@@ -210,7 +217,12 @@ function MinimalMemoryPane({ owner }: { owner: string }) {
           </div>
         </fieldset>
         <button type="submit" disabled={pending} className={styles.primary}>
-          {pending ? "正在翻阅…" : "翻开旧日记"}
+          {pending ? (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <PaperFoldLoader size={13} tone="onDark" />
+              <span>正在翻阅…</span>
+            </span>
+          ) : "翻开旧日记"}
         </button>
       </form>
       <p role="status" className={styles.status}>{entry ? `已找到 · ${state.label}` : state.message}</p>
@@ -251,12 +263,20 @@ export function RevisitDesk({
   const [mode, setMode] = useState<"search" | "memory">("search");
   return (
     <div className={styles.sheet} data-revisit-sheet="">
-      <div className={styles.modes} data-revisit-modes="" role="group" aria-label="翻阅方式">
+      <SlidingTabs
+        as="div"
+        activeSelector="[aria-pressed='true']"
+        dependency={mode}
+        className={styles.modes}
+        data-revisit-modes=""
+        role="group"
+        aria-label="翻阅方式"
+      >
         <button type="button" aria-pressed={mode === "search"} aria-controls="revisit-search"
           onClick={() => setMode("search")}>查找</button>
         <button type="button" aria-pressed={mode === "memory"} aria-controls="revisit-memory"
           onClick={() => setMode("memory")}>回望</button>
-      </div>
+      </SlidingTabs>
       <section id="revisit-search" hidden={mode !== "search"} aria-label="查找">
         <SearchPane
           owner={owner}

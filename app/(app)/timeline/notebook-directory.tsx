@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useIdleRoutePrefetch, useIntentPrefetch } from "@/lib/client-prefetch";
+import { SlidingTabs } from "@/components/moments/sliding-tabs";
 import { dateParts, formatDiaryDate, moodLabel } from "@/lib/entries";
 import type { NotebookData, NotebookItem, NotebookTab } from "@/lib/notebook-types";
 import { MobileJournalMonth } from "./mobile-journal-month";
 import { NotebookAction } from "./notebook-actions";
 import { NotebookCalendar, monthLabel } from "./notebook-calendar";
 import { NotebookEmpty } from "./notebook-empty";
-import { draftHref, timelineHref } from "./notebook-links";
+import { timelineHref } from "./notebook-links";
 import styles from "./notebook.module.css";
 
 const labels = { all: "全部", drafts: "草稿", favorites: "收藏", trash: "回收站" };
@@ -175,7 +176,7 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
           <><h2>日记目录</h2><span>{visibleCount} 篇</span></>
         )}
       </header>
-      <nav className={styles.tabs} aria-label="浏览范围" data-minimal-tabs={minimal ? "" : undefined}>
+      <SlidingTabs as="nav" activeSelector="[aria-current='page']" dependency={tab} className={styles.tabs} aria-label="浏览范围" data-minimal-tabs={minimal ? "" : undefined}>
         {tabs.map(key => {
           const href = timelineHref(key);
           return (
@@ -188,16 +189,13 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
             </Link>
           );
         })}
-      </nav>
+      </SlidingTabs>
       {minimal && (
         <div data-minimal-directory-tools="" data-minimal-desktop-only="">
           <Link href="/revisit" {...linkPrefetchProps("/revisit")}>寻笺与回望</Link>
           {tab === "all" && (
             <button data-day-control={day ? undefined : ""} type="button" aria-haspopup="dialog"
               onClick={event => openMonth(event.currentTarget)}>按月翻阅</button>
-          )}
-          {tab === "all" && !day && resume && (
-            <Link href={draftHref(resume)} prefetch transitionTypes={["write-journal"]}>继续上次</Link>
           )}
         </div>
       )}
@@ -208,12 +206,14 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
           data-shanjian-mobile-only={shanjian ? "" : undefined}>寻笺与回望 <span aria-hidden="true">↗</span></Link>
       )}
       {tab === "all" && !day && resume && (
-        <Link className={styles.resume} href={draftHref(resume)} prefetch transitionTypes={["write-journal"]}
-          data-minimal-mobile-only={minimal ? "" : undefined}
+        <Link className={styles.resume} href={`/entries/new?draft=${resume.id}`} prefetch transitionTypes={["write-journal"]}
           data-minimal-resume={minimal ? "" : undefined}>
-          <small>{minimal ? "继续草稿" : <>继续上次 <span aria-hidden="true">↗</span></>}</small>
+          <small>
+            <span>继续上次草稿</span>
+            <span aria-hidden="true">↗</span>
+          </small>
           <strong>{resume.title}</strong>
-          {!minimal && <span>{resume.excerpt || "继续写这份草稿"}</span>}
+          <span>{resume.excerpt || "继续写这份草稿"}</span>
         </Link>
       )}
       <div className={styles.indexContent} data-minimal-index-content={minimal ? "" : undefined}>
@@ -226,9 +226,9 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
               transitionTypes={minimal ? ["minimal-read"] : undefined}>看全部</Link> :
               <button data-day-control="" type="button" onClick={event => openMonth(event.currentTarget)}>按月翻阅</button>)}
             {tab === "trash" && counts.trash > 0 && (
-              <NotebookAction target={{ mutation: { operation: "empty", kind: "entry", id: "" },
-                destination: timelineHref("trash"), focus: "tab", confirmation: `将永久删除回收站中的 ${counts.trash} 项，删除后无法恢复。` }}>
-                清空回收站
+              <NotebookAction holdConfirm target={{ mutation: { operation: "empty", kind: "entry", id: "" },
+                destination: timelineHref("trash"), focus: "tab" }}>
+                长按清空回收站
               </NotebookAction>
             )}
           </div>
