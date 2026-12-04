@@ -5,9 +5,9 @@ Next.js 16 App Router · React 19 · Prisma 6.19.3 · PostgreSQL personal web di
 ## 1. Project Identity & Dual-Mode Baseline
 
 - **App Name**: **今日哈基米** (with a peeking white cat + hardcover diary + vermilion bookmark motif across `app/icon.svg`, `public/icon.svg`, `app/apple-icon.tsx`, `app/manifest.ts`, and `components/brand-icon.tsx`).
-- **Dual-Mode Switch (`lib/edition.ts`)**: Replaced legacy `山水` (`shanjian`) and `科技` (`tech`) themes with a clean **`极简 ("minimal") | 哈基米 ("hachimi")`** mode switcher (`editionCookie = "hachimi_mode"`).
-- **DOM & Storage Attributes**: `<html lang="zh-CN" data-edition="minimal" data-mode={mode}>` keeps `minimal.css` active as the shared clean visual baseline across both modes (`极简` provides pure distraction-free journaling; `哈基米` mode's visual differentiation and companion/pet system are pending dedicated design plans — do NOT add unrequested visual redesigns or pet widgets before planning them).
-- **Cookie & Storage Prefix**: Use `hachimi` prefixes (`hachimi_session`, `hachimi_mode`, `hachimi:*`).
+- **Dual-Mode & Day/Night Switch (`lib/edition.ts`)**: `极简 ("minimal") | 哈基米 ("hachimi")` mode switcher (`editionCookie = "hachimi_mode"`, rendered as a 3D `EditionPicker` rocker switch) plus a `ThemeInkSwitch` Day/Night ink-drop switch (`themeCookie = "hachimi_theme"`, `light | dark`).
+- **DOM & Storage Attributes**: `<html lang="zh-CN" data-edition="minimal" data-mode={mode} data-theme={theme}>` keeps `minimal.css` active as the shared clean visual baseline across both modes (`极简` provides pure distraction-free journaling; `哈基米` mode's visual differentiation and companion/pet system are pending dedicated design plans — do NOT add unrequested visual redesigns or pet widgets before planning them).
+- **Cookie & Storage Prefix**: Use `hachimi` prefixes (`hachimi_session`, `hachimi_mode`, `hachimi_theme`, `hachimi:*`).
 - **Visual Preservation**: Do not alter desktop (`>= 760px`), mobile (`< 760px`), or `<ViewTransition>` / `transitionTypes` animations unless explicitly requested.
 
 ## 2. Database & Security Red Lines

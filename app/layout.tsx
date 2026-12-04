@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { EditionProvider } from "@/components/edition/edition";
-import { editionCookie, readEdition } from "@/lib/edition";
+import { editionCookie, readEdition, readThemeMode, themeCookie } from "@/lib/edition";
 
 import "./globals.css";
 import "./editions/minimal.css";
@@ -18,7 +18,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#f4eee1",
+  themeColor: "#faf8f4",
 };
 
 export default async function RootLayout({
@@ -26,10 +26,22 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const mode = readEdition((await cookies()).get(editionCookie)?.value);
+  const store = await cookies();
+  const mode = readEdition(store.get(editionCookie)?.value);
+  const theme = readThemeMode(store.get(themeCookie)?.value);
   return (
-    <html lang="zh-CN" data-edition="minimal" data-mode={mode} suppressHydrationWarning>
-      <body><EditionProvider initialEdition={mode}>{children}</EditionProvider></body>
+    <html
+      lang="zh-CN"
+      data-edition="minimal"
+      data-mode={mode}
+      data-theme={theme}
+      suppressHydrationWarning
+    >
+      <body>
+        <EditionProvider initialEdition={mode} initialTheme={theme}>
+          {children}
+        </EditionProvider>
+      </body>
     </html>
   );
 }

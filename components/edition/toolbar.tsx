@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { BrandIcon } from "@/components/brand-icon";
 import { logoutAction } from "@/lib/actions/auth";
 import { useIntentPrefetch } from "@/lib/client-prefetch";
-import { EditionPicker } from "./edition";
+import { EditionPicker, ThemeInkSwitch } from "./edition";
 import styles from "./controls.module.css";
 
 export function EditionToolbar() {
@@ -14,16 +14,19 @@ export function EditionToolbar() {
   return (
     <nav className={styles.toolbar} data-edition-toolbar data-minimal-nav aria-label="主导航">
       <div data-minimal-nav-inner>
-        <Link href="/timeline" {...linkPrefetchProps("/timeline")} data-minimal-wordmark aria-current={pathname === "/timeline" ? "page" : undefined}>
+        <Link href="/timeline" {...linkPrefetchProps("/timeline")} data-minimal-wordmark aria-label="今日哈基米" aria-current={pathname === "/timeline" ? "page" : undefined}>
           <BrandIcon size={20} />
-          今日哈基米
+          <span data-minimal-desktop-only="">今日哈基米</span>
         </Link>
         <div data-minimal-nav-links>
           <Link href="/entries/new" {...linkPrefetchProps("/entries/new")} data-minimal-desktop-link transitionTypes={["write-journal"]}
             aria-current={pathname === "/entries/new" ? "page" : undefined}>写今天</Link>
           <Link href="/revisit" {...linkPrefetchProps("/revisit")} data-minimal-desktop-link
             aria-current={pathname === "/revisit" ? "page" : undefined}>寻笺与回望</Link>
-          <EditionPicker />
+          <div data-minimal-switch-group="">
+            <EditionPicker />
+            <ThemeInkSwitch />
+          </div>
           <form action={logoutAction} className="logout-form">
             <button type="submit">
               <span data-minimal-desktop-only="">退出登录</span>

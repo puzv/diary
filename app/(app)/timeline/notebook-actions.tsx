@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
+import { BookmarkBurstButton } from "@/components/moments/action-feedback";
 import { HoldConfirmButton } from "@/components/moments/hold-confirm-button";
 import { mutateNotebook } from "@/lib/actions/notebook";
 import { clearClientPrefetchCache } from "@/lib/client-prefetch";
@@ -145,6 +146,16 @@ export function NotebookAction({ target, children, bookmark, className, holdConf
       >
         {children}
       </HoldConfirmButton>
+    );
+  }
+  if (bookmark !== undefined) {
+    return (
+      <BookmarkBurstButton
+        active={bookmark}
+        disabled={controls.pending}
+        className={className}
+        onToggle={() => controls.request(target)}
+      />
     );
   }
   return (

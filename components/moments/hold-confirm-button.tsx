@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import moments from "./moments.module.css";
+import { createSpring, isMotionEnabled, type SpringController } from "./spring";
 
 type HoldConfirmButtonProps = {
   onConfirm: () => void;
@@ -14,7 +15,7 @@ type HoldConfirmButtonProps = {
 
 export function HoldConfirmButton({
   onConfirm,
-  holdMs = 900,
+  holdMs = 950,
   holdingLabel = "继续按住确认…",
   disabled = false,
   className,
@@ -22,88 +23,187 @@ export function HoldConfirmButton({
 }: HoldConfirmButtonProps) {
   const fillRef = useRef<HTMLSpanElement>(null);
   const labelRef = useRef<HTMLSpanElement>(null);
-  const rafRef = useRef(0);
-  const startRef = useRef(0);
+  const springRef = useRef<SpringController | null>(null);
+  const fillAnimRef = useRef<Animation | null>(null);
+  const trembleAnimRef = useRef<Animation | null>(null);
+  const timerRef = useRef<number | null>(null);
+  const hintTimerRef = useRef<number | null>(null);
+  const doneTimerRef = useRef<number | null>(null);
+  const startedRef = useRef(0);
   const holdingRef = useRef(false);
   const [holding, setHolding] = useState(false);
+  const [done, setDone] = useState(false);
+  const [nudge, setNudge] = useState(false);
 
   useEffect(() => {
-    return () => cancelAnimationFrame(rafRef.current);
+    const spring = createSpring([0], ([value]) => {
+      const fill = fillRef.current;
+      if (fill) {
+        const clamped = Math.max(0, Math.min(1, value));
+        fill.style.transform = `scaleX(${clamped.toFixed(4)})`;
+      }
+    });
+    springRef.current = spring;
+
+    return () => {
+      spring.stop();
+      fillAnimRef.current?.cancel();
+      trembleAnimRef.current?.cancel();
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+      if (hintTimerRef.current) window.clearTimeout(hintTimerRef.current);
+      if (doneTimerRef.current) window.clearTimeout(doneTimerRef.current);
+    };
   }, []);
 
-  function stopHold(rewind = true) {
+  function clearAnims() {
+    fillAnimRef.current?.cancel();
+    fillAnimRef.current = null;
+    trembleAnimRef.current?.cancel();
+    trembleAnimRef.current = null;
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }
+
+  function releaseHold() {
     if (!holdingRef.current) return;
     holdingRef.current = false;
-    cancelAnimationFrame(rafRef.current);
     setHolding(false);
-    const fill = fillRef.current;
-    const label = labelRef.current;
-    if (fill && rewind) {
-      fill.style.transition = "width 220ms cubic-bezier(.2, .9, .34, 1.16)";
-      fill.style.width = "0%";
+
+    const elapsed = performance.now() - startedRef.current;
+    const pct = Math.max(0, Math.min(1, elapsed / holdMs));
+    clearAnims();
+
+    if (elapsed < 240) {
+      setNudge(true);
+      if (hintTimerRef.current) window.clearTimeout(hintTimerRef.current);
+      hintTimerRef.current = window.setTimeout(() => setNudge(false), 1100);
     }
-    if (label) label.style.color = "";
+
+    const spring = springRef.current;
+    if (spring) {
+      spring.set([pct]);
+      spring.to([0]);
+    } else if (fillRef.current) {
+      fillRef.current.style.transform = "scaleX(0)";
+    }
+  }
+
+  function finishHold() {
+    if (!holdingRef.current) return;
+    holdingRef.current = false;
+    clearAnims();
+    springRef.current?.set([1]);
+    setHolding(false);
+    setNudge(false);
+    setDone(true);
+
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      try {
+        navigator.vibrate(12);
+      } catch {
+        // Ignore vibrate permission denials.
+      }
+    }
+
+    if (doneTimerRef.current) window.clearTimeout(doneTimerRef.current);
+    doneTimerRef.current = window.setTimeout(() => {
+      setDone(false);
+      springRef.current?.to([0]);
+    }, 1100);
+
+    onConfirm();
   }
 
   function startHold() {
-    if (disabled || holdingRef.current) return;
+    if (disabled || done || holdingRef.current) return;
     holdingRef.current = true;
-    startRef.current = performance.now();
+    startedRef.current = performance.now();
     setHolding(true);
+    setNudge(false);
+    springRef.current?.stop();
 
-    const tick = (now: number) => {
-      if (!holdingRef.current) return;
-      const pct = Math.min(1, (now - startRef.current) / holdMs);
-      const fill = fillRef.current;
-      const label = labelRef.current;
-      if (fill) {
-        fill.style.transition = "none";
-        fill.style.width = `${(pct * 100).toFixed(1)}%`;
-      }
-      if (label) {
-        label.style.color = pct > 0.36 ? "#ffffff" : "";
-      }
-      if (pct >= 1) {
-        stopHold(true);
-        onConfirm();
-        return;
-      }
-      rafRef.current = requestAnimationFrame(tick);
-    };
+    const fill = fillRef.current;
+    const label = labelRef.current;
 
-    rafRef.current = requestAnimationFrame(tick);
+    if (fill && isMotionEnabled() && typeof fill.animate === "function") {
+      const currentScale = springRef.current?.value[0] ?? 0;
+      fillAnimRef.current = fill.animate(
+        [
+          { transform: `scaleX(${currentScale.toFixed(4)})` },
+          { transform: "scaleX(1)" },
+        ],
+        { duration: holdMs, easing: "cubic-bezier(.45, 0, .6, 1)", fill: "forwards" },
+      );
+      if (label && typeof label.animate === "function") {
+        trembleAnimRef.current = label.animate(
+          [
+            { translate: "0 0" },
+            { translate: "-0.7px 0" },
+            { translate: "0.7px 0" },
+            { translate: "0 0" },
+          ],
+          { duration: 105, iterations: Infinity, delay: holdMs * 0.52 },
+        );
+      }
+    } else {
+      springRef.current?.set([1]);
+    }
+
+    timerRef.current = window.setTimeout(finishHold, holdMs);
   }
 
-  const rootClass = className ? `${moments.holdBtn} ${className}` : moments.holdBtn;
+  const rootClass = [
+    moments.holdBtn,
+    done ? moments.holdDone : "",
+    className ?? "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <button
       type="button"
       data-moment-control=""
+      data-holding={holding ? "" : undefined}
+      data-done={done ? "" : undefined}
       className={rootClass}
       disabled={disabled}
-      onPointerDown={(event) => {
+      onContextMenu={event => event.preventDefault()}
+      onPointerDown={event => {
         if (event.button !== 0 && event.pointerType === "mouse") return;
         startHold();
       }}
-      onPointerUp={() => stopHold(true)}
-      onPointerLeave={() => stopHold(true)}
-      onPointerCancel={() => stopHold(true)}
-      onKeyDown={(event) => {
+      onPointerUp={releaseHold}
+      onPointerLeave={releaseHold}
+      onPointerCancel={releaseHold}
+      onBlur={releaseHold}
+      onKeyDown={event => {
         if ((event.key === " " || event.key === "Enter") && !event.repeat) {
           event.preventDefault();
           startHold();
         }
       }}
-      onKeyUp={(event) => {
+      onKeyUp={event => {
         if (event.key === " " || event.key === "Enter") {
-          stopHold(true);
+          releaseHold();
         }
       }}
     >
       <span ref={fillRef} className={moments.holdFill} aria-hidden="true" />
       <span ref={labelRef} className={moments.holdLabel}>
-        {holding ? holdingLabel : children}
+        {done ? (
+          <svg className={moments.holdCheck} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3.2 8.4L6.4 11.6L12.8 4.8" />
+          </svg>
+        ) : nudge ? (
+          "请按住不放"
+        ) : holding ? (
+          holdingLabel
+        ) : (
+          children
+        )}
       </span>
     </button>
   );

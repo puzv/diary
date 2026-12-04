@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { PaperFoldLoader } from "@/components/moments/paper-fold-loader";
+import { isMotionEnabled } from "@/components/moments/spring";
 import { StrengthMeter } from "@/components/moments/strength-meter";
 import { authPageHref } from "@/lib/auth-next";
 import {
@@ -64,6 +65,7 @@ function PasswordField({ id, label, capsLock, enhanced, onBlur, ...props }: Pass
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const eyeBtn = useRef<HTMLButtonElement>(null);
   const selection = useRef<{
     start: number;
     end: number;
@@ -87,6 +89,14 @@ function PasswordField({ id, label, capsLock, enhanced, onBlur, ...props }: Pass
         end: field.selectionEnd,
         direction: field.selectionDirection ?? "none",
       };
+    }
+    if (isMotionEnabled() && eyeBtn.current) {
+      eyeBtn.current.querySelectorAll<SVGElement>(".auth-eye-lid").forEach(lid => {
+        lid.animate?.(
+          [{ scale: "1 1" }, { scale: "1 0.1" }, { scale: "1 1" }],
+          { duration: 260, easing: "ease-in-out" },
+        );
+      });
     }
     setVisible((value) => !value);
   }
@@ -112,9 +122,11 @@ function PasswordField({ id, label, capsLock, enhanced, onBlur, ...props }: Pass
           }}
         />
         <button
+          ref={eyeBtn}
           type="button"
           className="auth-password-toggle"
           aria-label={`${visible ? "隐藏" : "显示"}${label}`}
+          aria-pressed={visible}
           aria-controls={id}
           disabled={props.disabled}
           onMouseDown={(event) => {
@@ -122,7 +134,11 @@ function PasswordField({ id, label, capsLock, enhanced, onBlur, ...props }: Pass
           }}
           onClick={toggleVisibility}
         >
-          {visible ? "隐藏" : "显示"}
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+            <path className="auth-eye-lid" d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10Z" />
+            <circle className="auth-eye-lid" cx="10" cy="10" r="2.4" />
+            <path className="auth-eye-slash" d="M3.5 3.5l13 13" />
+          </svg>
         </button>
       </div>
       <span className="sr-only" role="status">

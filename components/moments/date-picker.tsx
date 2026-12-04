@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { formatDiaryDate, todayInDiaryZone } from "@/lib/entries";
 import { solarTermsOfMonth } from "@/lib/solar-terms";
 import moments from "./moments.module.css";
+import { isMotionEnabled } from "./spring";
 
 type DiaryDatePickerProps = {
   id: string;
@@ -81,6 +82,7 @@ export function DiaryDatePicker({
 }: DiaryDatePickerProps) {
   const today = todayInDiaryZone();
   const rootRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [viewYm, setViewYm] = useState(() => (value || today).slice(0, 7));
 
@@ -119,6 +121,20 @@ export function DiaryDatePicker({
   function selectDate(iso: string) {
     onChange(iso);
     setOpen(false);
+  }
+
+  function shiftMonth(delta: number) {
+    setViewYm(prev => shiftYm(prev, delta));
+    const grid = gridRef.current;
+    if (grid && isMotionEnabled() && typeof grid.animate === "function") {
+      grid.animate(
+        [
+          { transform: `translateX(${delta * 12}px)`, opacity: 0.32 },
+          { transform: "none", opacity: 1 },
+        ],
+        { duration: 220, easing: "cubic-bezier(.16, 1, .3, 1)" },
+      );
+    }
   }
 
   const { year, month } = parseYm(viewYm);
@@ -166,7 +182,7 @@ export function DiaryDatePicker({
                 data-moment-control=""
                 className={moments.dateNavBtn}
                 aria-label="上个月"
-                onClick={() => setViewYm(prev => shiftYm(prev, -1))}
+                onClick={() => shiftMonth(-1)}
               >
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
                   <path d="M8.5 3.5L5 7L8.5 10.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -177,7 +193,7 @@ export function DiaryDatePicker({
                 data-moment-control=""
                 className={moments.dateNavBtn}
                 aria-label="下个月"
-                onClick={() => setViewYm(prev => shiftYm(prev, 1))}
+                onClick={() => shiftMonth(1)}
               >
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
                   <path d="M5.5 3.5L9 7L5.5 10.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -190,7 +206,7 @@ export function DiaryDatePicker({
             {WEEKDAYS.map(day => <span key={day}>{day}</span>)}
           </div>
 
-          <div className={moments.dateGrid} role="grid" aria-label={`${year} 年 ${month} 月`}>
+          <div ref={gridRef} className={moments.dateGrid} role="grid" aria-label={`${year} 年 ${month} 月`}>
             {cells.map(cell => {
               const selected = cell.iso === value;
               const isToday = cell.iso === today;
