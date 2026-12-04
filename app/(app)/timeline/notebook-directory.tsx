@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { useEdition } from "@/components/edition/edition";
 import { useIdleRoutePrefetch, useIntentPrefetch } from "@/lib/client-prefetch";
 import { dateParts, formatDiaryDate, moodLabel } from "@/lib/entries";
 import type { NotebookData, NotebookItem, NotebookTab } from "@/lib/notebook-types";
@@ -49,10 +48,9 @@ function rowLink(panel: HTMLElement | null, id: string) {
 }
 
 export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, days, selectedId, mobileReading }: DirectoryProps) {
-  const { edition } = useEdition();
-  const minimal = edition === "minimal";
-  const shanjian = edition === "shanjian";
-  const visibleCount = minimal ? (day ? rows.length : counts[tab]) : counts.all;
+  const minimal = true;
+  const shanjian = false;
+  const visibleCount = day ? rows.length : counts[tab];
   const [month, setMonth] = useState("");
   const panel = useRef<HTMLElement>(null);
   const openMonthButton = useRef<HTMLElement | null>(null);
@@ -71,11 +69,11 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
   ]);
 
   useLayoutEffect(() => {
-    if ((edition !== "shanjian" && edition !== "minimal") || !matchMedia(desktopQuery).matches) return;
+    if (!matchMedia(desktopQuery).matches) return;
     const journal = panel.current?.closest("[data-desktop-journal]");
     journal?.querySelector("[data-journal-reader]")?.scrollTo({ top: 0, behavior: "instant" });
     rowLink(panel.current, selectedId)?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-  }, [edition, day, selectedId, tab]);
+  }, [day, selectedId, tab]);
 
   useEffect(() => {
     if (previousDay.current === day) return;

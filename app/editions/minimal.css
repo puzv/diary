@@ -83,7 +83,7 @@ html[data-edition="minimal"] [data-minimal-auth-picker] [data-edition-picker] {
   z-index: 1;
 }
 
-html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-appearance]) [data-edition-picker] {
+html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-nav]) [data-edition-picker] {
   gap: var(--m-space-16);
   padding: 0;
   border: 0;
@@ -92,7 +92,12 @@ html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-appea
   font: var(--m-text-13)/1.4 var(--m-sans);
 }
 
-html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-appearance]) [data-edition-picker] button {
+html[data-edition="minimal"] [data-minimal-nav] [data-edition-picker] {
+  display: inline-flex;
+  gap: var(--m-space-12);
+}
+
+html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-nav]) [data-edition-picker] button {
   position: relative;
   min-height: 44px;
   padding: 0;
@@ -100,12 +105,12 @@ html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-appea
   color: var(--m-ink-3);
 }
 
-html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-appearance]) [data-edition-picker] button:is(:hover, [aria-pressed="true"]) {
+html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-nav]) [data-edition-picker] button:is(:hover, [aria-pressed="true"]) {
   color: var(--m-ink);
   background: transparent;
 }
 
-html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-appearance]) [data-edition-picker] button[aria-pressed="true"]::after {
+html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-nav]) [data-edition-picker] button[aria-pressed="true"]::after {
   position: absolute;
   inset: auto 0 var(--m-space-8);
   border-bottom: var(--m-stroke) solid currentColor;
@@ -120,7 +125,12 @@ html[data-edition="minimal"] [data-minimal-auth-brand] {
   margin-bottom: var(--m-space-32);
 }
 
-html[data-edition="minimal"] [data-minimal-auth-brand] p:first-child {
+html[data-edition="minimal"] [data-minimal-auth-brand] svg {
+  display: block;
+  margin-bottom: var(--m-space-12);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-brand] p:first-of-type {
   margin-bottom: var(--m-space-4);
   font: 400 var(--m-text-17)/1.4 var(--journal-title-font, var(--m-serif));
   letter-spacing: .2em;
@@ -401,9 +411,10 @@ html[data-edition="minimal"] [data-minimal-nav-inner] {
 }
 
 html[data-edition="minimal"] [data-minimal-wordmark] {
+  gap: 8px;
   color: var(--m-ink);
   font: 400 var(--m-text-17)/1.4 var(--journal-title-font, var(--m-serif));
-  letter-spacing: .2em;
+  letter-spacing: .1em;
 }
 
 html[data-edition="minimal"] [data-minimal-nav] :is(a, button) {
@@ -1450,7 +1461,7 @@ html[data-edition="minimal"] [data-minimal-appearance] footer {
 /* 文字链接与等价操作；页签、日历日期和主按钮保留各自的控件样式。 */
 html[data-edition="minimal"] :is(.app-shell, [data-minimal-auth-stage]) :is(
   a:not(:where([data-entry], [data-notebook-tab], [data-day], [data-revisit-entry], .button-primary, [data-mobile-journal] nav a[href="/entries/new"], [data-minimal-page-turns] > a, [data-minimal-resume], [data-minimal-tags] > a, [data-revisit-memory-preview])),
-  .auth-switch button, [data-minimal-nav] button, [data-minimal-writing-tools] button,
+  .auth-switch button, [data-minimal-nav] button:not([data-choice]), [data-minimal-writing-tools] button,
   [data-journal-directory] button[data-day-control], [data-minimal-reading-actions] button,
   [data-notebook-bookmark], [data-revisit-desk] button[name="turn"], [data-revisit-results] nav button,
   [data-revisit-entry] strong, [data-minimal-page-turns] strong, [data-minimal-row-copy] > span
@@ -2256,7 +2267,7 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
     border-block-end: var(--m-stroke) solid LinkText;
   }
 
-  html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-appearance]) button[aria-pressed="true"]::after {
+  html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-nav]) button[aria-pressed="true"]::after {
     border-color: Highlight;
   }
 

@@ -9,7 +9,7 @@ const EditionContext = createContext<{ edition: Edition; setEdition: (next: Edit
 export function EditionProvider({ initialEdition, children }: { initialEdition: Edition; children: ReactNode }) {
   const [edition, update] = useState(initialEdition);
   function setEdition(next: Edition) {
-    document.documentElement.dataset.edition = next;
+    document.documentElement.dataset.mode = next;
     document.cookie = editionCookie + "=" + next + "; Path=/; Max-Age=31536000; SameSite=Lax" +
       (location.protocol === "https:" ? "; Secure" : "");
     update(next);
@@ -23,14 +23,9 @@ export function useEdition() {
   return value;
 }
 
-export function NonMinimalControls({ children }: { children: ReactNode }) {
-  const { edition } = useEdition();
-  return edition === "minimal" ? null : children;
-}
-
 export function EditionPicker() {
   const { edition, setEdition } = useEdition();
-  return <div className={styles.picker} data-edition-picker role="group" aria-label="选择主题">
+  return <div className={styles.picker} data-edition-picker role="group" aria-label="切换模式">
     {(Object.keys(editionNames) as Edition[]).map(id =>
       <button type="button" key={id} data-choice={id} aria-pressed={edition === id}
         onClick={() => setEdition(id)}>{editionNames[id]}</button>)}

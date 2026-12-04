@@ -22,8 +22,8 @@ type LoginAttempt = { retryAfterMinutes: number } | { finish(outcome: Outcome): 
 // This is a single-instance in-memory limit. Multi-instance or serverless
 // deployments need a shared store. The global also shares state across route
 // bundles loaded in the same server process.
-const runtime = globalThis as typeof globalThis & { shanjianLoginRateLimit?: Store };
-const store = runtime.shanjianLoginRateLimit ??= {
+const runtime = globalThis as typeof globalThis & { hachimiLoginRateLimit?: Store };
+const store = runtime.hachimiLoginRateLimit ??= {
   usernames: new Map(),
   ips: new Map(),
   nextSweepAt: 0,

@@ -13,14 +13,14 @@ export type PrivacyLockConfig = {
 };
 
 const TIMEOUT_MS = 5 * 60 * 1000;
-const LOCK_CHANGE_EVENT = "shan-jian-privacy-lock-change";
+const LOCK_CHANGE_EVENT = "hachimi-privacy-lock-change";
 
 function storageKey(userId: string) {
-  return `shan-jian:privacy-lock:${userId}`;
+  return `hachimi:privacy-lock:${userId}`;
 }
 
 function hiddenKey(userId: string) {
-  return `shan-jian:privacy-lock:${userId}:hidden-at`;
+  return `hachimi:privacy-lock:${userId}:hidden-at`;
 }
 
 function readRawConfig(userId: string): string | null {
@@ -111,11 +111,11 @@ export function usePrivacyLockConfig(userId: string) {
         const credential = await navigator.credentials.create({
           publicKey: {
             challenge,
-            rp: { name: "山笺" },
+            rp: { name: "今日哈基米" },
             user: {
               id: new TextEncoder().encode(userId),
-              name: "山笺私密锁",
-              displayName: "山笺私密锁",
+              name: "今日哈基米私密锁",
+              displayName: "今日哈基米私密锁",
             },
             pubKeyCredParams: [{ type: "public-key", alg: -7 }],
             authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
@@ -180,10 +180,10 @@ export function PrivacyLockGate({ userId }: { userId: string }) {
     };
 
     document.addEventListener("visibilitychange", handleVisibility);
-    window.addEventListener("shan-jian-lock-now", handleManualLock);
+    window.addEventListener("hachimi-lock-now", handleManualLock);
     return () => {
       document.removeEventListener("visibilitychange", handleVisibility);
-      window.removeEventListener("shan-jian-lock-now", handleManualLock);
+      window.removeEventListener("hachimi-lock-now", handleManualLock);
     };
   }, [config, userId]);
 
@@ -243,7 +243,7 @@ export function PrivacyLockGate({ userId }: { userId: string }) {
     >
       <div style={{ width: "min(100%, 340px)", display: "grid", gap: "18px" }}>
         <p style={{ margin: 0, fontSize: "13px", color: "var(--m-ink-3, #66645d)", letterSpacing: "0.2em" }}>
-          山笺 · 本机隐私锁
+          今日哈基米 · 本机隐私锁
         </p>
         <h2 id="privacy-lock-heading" style={{ margin: 0, fontFamily: "var(--journal-title-font, var(--font-serif))", fontSize: "28px", fontWeight: 400 }}>
           继续阅读前请解锁

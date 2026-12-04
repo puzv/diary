@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ViewTransition } from "react";
 
-import { InlinePhotoFigure, TagChipList } from "@/components/entry-media";
 import { requireUser } from "@/lib/auth";
 import { getEntryDetailBundle } from "@/lib/notebook-data";
-import { NotebookBookmark, NotebookEntryActions } from "../../timeline/notebook-entry-actions";
 import { timelineHref } from "../../timeline/notebook-links";
 import {
   entryTitle,
@@ -57,56 +54,11 @@ export default async function EntryPage({ params }: EntryPageProps) {
     revised: entry.version > 1,
   };
   const mood = moodLabel(entry.mood);
-  const title = item.title;
   const characters = [...entry.body.replace(/\s/g, "")].length;
   const solarTerm = solarTermOn(entry.entry_date)?.name ?? null;
   const timestampValue = entry.version > 1 ? entry.updated_at : entry.created_at;
   const previous = bundle.previous ? { title: bundle.previous.title, href: timelineHref("all", bundle.previous.id) } : null;
   const next = bundle.next ? { title: bundle.next.title, href: timelineHref("all", bundle.next.id) } : null;
-
-  const fallback = (
-    <main className="entry-detail">
-      <Link href="/timeline" className="back-link">
-        <span aria-hidden="true">←</span>
-        回到日记
-      </Link>
-
-      <div className="appearance-spread">
-        <article className="journal-paper">
-          <header className="reading-header">
-            <div className="reading-meta">
-              <time dateTime={entry.entry_date}>
-                {formatDiaryDate(entry.entry_date)}
-              </time>
-              {mood ? (
-                <span className="badge badge-outline mood-tag">
-                  <span className="mood-dot" aria-hidden="true" />
-                  {mood}
-                </span>
-              ) : null}
-              <NotebookBookmark item={item} />
-            </div>
-            <h1>{title}</h1>
-            <p className="reading-byline">
-              第 {entry.version} 版 · 最近保存于 {formatUpdatedAt(entry.updated_at)}
-            </p>
-          </header>
-
-          <div className="reading-body journal-prose">{entry.body}</div>
-          {photos.map(photo => <InlinePhotoFigure key={photo.id} photo={photo} />)}
-          <TagChipList tags={entry.tags} />
-          <NotebookEntryActions item={item} editTransition="open-paper" />
-        </article>
-        <div data-appearance-outlet="" />
-      </div>
-
-      <footer className="reading-actions">
-        <Link href="/entries/new" className="button-secondary">
-          再写一篇
-        </Link>
-      </footer>
-    </main>
-  );
 
   return (
     <ViewTransition name="notebook-page" exit={{ "open-paper": "auto", default: "none" }} default="none">
@@ -122,7 +74,6 @@ export default async function EntryPage({ params }: EntryPageProps) {
         photos={photos}
         previous={previous}
         next={next}
-        fallback={fallback}
       />
     </ViewTransition>
   );

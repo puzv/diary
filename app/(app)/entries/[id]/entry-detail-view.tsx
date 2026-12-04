@@ -1,9 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
 
-import { useEdition } from "@/components/edition/edition";
 import { NotebookReader } from "@/app/(app)/timeline/notebook-reader";
 import type { NotebookItem, PhotoMeta } from "@/lib/notebook-types";
 import styles from "@/app/(app)/timeline/timeline.module.css";
@@ -22,7 +20,6 @@ export function EntryDetailView({
   photos,
   previous,
   next,
-  fallback,
 }: {
   item: Pick<NotebookItem, "id" | "kind" | "entryId" | "favorite" | "hasDraft" | "title" | "revised">;
   body: string;
@@ -35,13 +32,7 @@ export function EntryDetailView({
   photos: PhotoMeta[];
   previous: Neighbor;
   next: Neighbor;
-  fallback: ReactNode;
 }) {
-  const { edition } = useEdition();
-  if (edition !== "minimal") {
-    return <>{fallback}</>;
-  }
-
   return (
     <main data-desktop-journal="" data-minimal-entry-detail="">
       <div className={styles.desktop} data-mobile-view="leaf">
@@ -66,7 +57,6 @@ export function EntryDetailView({
               previous={previous}
               next={next}
             />
-            <div data-appearance-outlet="" />
           </div>
         </section>
       </div>

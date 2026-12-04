@@ -22,10 +22,10 @@ type AccountProps = {
   segments: AlmanacSegment[];
 };
 
-const BACKUP_EVENT = "shan-jian-backup-recorded";
+const BACKUP_EVENT = "hachimi-backup-recorded";
 
 function backupKey(userId: string) {
-  return `shan-jian:last-backup:${userId}`;
+  return `hachimi:last-backup:${userId}`;
 }
 
 function subscribeBackup(listener: () => void) {
@@ -218,7 +218,7 @@ export function AccountClient({
             <button
               type="button"
               className={styles.rowAction}
-              onClick={() => window.dispatchEvent(new Event("shan-jian-lock-now"))}
+              onClick={() => window.dispatchEvent(new Event("hachimi-lock-now"))}
             >
               立即锁定
             </button>

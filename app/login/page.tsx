@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { ViewTransition } from "react";
 
+import { ClearEditorRecovery } from "@/components/editor-recovery-boundary";
+import { EditionAuth } from "@/components/edition/edition-auth";
 import { loginAction, registerAction } from "@/lib/actions/auth";
 import { getCurrentSessionUser } from "@/lib/auth";
 import { safeAuthNext } from "@/lib/auth-next";
-import { ClearEditorRecovery } from "@/components/editor-recovery-boundary";
-import { EditionAuth } from "@/components/edition/edition-auth";
-
-import { LoginExperience } from "./login-experience";
 
 export const dynamic = "force-dynamic";
 
@@ -30,11 +27,7 @@ export default async function LoginPage({
   return (
     <>
       <ClearEditorRecovery />
-      <EditionAuth initialMode="login" loginAction={loginAction} registerAction={registerAction} next={next}>
-        <ViewTransition default="none" exit="login-exit">
-          <LoginExperience initialMode="login" loginAction={loginAction} registerAction={registerAction} next={next} />
-        </ViewTransition>
-      </EditionAuth>
+      <EditionAuth initialMode="login" loginAction={loginAction} registerAction={registerAction} next={next} />
     </>
   );
 }

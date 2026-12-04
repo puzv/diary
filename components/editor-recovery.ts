@@ -1,6 +1,6 @@
 import type { DraftFields } from "@/lib/notebook-types";
 
-const prefix = "shan-jian:pending-draft:";
+const prefix = "hachimi:pending-draft:";
 
 export type PendingDraft = {
   id: string;

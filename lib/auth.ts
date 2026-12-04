@@ -32,7 +32,7 @@ const SCRYPT_ENCODING_PREFIX = `scrypt$v1$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$`;
 const DUMMY_SALT = Buffer.alloc(PASSWORD_SALT_BYTES, 0);
 const DUMMY_KEY = Buffer.alloc(PASSWORD_KEY_BYTES, 0);
 
-export const SESSION_COOKIE_NAME = "shan_jian_session";
+export const SESSION_COOKIE_NAME = "hachimi_session";
 export const SESSION_COOKIE_MAX_AGE = 24 * 60 * 60;
 export const REMEMBERED_SESSION_MAX_AGE = 30 * SESSION_COOKIE_MAX_AGE;
 
