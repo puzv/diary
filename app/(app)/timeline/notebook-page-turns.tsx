@@ -3,15 +3,13 @@
 import Link from "next/link";
 import { useLayoutEffect, useRef } from "react";
 
-import { useEdition } from "@/components/edition/edition";
 import { useIdleRoutePrefetch, useIntentPrefetch } from "@/lib/client-prefetch";
 import styles from "./timeline.module.css";
 
 type Neighbor = { title: string; href: string } | null;
 
 export function NotebookPageTurns({ selectedId, previous, next }: { selectedId: string; previous: Neighbor; next: Neighbor }) {
-  const { edition } = useEdition();
-  const minimal = edition === "minimal";
+  const minimal = true;
   const pager = useRef<HTMLElement>(null);
   const pageTurn = useRef<{ from: string; focus: Element | null } | null>(null);
   const { linkPrefetchProps } = useIntentPrefetch();

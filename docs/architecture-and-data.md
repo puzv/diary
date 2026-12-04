@@ -1,0 +1,34 @@
+# Architecture, Database & Caching Reference
+
+Load this before editing Prisma queries, drafts/publish flows, photo uploads, auth sessions, `/revisit`, or `/account`.
+
+## 1. PostgreSQL Schema (`prisma/schema.prisma`)
+
+- `users`: Optional local credentials (`username`, `passwordHash` using `crypto.scrypt` `N=32768,r=8,p=1`; both `NULL` for legacy rows or both present).
+- `sessions`: SHA-256 hex `tokenDigest` (raw 32-byte base64url token stays in `HttpOnly; SameSite=Strict` cookie `hachimi_session`). Each login cleans up at most 100 expired sessions.
+- `entries`: `ownerId`, `entryDate` (`@db.Date`), `title`, `body`, `mood` (`1–5`), `tags` (`TEXT[]`), `version`, `favorite`, `deletedAt`.
+- `entry_drafts`: Standalone drafts (`entryId = NULL`) or pending edits linked 1:1 to `entries` (`entryId`), tracked with monotonic `revision` (`entry_draft_revision_seq`) and `baseVersion`.
+- `entry_photos`: Inline BYTEA images scoped by `(ownerId, itemId)` (`<= 600 KB`, WebP/JPEG/PNG, max `8192px`, max `6` staged / `3` retained on publish), served via `GET /api/photos/[id]` with `private, max-age=31536000, immutable`.
+
+## 2. Single-CTE Query Consolidation
+
+To avoid paying multiple `~350–400ms` remote DB RTTs or opening extra TLS connections (`~1.8s` cold handshake):
+- `lib/notebook-data.ts`:
+  - `getNotebook(ownerId, tab, requestedId, day)`: Single CTE query returning directory rows, day counts, tab counts, latest resumable draft, selected item body/timestamp, and selected photos.
+  - `getEntryDetailBundle(ownerId, id)`: Single CTE returning entry, `hasDraft`, photos, `previous`, and `next` neighbors.
+  - `getEditorBundle(ownerId, id, mode)`: Single CTE returning entry (`edit`), valid draft, and staged photos.
+- `app/(app)/revisit/actions.ts`:
+  - `getRevisitBootstrap(ownerId, rawTag)`: Single CTE returning top 12 `#tags` and memory preview match (`往年今日` → `上月同日` → `最近的旧日记`).
+- Concurrency writes (`lib/actions/drafts.ts`, `lib/actions/entries.ts`, `lib/actions/notebook.ts`) serialize per-item via `lockNotebookItem(tx, id)` (`lib/notebook-write.ts`) inside `$transaction` and verify `version` / `revision` + `ownerId`.
+
+## 3. Two-Tier Caching & Invalidations
+
+- **Server Auth (`lib/auth.ts`)**: `React.cache()` deduplicates `getCurrentSessionUser()` across `(app)/layout.tsx` and page RSCs; `globalThis.diarySessionCache` caches `tokenDigest → AuthUser` for `30s` (max 256, LRU). Only populated *after* transaction commit; evicted immediately in `revokeSession` and `evictUserCachedSessions` (`changePasswordAction`).
+- **Next.js Client Router (`next.config.ts`)**: `experimental.staleTimes` (`dynamic: 30, static: 180`) + `lib/client-prefetch.ts` (`useIntentPrefetch`, `useIdleRoutePrefetch`, `clearClientPrefetchCache`).
+- **Invalidation Checklist**: Every mutation (`publish`, `mutateNotebook`, `saveDraftAction`, `POST /api/photos`) calls `revalidatePath` on affected routes (`/timeline`, `/entries/new`, `/revisit`, `/account`, `/entries/[id]`, `/entries/[id]/edit`) and client callers invoke `clearClientPrefetchCache()`. Auth transitions call `revalidatePath("/", "layout")`.
+
+## 4. `/account` & Exports
+
+- **Almanac (`app/(app)/account/page.tsx`)**: Computes yearly `Asia/Shanghai` recorded days, entry counts, character summary, and 24-solar-term distribution (`lib/solar-terms.ts`, verified by `npm run check:solar-terms`).
+- **Exports**: `GET /api/export/markdown` (`hachimi-archive-YYYY-MM-DD.md`) and `GET /api/export/json` (`hachimi-backup-YYYY-MM-DD.json` with base64 photo `dataUrl`s).
+- **Local Privacy Lock (`components/privacy-lock.tsx`)**: Client-side 4-digit PIN + optional WebAuthn platform passkey stored in `localStorage` under `hachimi:privacy-lock:${userId}`.

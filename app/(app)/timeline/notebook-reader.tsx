@@ -1,7 +1,6 @@
 "use client";
 
 import { InlinePhotoFigure, TagChipList } from "@/components/entry-media";
-import { useEdition } from "@/components/edition/edition";
 import type { NotebookItem, NotebookTab, PhotoMeta } from "@/lib/notebook-types";
 import { NotebookBookmark, NotebookEntryActions } from "./notebook-entry-actions";
 import { NotebookPageTurns } from "./notebook-page-turns";
@@ -27,9 +26,8 @@ export function NotebookReader({ item, tab, day, body, characters, date, timesta
   previous: Neighbor;
   next: Neighbor;
 }) {
-  const { edition } = useEdition();
-  const minimal = edition === "minimal";
-  const shanjian = edition === "shanjian";
+  const minimal = true;
+  const shanjian = false;
   const text = body || "这份草稿还没有正文。";
   const dateText = date ? <time dateTime={date.value}>{date.label}</time> : <span>日期待填</span>;
   const legacyTerm = item.kind === "entry" ? solarTerm : null;

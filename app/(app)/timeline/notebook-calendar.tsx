@@ -3,15 +3,12 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { useEdition } from "@/components/edition/edition";
-import { useDesktopWidth } from "@/components/use-desktop-width";
 import { useIntentPrefetch } from "@/lib/client-prefetch";
 import { solarTermsOfMonth } from "@/lib/solar-terms";
 import { timelineHref } from "./notebook-links";
 import styles from "./calendar.module.css";
 
 const months = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"];
-const mondayWeekdays = ["一", "二", "三", "四", "五", "六", "日"];
 const sundayWeekdays = ["日", "一", "二", "三", "四", "五", "六"];
 
 export function monthLabel(month: string) {
@@ -28,19 +25,15 @@ export function NotebookCalendar({ initialMonth, days, onClose, selectedDay }: {
   const heading = useId();
   const monthHeading = useId();
   const [month, setMonth] = useState(initialMonth);
-  const { edition } = useEdition();
   const { linkPrefetchProps } = useIntentPrefetch();
-  const minimal = edition === "minimal";
-  const desktopWidth = useDesktopWidth();
-  const weekdays = minimal ? sundayWeekdays : mondayWeekdays;
+  const minimal = true;
+  const weekdays = sundayWeekdays;
   const first = new Date(month + "-01T00:00:00Z");
-  const terms = minimal || (desktopWidth && edition === "shanjian")
-    ? new Map(solarTermsOfMonth(first.getUTCFullYear(), first.getUTCMonth() + 1).map(term => [term.date, term.name]))
-    : null;
-  const firstTermDate = terms ? Array.from(terms.keys())[0] : undefined;
+  const terms = new Map(solarTermsOfMonth(first.getUTCFullYear(), first.getUTCMonth() + 1).map(term => [term.date, term.name]));
+  const firstTermDate = Array.from(terms.keys())[0];
   const last = new Date(first);
   last.setUTCMonth(last.getUTCMonth() + 1, 0);
-  const offset = minimal ? first.getUTCDay() : (first.getUTCDay() + 6) % 7;
+  const offset = first.getUTCDay();
   const dates = Array.from({ length: last.getUTCDate() }, (_, index) => {
     const number = index + 1;
     const date = month + "-" + String(number).padStart(2, "0");

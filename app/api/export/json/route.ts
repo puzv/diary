@@ -125,7 +125,7 @@ export async function GET() {
   return new Response(JSON.stringify(payload, null, 2), {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": `attachment; filename="shan-jian-backup-${today}.json"`,
+      "Content-Disposition": `attachment; filename="hachimi-backup-${today}.json"`,
       "Cache-Control": "no-store",
     },
   });

@@ -225,6 +225,7 @@
     border: 1px solid #f5eac197;
     font-size: 0.86rem;
     letter-spacing: 0.17em;
+    white-space: nowrap;
   }
 
   .cover:focus-visible {
@@ -433,6 +434,13 @@
 
   :global(html[data-edition="shanjian"]) :global(.edit-back-link) {
     display: none;
+  }
+
+  :global(html[data-edition="shanjian"]) .imprint {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    padding: 0.52rem 0.28rem 0.38rem;
+    letter-spacing: 0.14em;
   }
 
   :global(html[data-edition="shanjian"]) .leaveDialog {

@@ -9,7 +9,6 @@ import { useActionState, useEffect, useRef, useState, useSyncExternalStore } fro
 import styles from "@/app/(app)/entries/new/writing-desk.module.css";
 import mediaStyles from "@/components/entry-media.module.css";
 import { compressImageFile, usePhotoAttachmentState } from "@/components/entry-media";
-import { useEdition } from "@/components/edition/edition";
 import type { EntryAction, EntryState } from "@/lib/entry-state";
 import { initialEntryState } from "@/lib/entry-state";
 import type { EntryView } from "@/lib/entry-view";
@@ -88,11 +87,10 @@ export function EntryForm(props: EntryFormProps) {
 
 function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], editor }: EntryFormProps & { editor: EditorDraft }) {
   const router = useRouter();
-  const { edition } = useEdition();
   const desktopWidth = useDesktopWidth();
-  const minimal = edition === "minimal";
-  const shanjianDesktop = desktopWidth && edition === "shanjian";
-  const isDesktop = desktopWidth && (edition === "shanjian" || edition === "minimal");
+  const minimal = true;
+  const shanjianDesktop = false;
+  const isDesktop = desktopWidth;
   const isEdit = mode === "edit";
   const current = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
   const { date, body, title, mood, tags } = current.fields;

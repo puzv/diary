@@ -160,8 +160,10 @@
 
 @media (min-width: 760px) {
   :global([data-edition="shanjian"]) .brand {
-    font-size: 1.15rem;
+    font-size: clamp(0.95rem, 1.05vw, 1.15rem);
     gap: .55rem;
+    letter-spacing: .08em;
+    white-space: nowrap;
   }
   :global([data-edition="shanjian"]) .brand span {
     width: 1.8rem;

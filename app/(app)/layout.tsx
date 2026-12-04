@@ -1,11 +1,5 @@
-import { AppHeader } from "@/components/app-header";
 import { EditionToolbar } from "@/components/edition/toolbar";
-import { NonMinimalControls } from "@/components/edition/edition";
-import { AppearanceProvider } from "@/components/appearance/appearance";
 import { PrivacyLockGate } from "@/components/privacy-lock";
-import "./appearance.css";
-import "./appearance-layout.css";
-import "../editions-journal.css";
 import { requireDiarySession } from "@/lib/auth";
 import { NotebookActionsProvider } from "./timeline/notebook-actions";
 
@@ -21,14 +15,12 @@ export default async function AppLayout({
   const user = await requireDiarySession();
 
   return (
-    <AppearanceProvider>
+    <div className="app-shell">
       <NotebookActionsProvider key={user.id} ownerId={user.id}>
         <EditionToolbar />
-        <NonMinimalControls><AppHeader /></NonMinimalControls>
-        <div data-appearance-fallback="" />
         <div className="page-shell">{children}</div>
         <PrivacyLockGate userId={user.id} />
       </NotebookActionsProvider>
-    </AppearanceProvider>
+    </div>
   );
 }

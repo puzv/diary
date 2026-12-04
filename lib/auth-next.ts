@@ -1,7 +1,7 @@
-export const AUTH_NEXT_HEADER = "x-shanjian-auth-next";
+export const AUTH_NEXT_HEADER = "x-hachimi-auth-next";
 export const DEFAULT_AUTH_DESTINATION = "/timeline";
 
-const BASE = "https://shanjian.invalid";
+const BASE = "https://hachimi.invalid";
 const SCHEME = /(?:^|[^a-z0-9+.-])[a-z][a-z0-9+.-]*:/i;
 
 function hasUnsafeContent(value: string): boolean {

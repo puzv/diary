@@ -3,19 +3,17 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 
-import { useEdition } from "@/components/edition/edition";
 import { useIntentPrefetch } from "@/lib/client-prefetch";
 import { formatDiaryDate, MOOD_OPTIONS, moodLabel } from "@/lib/entries";
 import { solarTermOn } from "@/lib/solar-terms";
-import { recallJournal, recallMinimalJournal, searchJournal } from "./actions";
+import { recallMinimalJournal, searchJournal } from "./actions";
 import { emptySearch, recallOptions, type FoundEntry, type MemoryState, type SearchState } from "./revisit-types";
 import styles from "./revisit.module.css";
 
 export function RevisitBackLink() {
-  const { edition } = useEdition();
   const { linkPrefetchProps } = useIntentPrefetch();
-  return <Link href="/timeline" {...linkPrefetchProps("/timeline")} className={styles.back} data-minimal-revisit-back={edition === "minimal" ? "" : undefined}>
-    {edition === "minimal" ? "← 目录" : "← 返回目录"}
+  return <Link href="/timeline" {...linkPrefetchProps("/timeline")} className={styles.back} data-minimal-revisit-back="">
+    ← 目录
   </Link>;
 }
 
@@ -164,7 +162,7 @@ function SearchPane({
           )}
         </section>
       )}
-      {minimal && memoryPreview?.entry && (
+      {memoryPreview?.entry && (
         <Link href={`/entries/${memoryPreview.entry.id}`} prefetch={false}
           {...linkPrefetchProps(`/entries/${memoryPreview.entry.id}`)} data-revisit-memory-preview="">
           <small>{memoryPreview.label} · {formatDiaryDate(memoryPreview.entry.date)}</small>
@@ -182,28 +180,6 @@ function setLocalDate(input: HTMLInputElement | null) {
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
   input.value = `${now.getFullYear()}-${month}-${day}`;
-}
-
-function MemoryPane({ owner }: { owner: string }) {
-  const [state, action, pending] = useActionState<MemoryState, FormData>(recallJournal.bind(null, owner), {});
-  const date = useRef<HTMLInputElement>(null);
-  return (
-    <div className={styles.memory}>
-      <h2>{state.label || "翻一页旧日记"}</h2>
-      {state.entry ? <EntryLink entry={state.entry} /> : (
-        <>
-          <p>先找往年今日，再看上月同日。都没有时，翻开最近的一篇旧日记。</p>
-          <form action={action} onSubmit={() => setLocalDate(date.current)}>
-            <input type="hidden" ref={date} name="today" />
-            <button type="submit" disabled={pending} className={styles.primary}>{pending ? "正在翻阅…" : "翻开旧日记"}</button>
-          </form>
-        </>
-      )}
-      <span role="status" className={state.entry ? styles.announcement : styles.status}>
-        {state.message || (state.entry ? `已找到${state.label}：${state.entry.title}` : "")}
-      </span>
-    </div>
-  );
 }
 
 function MinimalMemoryPane({ owner }: { owner: string }) {
@@ -271,18 +247,17 @@ export function RevisitDesk({
   memoryPreview?: MemoryState | null;
   initialSearch?: SearchState;
 }) {
-  const { edition } = useEdition();
-  const minimal = edition === "minimal";
+  const minimal = true;
   const [mode, setMode] = useState<"search" | "memory">("search");
   return (
-    <div className={styles.sheet} data-revisit-sheet={minimal ? "" : undefined}>
-      <div className={styles.modes} data-revisit-modes={minimal ? "" : undefined} role="group" aria-label="翻阅方式">
+    <div className={styles.sheet} data-revisit-sheet="">
+      <div className={styles.modes} data-revisit-modes="" role="group" aria-label="翻阅方式">
         <button type="button" aria-pressed={mode === "search"} aria-controls="revisit-search"
-          onClick={() => setMode("search")}>{minimal ? "查找" : "寻笺"}</button>
+          onClick={() => setMode("search")}>查找</button>
         <button type="button" aria-pressed={mode === "memory"} aria-controls="revisit-memory"
           onClick={() => setMode("memory")}>回望</button>
       </div>
-      <section id="revisit-search" hidden={mode !== "search"} aria-label={minimal ? "查找" : "寻笺"}>
+      <section id="revisit-search" hidden={mode !== "search"} aria-label="查找">
         <SearchPane
           owner={owner}
           minimal={minimal}
@@ -292,7 +267,7 @@ export function RevisitDesk({
         />
       </section>
       <section id="revisit-memory" hidden={mode !== "memory"} aria-label="回望">
-        {minimal ? <MinimalMemoryPane owner={owner} /> : <MemoryPane owner={owner} />}
+        <MinimalMemoryPane owner={owner} />
       </section>
     </div>
   );

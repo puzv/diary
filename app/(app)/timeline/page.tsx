@@ -1,10 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ViewTransition } from "react";
 
-import { AppearanceTrigger } from "@/components/appearance/appearance";
-import { NonMinimalControls } from "@/components/edition/edition";
-import { logoutAction } from "@/lib/actions/auth";
 import { requireUser } from "@/lib/auth";
 import { formatDiaryDate, formatUpdatedAt, isValidEntryDate, moodLabel, todayInDiaryZone } from "@/lib/entries";
 import { getNotebook } from "@/lib/notebook-data";
@@ -15,12 +11,10 @@ import { NotebookEmpty } from "./notebook-empty";
 import { timelineHref } from "./notebook-links";
 import { NotebookReader } from "./notebook-reader";
 import styles from "./timeline.module.css";
-import "./journal-fold.css";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "我的日记" };
 
-const coverTransition = { "write-journal": "auto", "return-journal": "auto", default: "none" } as const;
 const leafLabels = { all: "日记正文", drafts: "草稿预览", favorites: "收藏的日记", trash: "回收站预览" };
 
 type Search = Partial<Record<"tab" | "entry" | "day", string | string[]>>;
@@ -62,19 +56,6 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
     <main data-desktop-journal="">
       <div className={styles.desktop} data-mobile-view={mobileReading ? "leaf" : "index"}
         data-mobile-home={tab === "all" && !day && !mobileReading ? "" : undefined}>
-        <ViewTransition name="journal-cover" share={coverTransition} default="none">
-          <header className={styles.cover} data-journal-cover>
-            <span className="journal-cover-window" aria-hidden="true"><span className="journal-cover-scenery" /></span>
-            <Link className={`journal-cover-imprint ${styles.brand}`} href="/timeline" aria-label="山笺 · 回到日记">
-              <span aria-hidden="true">山</span>山笺
-            </Link>
-            <h1 className="journal-cover-title">我的日记</h1>
-            <Link className={`journal-cover-link ${styles.write}`} href="/entries/new" prefetch transitionTypes={["write-journal"]}>
-              {data.counts.all ? "写今天" : "写下第一篇"} <span aria-hidden="true">→</span>
-            </Link>
-          </header>
-        </ViewTransition>
-
         <NotebookDirectory tab={tab} day={day} rows={rows} counts={data.counts} resume={data.resume} days={data.days}
           initialDay={todayInDiaryZone()}
           selectedId={selected?.id || ""} mobileReading={mobileReading} />
@@ -83,12 +64,6 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
           <div className={styles.readerHeader}>
             <Link href={timelineHref(tab, "", day)} data-notebook-back="" className={styles.mobileBack} scroll={false}>← 返回目录</Link>
             <span className={styles.leafLabel} data-tab={tab}>{leafLabels[tab]}</span>
-            <NonMinimalControls>
-              <div className={styles.readerTools}>
-                <AppearanceTrigger />
-                <form action={logoutAction}><button type="submit">退出登录</button></form>
-              </div>
-            </NonMinimalControls>
           </div>
           <div className="appearance-spread">
             {selected ? (
@@ -102,7 +77,6 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
                 photos={selectedPhotos} previous={previous} next={next}
               />
             ) : <NotebookEmpty tab={tab} day={day} />}
-            <div data-appearance-outlet="" />
           </div>
         </section>
       </div>

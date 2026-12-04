@@ -15,9 +15,6 @@ next-env.d.ts
 # typescript
 *.tsbuildinfo
 
-# Local agent roles and task assignments
-/collaboration/
-
 # misc
 .DS_Store
 *.log

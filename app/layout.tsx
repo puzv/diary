@@ -3,14 +3,13 @@ import { cookies } from "next/headers";
 import { EditionProvider } from "@/components/edition/edition";
 import { editionCookie, readEdition } from "@/lib/edition";
 
-import { firstPaintScript } from "@/lib/appearance/preferences";
 import "./globals.css";
 import "./editions/minimal.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "山笺 · 私人日记",
-    template: "%s · 山笺",
+    default: "今日哈基米 · 私人日记",
+    template: "%s · 今日哈基米",
   },
   description: "把不必与人说的日子，安静地留在这里。",
 };
@@ -27,11 +26,10 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const edition = readEdition((await cookies()).get(editionCookie)?.value);
+  const mode = readEdition((await cookies()).get(editionCookie)?.value);
   return (
-    <html lang="zh-CN" data-edition={edition} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: firstPaintScript }} /></head>
-      <body><EditionProvider initialEdition={edition}>{children}</EditionProvider></body>
+    <html lang="zh-CN" data-edition="minimal" data-mode={mode} suppressHydrationWarning>
+      <body><EditionProvider initialEdition={mode}>{children}</EditionProvider></body>
     </html>
   );
 }

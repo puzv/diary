@@ -40,7 +40,7 @@ export async function GET() {
 
   const today = todayInDiaryZone();
   const lines: string[] = [
-    `# 山笺日记归档`,
+    `# 今日哈基米 · 日记归档`,
     ``,
     `- 账号：${user.username ?? user.displayName}`,
     `- 导出日期：${today}`,
@@ -84,7 +84,7 @@ export async function GET() {
   return new Response(lines.join("\n"), {
     headers: {
       "Content-Type": "text/markdown; charset=utf-8",
-      "Content-Disposition": `attachment; filename="shan-jian-archive-${today}.md"`,
+      "Content-Disposition": `attachment; filename="hachimi-archive-${today}.md"`,
       "Cache-Control": "no-store",
     },
   });

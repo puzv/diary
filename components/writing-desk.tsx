@@ -2,15 +2,13 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useLayoutEffect, useRef, ViewTransition, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
-import { AppearanceTrigger } from "@/components/appearance/appearance";
-import { NonMinimalControls, useEdition } from "@/components/edition/edition";
-import "@/app/(app)/timeline/journal-fold.css";
-import styles from "@/app/(app)/entries/new/writing-desk.module.css";
+import { useEdition } from "@/components/edition/edition";
 
-function MinimalWritingTools() {
-  const focused = useSearchParams().get("focus") === "1";
+function MinimalWritingTools({ allowFocus }: { allowFocus: boolean }) {
+  const searchParams = useSearchParams();
+  const focused = allowFocus && searchParams.get("focus") === "1";
   const tools = useRef<HTMLDivElement>(null);
 
   function changeFocus(value: boolean) {
@@ -19,6 +17,12 @@ function MinimalWritingTools() {
     else url.searchParams.delete("focus");
     window.history.replaceState(null, "", url);
   }
+
+  useEffect(() => {
+    if (!allowFocus && new URLSearchParams(location.search).get("focus") === "1") {
+      changeFocus(false);
+    }
+  }, [allowFocus]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -61,62 +65,31 @@ function MinimalWritingTools() {
   return (
     <div data-minimal-writing-tools ref={tools}>
       <Link href="/timeline" prefetch={true} transitionTypes={["return-journal"]}>← 目录</Link>
-      <button data-writing-focus-control type="button" aria-pressed={focused} onClick={() => changeFocus(!focused)}>
-        {focused ? "退出专注" : "专注"}
-      </button>
+      {allowFocus && (
+        <button data-writing-focus-control type="button" aria-pressed={focused} onClick={() => changeFocus(!focused)}>
+          {focused ? "退出专注" : "专注"}
+        </button>
+      )}
     </div>
   );
 }
 
 export function WritingDesk({ title, children }: { title: string; children: ReactNode }) {
   const { edition } = useEdition();
-  const minimal = edition === "minimal";
 
   return (
-    <main className={minimal ? undefined : styles.desk} data-writing-desk data-minimal-writing={minimal ? "" : undefined}>
-      {minimal && <MinimalWritingTools />}
-      <section className={minimal ? undefined : styles.sheet} data-writing-sheet aria-labelledby="writing-heading">
-        <div className={minimal ? undefined : styles.leaf} data-writing-leaf>
-          {minimal ? (
-            <h1 id="writing-heading" className="sr-only">{title}</h1>
-          ) : (
-            <div className={`page-heading ${styles.heading}`}>
-              <span className={styles.seal} aria-hidden="true">山</span>
-              <h1 id="writing-heading">{title}</h1>
-              <NonMinimalControls><div className={styles.appearanceControl}><AppearanceTrigger /></div></NonMinimalControls>
-            </div>
-          )}
+    <main data-writing-desk data-minimal-writing="">
+      <MinimalWritingTools allowFocus={edition === "minimal"} />
+      <section data-writing-sheet aria-labelledby="writing-heading">
+        <div data-writing-leaf>
+          <h1 id="writing-heading" className="sr-only">{title}</h1>
           <div className="appearance-spread">
-            <div className={minimal ? undefined : `journal-paper editor-card ${styles.card}`}
-              data-minimal-paper={minimal ? "" : undefined}>
+            <div data-minimal-paper="">
               {children}
             </div>
-            {!minimal && <div data-appearance-outlet="" />}
           </div>
         </div>
       </section>
-      {!minimal && <ViewTransition
-        name="journal-cover"
-        share={{ "write-journal": "auto", "return-journal": "auto", default: "none" }}
-        default="none"
-      >
-        <Link
-          href="/timeline"
-          prefetch={true}
-          transitionTypes={["return-journal"]}
-          aria-label="返回日记目录"
-          className={styles.cover}
-          data-journal-cover
-          data-writing-cover
-        >
-          <span className="journal-cover-window" aria-hidden="true">
-            <span className="journal-cover-scenery" />
-          </span>
-          <span className={`journal-cover-imprint ${styles.imprint}`}>山笺</span>
-          <span className="journal-cover-title">我的日记</span>
-          <span className="journal-cover-link"><span aria-hidden="true">←</span> 返回目录</span>
-        </Link>
-      </ViewTransition>}
     </main>
   );
 }
