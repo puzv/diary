@@ -10,6 +10,8 @@ import {
   useState,
 } from "react";
 
+import { PaperFoldLoader } from "@/components/moments/paper-fold-loader";
+import { StrengthMeter } from "@/components/moments/strength-meter";
 import { authPageHref } from "@/lib/auth-next";
 import {
   confirmPasswordValidationMessage,
@@ -142,6 +144,7 @@ export function AuthForm({ mode, action, next, enhanced = false, minimal = false
     initialAuthState,
   );
   const [capsLock, setCapsLock] = useState(false);
+  const [passwordValue, setPasswordValue] = useState("");
   const [feedback, setFeedback] = useState<{
     actionState: AuthState;
     fields: AuthFieldErrors;
@@ -259,9 +262,14 @@ export function AuthForm({ mode, action, next, enhanced = false, minimal = false
             disabled={pending}
             aria-invalid={Boolean(passwordError)}
             aria-describedby={passwordDescribedBy}
-            onChange={enhanced ? () => updateFeedback(isRegister
-              ? { password: undefined, confirmPassword: undefined }
-              : { password: undefined }) : undefined}
+            onChange={(event) => {
+              setPasswordValue(event.currentTarget.value);
+              if (enhanced) {
+                updateFeedback(isRegister
+                  ? { password: undefined, confirmPassword: undefined }
+                  : { password: undefined });
+              }
+            }}
             onBlur={(event) => {
               const { form, value } = event.currentTarget;
               const confirmation = readInput(form, "confirmPassword");
@@ -276,6 +284,7 @@ export function AuthForm({ mode, action, next, enhanced = false, minimal = false
           <p className={minimal && !isRegister ? "field-hint sr-only" : "field-hint"} id={`${id}-password-hint`}>
             {copy.passwordHint}
           </p>
+          {isRegister && <StrengthMeter password={passwordValue} />}
           {passwordError ? (
             <p className="field-error" id={`${id}-password-error`}>
               {passwordError}
@@ -335,7 +344,12 @@ export function AuthForm({ mode, action, next, enhanced = false, minimal = false
           className="button-primary auth-submit"
           disabled={pending}
         >
-          {pending ? copy.pending : copy.submit}
+          {pending ? (
+            <span className="inline-flex items-center justify-center gap-2">
+              <PaperFoldLoader size={14} tone="onDark" />
+              <span>{copy.pending}</span>
+            </span>
+          ) : copy.submit}
         </button>
       </form>
 

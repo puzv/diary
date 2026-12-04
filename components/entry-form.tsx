@@ -9,6 +9,8 @@ import { useActionState, useEffect, useRef, useState, useSyncExternalStore } fro
 import styles from "@/app/(app)/entries/new/writing-desk.module.css";
 import mediaStyles from "@/components/entry-media.module.css";
 import { compressImageFile, usePhotoAttachmentState } from "@/components/entry-media";
+import { DiaryDatePicker } from "@/components/moments/date-picker";
+import { PaperFoldLoader } from "@/components/moments/paper-fold-loader";
 import type { EntryAction, EntryState } from "@/lib/entry-state";
 import { initialEntryState } from "@/lib/entry-state";
 import type { EntryView } from "@/lib/entry-view";
@@ -143,9 +145,7 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], editor 
   useEffect(() => {
     const resumeId = editor.attach();
     if (resumeId) {
-      const keepFocus = document.documentElement.dataset.edition === "minimal" &&
-        new URLSearchParams(location.search).get("focus") === "1";
-      router.replace(`/entries/new?draft=${resumeId}${keepFocus ? "&focus=1" : ""}`, { scroll: false });
+      router.replace(`/entries/new?draft=${resumeId}`, { scroll: false });
     }
     const flushHidden = () => {
       if (document.visibilityState === "hidden" && editor.canFlush()) void editor.flush();
@@ -322,18 +322,14 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], editor 
           <label className={minimal ? "sr-only" : "field-label"} htmlFor="entry-date">
             日期
           </label>
-          <input
+          <DiaryDatePicker
             id="entry-date"
             name="date"
-            type="date"
-            className="field-control"
             value={date}
             disabled={disabled}
-            onChange={(event) => editor.change("date", event.target.value)}
-            suppressHydrationWarning
-            aria-invalid={Boolean(fieldErrors.date)}
-            aria-describedby={seasonNote ? `${dateHintId} entry-season-hint` : dateHintId}
-            required
+            onChange={next => editor.change("date", next)}
+            ariaInvalid={Boolean(fieldErrors.date)}
+            ariaDescribedBy={seasonNote ? `${dateHintId} entry-season-hint` : dateHintId}
           />
           {fieldErrors.date ? (
             <p className="field-error" id="entry-date-error">
@@ -393,14 +389,21 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], editor 
         />
         <button
           type="button"
+          data-moment-control=""
           className={mediaStyles.captureButton}
           disabled={disabled || uploading || photos.length >= 3}
           onClick={() => photoInput.current?.click()}
         >
-          {uploading ? "上传中…" : photos.length >= 3 ? "附图已达上限 (3/3)" : "+ 附图"}
+          {uploading ? (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <PaperFoldLoader size={12} />
+              <span>上传中…</span>
+            </span>
+          ) : photos.length >= 3 ? "附图已达上限 (3/3)" : "+ 附图"}
         </button>
         <button
           type="button"
+          data-moment-control=""
           className={mediaStyles.captureButton}
           disabled={disabled || parsedTags.length >= MAX_TAGS}
           onClick={() => {
@@ -573,7 +576,8 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], editor 
         {minimal && (
           <div data-minimal-save-meta>
             <div data-minimal-draft-slip>
-              <span role="status" aria-live="polite">
+              <span role="status" aria-live="polite" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                {(current.status === "saving" || current.status === "loading" || uploading) && <PaperFoldLoader size={12} />}
                 <span key={draftStatus} data-minimal-draft-label>{draftStatus}{savedTime}</span>
               </span>
               {draftActions}
@@ -593,13 +597,23 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], editor 
                 取消
               </Link>
               <button type="submit" className="button-primary" disabled={disabled}>
-                {submitLabel}
+                {pending ? (
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <PaperFoldLoader size={13} tone="onDark" />
+                    <span>{submitLabel}</span>
+                  </span>
+                ) : submitLabel}
               </button>
             </>
           ) : (
             <>
               <button type="submit" className="button-primary" disabled={disabled}>
-                {submitLabel}
+                {pending ? (
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <PaperFoldLoader size={13} tone="onDark" />
+                    <span>{submitLabel}</span>
+                  </span>
+                ) : submitLabel}
               </button>
               <Link
                 href={cancelHref}

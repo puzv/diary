@@ -74,7 +74,7 @@
   letter-spacing: .07em;
 }
 .month button { padding: .3rem 0; font: inherit; letter-spacing: inherit; }
-.month button:hover { color: var(--directory-active-ink); text-decoration: underline; text-underline-offset: .25em; }
+.month button:hover { color: var(--directory-active-ink); text-decoration: none; }
 .row {
   display: grid;
   grid-template-columns: 2.05rem minmax(0,1fr) .7rem;
@@ -131,18 +131,19 @@
   max-height: calc(100dvh - 2rem);
   overflow: auto;
   margin: auto;
-  padding: 1.35rem;
-  border: 1px solid var(--line, #bebaa7);
-  color: var(--ink, #263b32);
-  background: var(--surface, #faf5e7);
-  box-shadow: 0 1.4rem 4.5rem #16251e42;
+  padding: 1.45rem;
+  border: 1px solid var(--m-line, #e4e2dc);
+  border-radius: var(--m-radius, 16px);
+  color: var(--ink, #1c1c1a);
+  background: var(--surface, #ffffff);
+  box-shadow: var(--m-float-shadow, 0 16px 40px -16px rgb(28 28 26 / 22%));
   font-family: var(--font-sans);
 }
-.dialog::backdrop { background: #182c2360; }
+.dialog::backdrop { background: rgb(28 28 26 / 24%); }
 .dialog h2 { margin: 0; font: 400 1.48rem/1.4 var(--font-serif); }
 .dialog p { margin: .8rem 0 1.2rem; color: var(--muted); font-size: .88rem; line-height: 1.7; }
 .dialogActions { justify-content: flex-end; gap: .85rem; }
-.dialogActions button { min-height: 2.75rem; padding: .4rem .75rem; }
+.dialogActions button { min-height: 2.5rem; padding: .4rem 1rem; border-radius: 999px; }
 .solid { background: var(--accent); color: var(--accent-ink); }
 .notice {
   position: fixed;
@@ -154,11 +155,11 @@
   gap: .7rem;
   width: max-content;
   max-width: calc(100vw - 1.5rem);
-  padding: .2rem .25rem .2rem .82rem;
+  padding: .25rem .35rem .25rem .9rem;
   color: var(--paper);
   background: var(--ink);
-  border-radius: 2px;
-  box-shadow: 0 .35rem 1.15rem #1f241f30;
+  border-radius: 999px;
+  box-shadow: var(--m-float-shadow, 0 .35rem 1.15rem #1f241f30);
   font: 400 .87rem/1.5 var(--font-sans);
 }
 .noticeMark {

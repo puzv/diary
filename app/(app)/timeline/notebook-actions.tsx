@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
+import { HoldConfirmButton } from "@/components/moments/hold-confirm-button";
 import { mutateNotebook } from "@/lib/actions/notebook";
 import { clearClientPrefetchCache } from "@/lib/client-prefetch";
 import { timelineHref } from "./notebook-links";
@@ -129,11 +130,23 @@ type ActionProps = {
   children: ReactNode;
   bookmark?: boolean;
   className?: string;
+  holdConfirm?: boolean;
 };
 
-export function NotebookAction({ target, children, bookmark, className }: ActionProps) {
+export function NotebookAction({ target, children, bookmark, className, holdConfirm = false }: ActionProps) {
   const controls = useContext(Context);
   if (!controls) throw new Error("NotebookAction requires NotebookActionsProvider");
+  if (holdConfirm) {
+    return (
+      <HoldConfirmButton
+        disabled={controls.pending}
+        className={className}
+        onConfirm={() => controls.request({ ...target, confirmation: undefined })}
+      >
+        {children}
+      </HoldConfirmButton>
+    );
+  }
   return (
     <button type="button" className={className} disabled={controls.pending} aria-pressed={bookmark}
       data-notebook-bookmark={bookmark !== undefined ? "" : undefined} onClick={() => controls.request(target)}>

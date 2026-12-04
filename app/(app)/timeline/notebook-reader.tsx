@@ -1,6 +1,7 @@
 "use client";
 
 import { InlinePhotoFigure, TagChipList } from "@/components/entry-media";
+import { CopyMorphButton } from "@/components/moments/action-feedback";
 import type { NotebookItem, NotebookTab, PhotoMeta } from "@/lib/notebook-types";
 import { NotebookBookmark, NotebookEntryActions } from "./notebook-entry-actions";
 import { NotebookPageTurns } from "./notebook-page-turns";
@@ -58,7 +59,12 @@ export function NotebookReader({ item, tab, day, body, characters, date, timesta
               {mood && <span className={styles.mood}>{shanjian ? `· ${mood}` : mood}</span>}
             </>
           )}
-          <NotebookBookmark item={item} tab={tab} minimal={minimal} />
+          <div data-minimal-meta-actions="">
+            {(item.kind === "entry" || body.trim().length > 0) && (
+              <CopyMorphButton getText={() => (item.title ? `${item.title}\n\n${body}` : body)} />
+            )}
+            <NotebookBookmark item={item} tab={tab} minimal={minimal} />
+          </div>
         </div>
         <h2 className={styles.entryTitle} data-notebook-reading-title="" tabIndex={-1}>{item.title}</h2>
         <div className={`journal-prose ${styles.prose}`}>

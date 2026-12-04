@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { BrandIcon } from "@/components/brand-icon";
+import { PinBoxes } from "@/components/moments/pin-boxes";
 import { logoutAction } from "@/lib/actions/auth";
 
 export type PrivacyLockConfig = {
@@ -150,6 +152,14 @@ export function PrivacyLockGate({ userId }: { userId: string }) {
   const [locked, setLocked] = useState(false);
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
+  const [shakeCount, setShakeCount] = useState(0);
+  const clearTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!config?.enabled) return;
@@ -189,17 +199,28 @@ export function PrivacyLockGate({ userId }: { userId: string }) {
 
   if (!config?.enabled || !locked) return null;
 
-  async function verifyPin(event: React.FormEvent) {
-    event.preventDefault();
-    if (!config) return;
-    const digest = await hashPin(pin, config.salt);
+  async function verifyPinValue(candidate: string) {
+    if (!config || candidate.length !== 4) {
+      setShakeCount(c => c + 1);
+      setError("请输入 4 位数字密码。");
+      return;
+    }
+    const digest = await hashPin(candidate, config.salt);
     if (digest === config.pinHash) {
       setLocked(false);
       setPin("");
       setError("");
     } else {
+      setShakeCount(c => c + 1);
       setError("数字密码不正确。");
+      if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current);
+      clearTimerRef.current = window.setTimeout(() => setPin(""), 380);
     }
+  }
+
+  async function verifyPin(event: React.FormEvent) {
+    event.preventDefault();
+    await verifyPinValue(pin);
   }
 
   async function unlockBiometric() {
@@ -237,50 +258,61 @@ export function PrivacyLockGate({ userId }: { userId: string }) {
         display: "grid",
         placeItems: "center",
         padding: "24px",
-        background: "var(--m-bg, #faf9f6)",
+        background: "var(--m-bg, #faf8f4)",
         color: "var(--m-ink, #1c1c1a)",
       }}
     >
-      <div style={{ width: "min(100%, 340px)", display: "grid", gap: "18px" }}>
-        <p style={{ margin: 0, fontSize: "13px", color: "var(--m-ink-3, #66645d)", letterSpacing: "0.2em" }}>
-          今日哈基米 · 本机隐私锁
-        </p>
-        <h2 id="privacy-lock-heading" style={{ margin: 0, fontFamily: "var(--journal-title-font, var(--font-serif))", fontSize: "28px", fontWeight: 400 }}>
+      <div
+        data-privacy-lock-card=""
+        data-lit-card=""
+        style={{
+          position: "relative",
+          width: "min(100%, 368px)",
+          display: "grid",
+          gap: "16px",
+          padding: "28px 24px",
+          borderRadius: "var(--m-radius-lg, 24px)",
+          border: "1px solid var(--m-line, rgb(28 28 26 / 8.5%))",
+          background: "var(--m-surface, #ffffff)",
+          boxShadow: "var(--m-card-shadow, 0 14px 30px -18px rgb(36 30 22 / 20%))",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <BrandIcon size={30} />
+          <p style={{ margin: 0, fontSize: "12.5px", color: "var(--m-ink-3, #7a776e)", letterSpacing: "0.14em" }}>
+            今日哈基米 · 本机隐私锁
+          </p>
+        </div>
+        <h2 id="privacy-lock-heading" style={{ margin: 0, fontFamily: "var(--journal-title-font, var(--font-serif))", fontSize: "24px", fontWeight: 400 }}>
           继续阅读前请解锁
         </h2>
         <form onSubmit={verifyPin} style={{ display: "grid", gap: "14px" }}>
-          <label style={{ display: "grid", gap: "6px", fontSize: "12px", color: "var(--m-ink-3, #66645d)" }}>
-            4 位数字密码
-            <input
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]{4}"
-              maxLength={4}
+          <div style={{ display: "grid", gap: "8px", fontSize: "12px", color: "var(--m-ink-3, #7a776e)" }}>
+            <span>4 位数字密码</span>
+            <PinBoxes
+              value={pin}
+              onChange={next => {
+                setPin(next);
+                if (error) setError("");
+              }}
+              onComplete={next => void verifyPinValue(next)}
+              shakeCount={shakeCount}
               autoFocus
               required
-              value={pin}
-              onChange={event => setPin(event.target.value.replace(/\D/g, "").slice(0, 4))}
-              style={{
-                minHeight: "44px",
-                padding: "8px 0",
-                border: 0,
-                borderBottom: "1px solid var(--m-line-strong, #cfccc4)",
-                background: "transparent",
-                color: "var(--m-ink, #1c1c1a)",
-                fontSize: "20px",
-                letterSpacing: "0.4em",
-              }}
             />
-          </label>
-          {error && <p style={{ margin: 0, fontSize: "12px", color: "var(--m-danger, #a3402a)" }} role="alert">{error}</p>}
+          </div>
+          {error && <p style={{ margin: 0, fontSize: "12px", color: "var(--m-danger, #b43e2b)" }} role="alert">{error}</p>}
           <button
             type="submit"
+            data-moment-control=""
             style={{
-              minHeight: "44px",
+              minHeight: "42px",
               border: 0,
+              borderRadius: "999px",
               background: "var(--m-accent, #1c1c1a)",
-              color: "var(--m-accent-ink, #faf9f6)",
+              color: "var(--m-accent-ink, #faf8f4)",
               fontSize: "14px",
+              cursor: "pointer",
             }}
           >
             解锁
@@ -289,13 +321,16 @@ export function PrivacyLockGate({ userId }: { userId: string }) {
         {config.credentialId && (
           <button
             type="button"
+            data-moment-control=""
             onClick={unlockBiometric}
             style={{
               minHeight: "40px",
-              border: "1px solid var(--m-line-strong, #cfccc4)",
-              background: "transparent",
+              border: "1px solid var(--m-line-strong, rgb(28 28 26 / 18%))",
+              borderRadius: "999px",
+              background: "var(--m-inset, #f3f0e9)",
               color: "var(--m-ink-2, #55544f)",
               fontSize: "13px",
+              cursor: "pointer",
             }}
           >
             使用 Face ID / 指纹解锁
@@ -304,15 +339,17 @@ export function PrivacyLockGate({ userId }: { userId: string }) {
         <form action={logoutAction} style={{ justifySelf: "start" }}>
           <button
             type="submit"
+            data-moment-control=""
             style={{
               border: 0,
               padding: 0,
-              minHeight: "36px",
+              minHeight: "34px",
               background: "transparent",
-              color: "var(--m-ink-3, #66645d)",
+              color: "var(--m-ink-3, #7a776e)",
               fontSize: "13px",
               textDecoration: "underline",
               textUnderlineOffset: "0.25em",
+              cursor: "pointer",
             }}
           >
             忘记密码？退出登录

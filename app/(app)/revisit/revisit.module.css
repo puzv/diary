@@ -132,7 +132,7 @@
   line-height: 1.75;
 }
 .read { justify-self: start; color: var(--accent); font-size: .9rem; }
-.entry:is(:hover, :focus-visible) strong { text-decoration: underline; text-underline-offset: .2em; }
+.entry:is(:hover, :focus-visible) strong { color: var(--ink); }
 .pager { display: flex; justify-content: flex-end; gap: 1.25rem; }
 .textAction { color: var(--accent); font-size: .91rem; }
 .memory > p {

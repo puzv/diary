@@ -1,18 +1,21 @@
 /* 令牌 */
 html[data-edition="minimal"] {
-  --m-bg: #faf9f6;
+  --m-bg: #faf8f4;
   --m-surface: #ffffff;
+  --m-inset: #f3f0e9;
+  --m-hover: #efece4;
+  --m-select: #eae5da;
   --m-ink: #1c1c1a;
   --m-ink-2: #55544f;
-  --m-ink-3: #66645d;
-  --m-line: #e4e2dc;
-  --m-line-strong: #cfccc4;
-  --m-hover: #f2f0eb;
-  --m-select: #edeae3;
+  --m-ink-3: #7a776e;
+  --m-line: rgb(28 28 26 / 8.5%);
+  --m-line-strong: rgb(28 28 26 / 18%);
   --m-accent: #1c1c1a;
-  --m-accent-ink: #faf9f6;
-  --m-mark: #b5562f;
-  --m-danger: #a3402a;
+  --m-accent-ink: #faf8f4;
+  --m-mark: #c84b38;
+  --m-mark-soft: #faf0ed;
+  --m-sage: #3d7a5a;
+  --m-danger: #b43e2b;
 
   --m-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", serif;
   --m-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
@@ -35,11 +38,17 @@ html[data-edition="minimal"] {
   --m-space-48: 3rem;
   --m-space-64: 4rem;
   --m-space-96: 6rem;
-  --m-radius: 0;
+  --m-radius-sm: 10px;
+  --m-radius: 16px;
+  --m-radius-lg: 24px;
+  --m-radius-pill: 999px;
   --m-stroke: 1px;
   --m-focus-width: 2px;
   --m-focus-offset: 2px;
-  --m-float-shadow: 0 8px 32px rgb(28 28 26 / 6%);
+  --m-card-highlight: inset 0 1px 0 rgb(255 255 255 / 88%);
+  --m-card-shadow: var(--m-card-highlight), 0 2px 10px -4px rgb(36 30 22 / 6%);
+  --m-card-shadow-hover: var(--m-card-highlight), 0 14px 30px -18px rgb(36 30 22 / 20%);
+  --m-float-shadow: var(--m-card-highlight), 0 16px 40px -16px rgb(28 28 26 / 22%);
   --m-content-max: 1200px;
   --m-gutter: clamp(24px, 5vw, 64px);
   --m-bar-size: 56px;
@@ -47,6 +56,7 @@ html[data-edition="minimal"] {
   --m-writing-gutter: clamp(var(--m-space-24), 4vw, var(--m-space-48));
 
   --m-ease: cubic-bezier(.2,.7,.2,1);
+  --m-press-ease: cubic-bezier(.2,.8,.2,1);
   --m-fast: 160ms;
   --m-base: 220ms;
   --m-slow: 280ms;
@@ -78,51 +88,17 @@ html[data-edition="minimal"] [data-minimal-auth-picker] {
 
 html[data-edition="minimal"] [data-minimal-auth-picker] [data-edition-picker] {
   position: absolute;
-  top: calc(var(--m-space-8) + env(safe-area-inset-top));
+  top: calc(var(--m-space-12) + env(safe-area-inset-top));
   right: max(var(--m-space-24), env(safe-area-inset-right));
   z-index: 1;
 }
 
-html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-nav]) [data-edition-picker] {
-  gap: var(--m-space-16);
-  padding: 0;
-  border: 0;
-  border-radius: var(--m-radius);
-  background: transparent;
-  font: var(--m-text-13)/1.4 var(--m-sans);
-}
-
-html[data-edition="minimal"] [data-minimal-nav] [data-edition-picker] {
-  display: inline-flex;
-  gap: var(--m-space-12);
-}
-
-html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-nav]) [data-edition-picker] button {
-  position: relative;
-  min-height: 44px;
-  padding: 0;
-  border-radius: var(--m-radius);
-  color: var(--m-ink-3);
-}
-
-html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-nav]) [data-edition-picker] button:is(:hover, [aria-pressed="true"]) {
-  color: var(--m-ink);
-  background: transparent;
-}
-
-html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-nav]) [data-edition-picker] button[aria-pressed="true"]::after {
-  position: absolute;
-  inset: auto 0 var(--m-space-8);
-  border-bottom: var(--m-stroke) solid currentColor;
-  content: "";
-}
-
 html[data-edition="minimal"] [data-minimal-auth-column] {
-  width: min(100%, 22.5rem);
+  width: min(100%, 24.5rem);
 }
 
 html[data-edition="minimal"] [data-minimal-auth-brand] {
-  margin-bottom: var(--m-space-32);
+  margin-bottom: var(--m-space-24);
 }
 
 html[data-edition="minimal"] [data-minimal-auth-brand] svg {
@@ -139,6 +115,22 @@ html[data-edition="minimal"] [data-minimal-auth-brand] p:first-of-type {
 html[data-edition="minimal"] [data-minimal-auth-brand] p:last-child {
   color: var(--m-ink-3);
   font-size: var(--m-text-13);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-card] {
+  position: relative;
+  padding: var(--m-space-24);
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--m-surface);
+  box-shadow: var(--m-card-shadow);
+  transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-card]:hover,
+html[data-edition="minimal"] [data-minimal-auth-card]:focus-within {
+  border-color: var(--m-line-strong);
+  box-shadow: var(--m-card-shadow-hover);
 }
 
 html[data-edition="minimal"] [data-minimal-auth-stage] {
@@ -182,48 +174,40 @@ html[data-edition="minimal"] [data-minimal-auth-stage] :is(.field-error, .auth-i
 
 html[data-edition="minimal"] [data-minimal-auth-stage] :is([data-minimal-auth-input], .auth-password-field) {
   position: relative;
-  border-bottom: var(--m-stroke) solid var(--m-line-strong);
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius-sm);
+  background: var(--m-inset);
+  transition: border-color var(--m-fast) var(--m-ease), background-color var(--m-fast) var(--m-ease);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] :is([data-minimal-auth-input], .auth-password-field):has(input:focus) {
+  border-color: var(--m-ink);
+  background: var(--m-surface);
 }
 
 html[data-edition="minimal"] [data-minimal-auth-stage] :is([data-minimal-auth-input], .auth-password-field):has(input[aria-invalid="true"]) {
   border-color: var(--m-danger);
 }
 
-html[data-edition="minimal"] :is([data-minimal-auth-stage] :is([data-minimal-auth-input], .auth-password-field), [data-revisit-query])::after {
-  position: absolute;
-  right: 0;
-  bottom: var(--m-input-line-position, calc(-1 * var(--m-stroke)));
-  left: 0;
-  border-bottom: var(--m-stroke) solid var(--m-ink);
-  content: "";
-  pointer-events: none;
-  transform: scaleX(0);
-  transition: transform var(--m-base) var(--m-ease);
-}
-
-html[data-edition="minimal"] :is([data-minimal-auth-stage] :is([data-minimal-auth-input], .auth-password-field), [data-revisit-query]):has(input:focus)::after {
-  transform: scaleX(1);
-}
-
 html[data-edition="minimal"] [data-minimal-auth-stage] .field-control {
   min-height: 44px;
-  padding: var(--m-space-8) 0;
+  padding: var(--m-space-8) var(--m-space-12);
   border: 0;
-  border-radius: var(--m-radius);
+  border-radius: var(--m-radius-sm);
   color: var(--m-ink);
   background: transparent;
   box-shadow: none;
-  font-size: var(--m-text-17);
+  font-size: var(--m-text-15);
 }
 
 html[data-edition="minimal"] [data-minimal-auth-stage] .auth-password-control {
-  padding-right: var(--m-space-48);
+  padding-right: 3.25rem;
 }
 
 html[data-edition="minimal"] [data-minimal-auth-stage] .auth-password-toggle {
   position: absolute;
-  inset: 0 0 0 auto;
-  min-width: 44px;
+  inset: 0 var(--m-space-12) 0 auto;
+  min-width: 36px;
   text-align: right;
 }
 
@@ -244,10 +228,10 @@ html[data-edition="minimal"] [data-minimal-auth-stage] .auth-remember {
 
 html[data-edition="minimal"] [data-minimal-auth-stage] .auth-remember input {
   appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   border: var(--m-stroke) solid var(--m-ink-3);
-  border-radius: var(--m-radius);
+  border-radius: 4px;
   cursor: inherit;
 }
 
@@ -260,14 +244,14 @@ html[data-edition="minimal"] [data-minimal-auth-stage] .auth-submit {
   min-height: 44px;
   margin: 0;
   border: 0;
-  border-radius: var(--m-radius);
+  border-radius: var(--m-radius-pill);
   color: var(--m-accent-ink);
   background: var(--m-accent);
-  box-shadow: none;
+  box-shadow: var(--m-card-shadow);
   font-size: var(--m-text-14);
   letter-spacing: 0;
   transform: none;
-  transition: background-color var(--m-fast) var(--m-ease), transform var(--m-fast) var(--m-ease), opacity var(--m-fast) var(--m-ease);
+  transition: background-color var(--m-fast) var(--m-ease), transform 60ms var(--m-press-ease), opacity var(--m-fast) var(--m-ease);
 }
 
 html[data-edition="minimal"] [data-minimal-auth-stage] .auth-submit:enabled:hover {
@@ -394,7 +378,9 @@ html[data-edition="minimal"] [data-minimal-nav][data-edition-toolbar] {
   padding: 0;
   border-bottom: var(--m-stroke) solid var(--m-line);
   color: var(--m-ink-2);
-  background: var(--m-bg);
+  background: rgb(250 248 244 / 88%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   font: 400 var(--m-text-14)/1.4 var(--m-sans);
 }
 
@@ -417,7 +403,7 @@ html[data-edition="minimal"] [data-minimal-wordmark] {
   letter-spacing: .1em;
 }
 
-html[data-edition="minimal"] [data-minimal-nav] :is(a, button) {
+html[data-edition="minimal"] [data-minimal-nav] :is(a, button):not([data-choice]) {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -484,9 +470,14 @@ html[data-edition="minimal"] .app-shell .form-alert-success {
   background: var(--m-hover);
 }
 
-html[data-edition="minimal"] .app-shell :is(.field-control, .form-alert, .button-primary, .button-secondary, .page-error) {
+html[data-edition="minimal"] .app-shell :is(.field-control, .form-alert, .page-error) {
   box-shadow: none;
-  border-radius: var(--m-radius);
+  border-radius: var(--m-radius-sm);
+}
+
+html[data-edition="minimal"] .app-shell :is(.button-primary, .button-secondary) {
+  box-shadow: none;
+  border-radius: var(--m-radius-pill);
 }
 
 html[data-edition="minimal"] .app-shell :is(.button-primary, .button-secondary, [data-revisit-desk] button[type="submit"]:not([name]), [data-minimal-appearance] footer button) {
@@ -573,29 +564,74 @@ html[data-edition="minimal"] .app-shell [data-journal-cover] .journal-cover-link
 
 html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry] {
   position: relative;
-  border-bottom-color: var(--m-line);
+  border: var(--m-stroke) solid transparent;
+  border-radius: var(--m-radius-sm);
+  transition: background-color var(--m-fast) ease, border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease), transform 60ms var(--m-press-ease);
 }
 
 html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry]:hover {
-  background: var(--m-hover);
+  border-color: var(--m-line);
+  background: var(--m-surface);
+  box-shadow: var(--m-card-shadow);
 }
 
 html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry][aria-current="page"] {
-  background: var(--m-select);
-  box-shadow: none;
+  border-color: var(--m-line-strong);
+  background: var(--m-surface);
+  box-shadow: var(--m-card-shadow);
 }
 
 html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry][aria-current="page"]::before {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 2px;
+  inset: 8px auto 8px 0;
+  width: 3px;
+  border-radius: 999px;
   background: var(--m-mark);
   content: "";
 }
 
+html[data-edition="minimal"] [data-minimal-resume] {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  margin-bottom: var(--m-space-12);
+  padding: 12px 14px;
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--m-surface);
+  box-shadow: var(--m-card-shadow);
+  transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease), transform 60ms var(--m-press-ease);
+}
+
+html[data-edition="minimal"] [data-minimal-resume]:hover {
+  border-color: var(--m-line-strong);
+  box-shadow: var(--m-card-shadow-hover);
+}
+
+html[data-edition="minimal"] [data-minimal-resume] small {
+  display: flex;
+  justify-content: space-between;
+  color: var(--m-mark);
+  font: 500 var(--m-text-12)/1.4 var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-minimal-resume] strong {
+  color: var(--m-ink);
+  font: 500 var(--m-text-14)/1.45 var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-minimal-resume] > span {
+  color: var(--m-ink-3);
+  font: 400 var(--m-text-12)/1.4 var(--m-sans);
+}
+
 html[data-edition="minimal"] .app-shell [data-journal-reader] .journal-paper {
-  border: 0;
-  background: transparent;
+  position: relative;
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--m-surface);
+  box-shadow: var(--m-card-shadow);
+  transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease);
 }
 
 html[data-edition="minimal"] .app-shell [data-journal-reader] .journal-paper h2 {
@@ -647,12 +683,6 @@ html[data-edition="minimal"] [data-minimal-writing-tools] :is(a, button):is(:hov
   color: var(--m-ink);
 }
 
-html[data-edition="minimal"][data-writing-focus] .app-shell:has([data-minimal-writing]) > [data-minimal-nav]:not(:has(:focus-visible)),
-html[data-edition="minimal"][data-writing-focus] [data-minimal-writing-tools]:not([data-focus-reveal], :has(:focus-visible)) {
-  opacity: 0;
-  pointer-events: none;
-}
-
 html[data-edition="minimal"] [data-minimal-writing] [data-writing-sheet] {
   flex: 1;
   padding-inline: max(var(--m-writing-gutter), env(safe-area-inset-left)) max(var(--m-writing-gutter), env(safe-area-inset-right));
@@ -694,20 +724,6 @@ html[data-edition="minimal"] [data-minimal-writing] .field-control {
 
 html[data-edition="minimal"] [data-minimal-writing] .field-control::placeholder {
   color: var(--m-ink-3);
-}
-
-html[data-edition="minimal"] .app-shell [data-minimal-writing] input[name="date"] {
-  align-self: flex-start;
-  width: auto;
-  max-width: 100%;
-  min-height: 40px;
-  padding-inline: var(--m-space-4);
-  border-bottom: var(--m-stroke) solid var(--m-line-strong);
-  font-variant-numeric: tabular-nums;
-}
-
-html[data-edition="minimal"] .app-shell [data-minimal-writing] input[name="date"][aria-invalid="true"] {
-  border-color: var(--m-danger);
 }
 
 /* The picker is an inline-size container, so it cannot size from its content. */
@@ -879,8 +895,6 @@ html[data-edition="minimal"] [data-minimal-writing] [data-minimal-leave-dialog] 
 html[data-edition="minimal"] .app-shell [data-minimal-writing] [data-minimal-leave-dialog] .button-secondary:hover:not(:disabled) {
   color: var(--m-ink);
   background: transparent;
-  text-decoration: underline;
-  text-underline-offset: .25em;
 }
 
 html[data-edition="minimal"] [data-minimal-leave-dialog] {
@@ -1024,6 +1038,7 @@ html[data-edition="minimal"] [data-minimal-calendar] :is([data-day] > span:first
   height: 26px;
   min-height: 0;
   place-items: center;
+  border-radius: 999px;
   font-weight: 400;
 }
 
@@ -1090,6 +1105,12 @@ html[data-edition="minimal"] [data-minimal-meta] {
   gap: var(--m-space-12);
 }
 
+html[data-edition="minimal"] [data-minimal-meta-actions] {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
 html[data-edition="minimal"] [data-minimal-meta] [data-notebook-bookmark] {
   flex: none;
   color: var(--m-ink-2);
@@ -1102,10 +1123,10 @@ html[data-edition="minimal"] [data-minimal-meta] [aria-pressed="true"] {
 }
 
 html[data-edition="minimal"] .app-shell [data-journal-reader] [data-minimal-reading] {
-  max-width: 640px;
+  max-width: 700px;
   min-height: 0;
   margin: 0;
-  padding: 0;
+  padding: clamp(24px, 3.5vw, 40px);
   color: var(--m-ink);
 }
 
@@ -1151,11 +1172,22 @@ html[data-edition="minimal"] [data-minimal-page-turns] {
 }
 
 html[data-edition="minimal"] [data-minimal-page-turns] a {
+  position: relative;
   display: grid;
   align-content: start;
   gap: var(--m-space-4);
-  padding-block: var(--m-space-8);
+  padding: 12px 16px;
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--m-surface);
   color: var(--m-ink-2);
+  box-shadow: var(--m-card-shadow);
+  transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease), transform 60ms var(--m-press-ease);
+}
+
+html[data-edition="minimal"] [data-minimal-page-turns] a:hover {
+  border-color: var(--m-line-strong);
+  box-shadow: var(--m-card-shadow-hover);
 }
 
 html[data-edition="minimal"] [data-minimal-page-turns] [rel="next"] {
@@ -1215,8 +1247,9 @@ html[data-edition="minimal"] [data-revisit-modes] button:hover {
 }
 
 html[data-edition="minimal"] [data-revisit-modes] button[aria-pressed="true"] {
+  border-color: transparent;
   color: var(--m-ink);
-  box-shadow: inset 0 calc(-1 * var(--m-stroke)) currentColor;
+  box-shadow: none;
 }
 
 html[data-edition="minimal"] [data-revisit-query] {
@@ -1224,23 +1257,25 @@ html[data-edition="minimal"] [data-revisit-query] {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--m-space-16);
-}
-
-html[data-edition="minimal"] [data-revisit-query]::after {
-  grid-area: 1 / 1;
+  align-items: center;
+  gap: var(--m-space-12);
 }
 
 html[data-edition="minimal"] [data-revisit-query] input {
   min-height: 44px;
-  padding: var(--m-space-4) 0;
-  border: 0;
-  border-bottom: var(--m-stroke) solid var(--m-line-strong);
-  border-radius: 0;
+  padding: var(--m-space-8) 14px;
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius-sm);
   color: var(--m-ink);
-  background: transparent;
-  font: 400 var(--m-text-20)/1.4 var(--m-sans);
+  background: var(--m-inset);
+  font: 400 var(--m-text-15)/1.4 var(--m-sans);
+  transition: border-color var(--m-fast) ease, background-color var(--m-fast) ease;
+}
+
+html[data-edition="minimal"] [data-revisit-query] input:focus {
+  outline: none;
+  border-color: var(--m-ink);
+  background: var(--m-surface);
 }
 
 html[data-edition="minimal"] [data-revisit-filter] {
@@ -1276,10 +1311,11 @@ html[data-edition="minimal"] [data-revisit-tag-filters] {
 html[data-edition="minimal"] [data-revisit-tag-chip] {
   display: inline-flex;
   align-items: center;
-  height: 24px;
-  padding: 0 var(--m-space-8);
+  height: 26px;
+  padding: 0 10px;
   border: var(--m-stroke) solid var(--m-line);
-  background: var(--m-hover);
+  border-radius: var(--m-radius-pill);
+  background: var(--m-inset);
   color: var(--m-ink-2);
   font: 400 var(--m-text-12)/18px var(--m-sans);
 }
@@ -1291,13 +1327,23 @@ html[data-edition="minimal"] [data-revisit-tag-chip][aria-pressed="true"] {
 }
 
 html[data-edition="minimal"] [data-revisit-memory-preview] {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
   margin-top: var(--m-space-24);
-  padding-top: var(--m-space-16);
-  border-top: var(--m-stroke) solid var(--m-line);
+  padding: 18px 20px;
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--m-surface);
+  box-shadow: var(--m-card-shadow);
   text-decoration: none;
+  transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease), transform 60ms var(--m-press-ease);
+}
+
+html[data-edition="minimal"] [data-revisit-memory-preview]:hover {
+  border-color: var(--m-line-strong);
+  box-shadow: var(--m-card-shadow-hover);
 }
 
 html[data-edition="minimal"] [data-revisit-memory-preview] small {
@@ -1321,7 +1367,7 @@ html[data-edition="minimal"] .app-shell [data-minimal-appearance] footer button 
   min-height: 40px;
   padding: 0 var(--m-space-16);
   border: var(--m-stroke) solid var(--m-accent);
-  border-radius: 0;
+  border-radius: var(--m-radius-pill);
   color: var(--m-accent-ink);
   background-color: var(--m-accent);
   font: 400 var(--m-text-14)/1.2 var(--m-sans);
@@ -1333,21 +1379,39 @@ html[data-edition="minimal"] [data-revisit-results] {
   padding-top: var(--m-space-16);
 }
 
+html[data-edition="minimal"] [data-revisit-results] ol {
+  display: grid;
+  gap: 10px;
+  margin: var(--m-space-12) 0;
+}
+
+html[data-edition="minimal"] [data-revisit-results] li {
+  border-top: 0;
+}
+
 html[data-edition="minimal"] .app-shell [data-revisit-results] h2 {
   color: var(--m-ink-3);
   font: 400 var(--m-text-13)/1.6 var(--m-sans);
 }
 
 html[data-edition="minimal"] [data-revisit-entry] {
+  position: relative;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--m-space-4) var(--m-space-8);
-  padding: var(--m-space-12) var(--m-space-8);
+  padding: 16px 18px;
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--m-surface);
   color: var(--m-ink-2);
+  box-shadow: var(--m-card-shadow);
+  transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease), transform 60ms var(--m-press-ease);
 }
 
 html[data-edition="minimal"] [data-revisit-entry]:is(:hover, :focus-visible) {
   color: var(--m-ink);
-  background: var(--m-hover);
+  border-color: var(--m-line-strong);
+  background: var(--m-surface);
+  box-shadow: var(--m-card-shadow-hover);
 }
 
 html[data-edition="minimal"] [data-revisit-date] {
@@ -1407,10 +1471,20 @@ html[data-edition="minimal"] [data-revisit-memory] [role="status"]:not(:empty) {
 }
 
 html[data-edition="minimal"] [data-revisit-leaf] {
+  position: relative;
   margin-top: var(--m-space-24);
-  padding-top: var(--m-space-24);
-  border-top: var(--m-stroke) solid var(--m-line);
+  padding: 24px;
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--m-surface);
+  box-shadow: var(--m-card-shadow);
   overflow-wrap: anywhere;
+  transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease);
+}
+
+html[data-edition="minimal"] [data-revisit-leaf]:hover {
+  border-color: var(--m-line-strong);
+  box-shadow: var(--m-card-shadow-hover);
 }
 
 html[data-edition="minimal"] .app-shell [data-revisit-leaf] [data-notebook-reading-title] {
@@ -1458,13 +1532,13 @@ html[data-edition="minimal"] [data-minimal-appearance] footer {
   border-color: var(--m-line);
 }
 
-/* 文字链接与等价操作；页签、日历日期和主按钮保留各自的控件样式。 */
+/* 文字链接与等价操作；页签、日历日期、列表卡片和主按钮保留各自的控件样式。 */
 html[data-edition="minimal"] :is(.app-shell, [data-minimal-auth-stage]) :is(
-  a:not(:where([data-entry], [data-notebook-tab], [data-day], [data-revisit-entry], .button-primary, [data-mobile-journal] nav a[href="/entries/new"], [data-minimal-page-turns] > a, [data-minimal-resume], [data-minimal-tags] > a, [data-revisit-memory-preview])),
-  .auth-switch button, [data-minimal-nav] button:not([data-choice]), [data-minimal-writing-tools] button,
-  [data-journal-directory] button[data-day-control], [data-minimal-reading-actions] button,
-  [data-notebook-bookmark], [data-revisit-desk] button[name="turn"], [data-revisit-results] nav button,
-  [data-revisit-entry] strong, [data-minimal-page-turns] strong, [data-minimal-row-copy] > span
+  a:not(:where([data-entry], [data-notebook-tab], [data-day], [data-revisit-entry], .button-primary, [data-mobile-journal] nav a[href="/entries/new"], [data-minimal-page-turns] > a, [data-minimal-resume], [data-minimal-tags] > a, [data-revisit-memory-preview], [data-moment-control])),
+  .auth-switch button, [data-minimal-nav] button:not([data-choice]):not([data-moment-control]),
+  [data-journal-directory] button[data-day-control], [data-minimal-month] button, [data-minimal-calendar] > div > div button,
+  [data-minimal-reading-actions] button:not([data-moment-control]), [data-minimal-leave-dialog] .button-secondary,
+  [data-notebook-bookmark], [data-revisit-desk] button[name="turn"], [data-revisit-results] nav button
 ) {
   color: var(--m-link-ink, var(--m-ink-2));
   text-decoration: none;
@@ -1495,12 +1569,11 @@ html[data-edition="minimal"] .app-shell :is(
 ) {
   color: var(--m-ink);
   text-decoration: none;
-  background-size: 100% var(--m-stroke);
+}
 
-  @media (forced-colors: active) {
-    text-decoration: underline;
-    text-underline-offset: .2em;
-  }
+html[data-edition="minimal"] [data-minimal-month] button {
+  --m-link-ink: var(--m-ink-3);
+  --m-link-line: bottom 1px;
 }
 
 html[data-edition="minimal"] :is([data-minimal-writing-tools] a, [data-minimal-revisit-back]) {
@@ -1520,7 +1593,8 @@ html[data-edition="minimal"] :is(
   .back-link, .entry-cancel-link, .reading-actions > a, .auth-switch :is(a, button),
   [data-minimal-revisit-back], [data-revisit-desk] button[name="turn"], [data-revisit-results] nav button,
   [data-minimal-directory-tools] :is(a, button), [data-minimal-index-foot] a,
-  [data-journal-directory] [data-day-control], [data-minimal-reading-actions] :is(a, button), [data-notebook-bookmark]
+  [data-journal-directory] [data-day-control], [data-minimal-calendar] > div > div button,
+  [data-minimal-reading-actions] :is(a, button), [data-minimal-leave-dialog] .button-secondary, [data-notebook-bookmark]
 ) {
   --m-link-line: calc(50% + 10px);
 }
@@ -1585,7 +1659,7 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
   }
 
   html[data-edition="minimal"] [data-desktop-journal]:not([data-minimal-entry-detail]) > [data-mobile-view] {
-    grid-template-columns: 300px minmax(0, 1fr);
+    grid-template-columns: 336px minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     font-family: var(--m-sans);
   }
@@ -1677,7 +1751,7 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
 
   html[data-edition="minimal"] [data-minimal-tabs] a[aria-current="page"] {
     color: var(--m-ink);
-    box-shadow: inset 0 calc(-1 * var(--m-stroke)) currentColor;
+    box-shadow: none;
   }
 
   html[data-edition="minimal"] [data-minimal-tabs] a:hover {
@@ -1730,9 +1804,17 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
     grid-template-columns: 2ch minmax(0, 1fr) auto;
     gap: var(--m-space-8);
     min-height: 44px;
-    padding: 0 var(--m-space-8);
-    border: 0;
+    margin-block: 2px;
+    padding: 4px 10px;
+    border: var(--m-stroke) solid transparent;
+    border-radius: var(--m-radius-sm);
     scroll-margin-block-start: 36px;
+  }
+
+  html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry]:hover,
+  html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry][aria-current="page"] {
+    border-color: var(--m-line);
+    background: var(--m-surface);
   }
 
   html[data-edition="minimal"] [data-journal-directory] [data-entry] > :is(time, [aria-label="日期待填"]),
@@ -1865,10 +1947,12 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
     display: flex;
     flex-direction: column;
     gap: var(--m-space-12);
-    margin: -12px -24px 0;
-    padding: 28px var(--m-space-24) var(--m-space-24);
-    border-bottom: var(--m-stroke) solid var(--m-line);
-    background: var(--m-bg);
+    margin: 4px 0 8px;
+    padding: 20px var(--m-space-24);
+    border: var(--m-stroke) solid var(--m-line);
+    border-radius: var(--m-radius);
+    background: var(--m-surface);
+    box-shadow: var(--m-card-shadow);
   }
 
   html[data-edition="minimal"] [data-minimal-mobile-overview] header {
@@ -1900,12 +1984,13 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
     align-items: center;
     justify-content: center;
     width: 100%;
-    height: 48px;
+    height: 46px;
     padding: 0 18px;
     border: 0;
+    border-radius: var(--m-radius-pill);
     background: var(--m-accent);
     color: var(--m-accent-ink);
-    font: 400 var(--m-text-14)/22px var(--m-sans);
+    font: 500 var(--m-text-14)/22px var(--m-sans);
     text-decoration: none;
   }
 
@@ -1959,18 +2044,25 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
 
   html[data-edition="minimal"] [data-minimal-tabs] a[aria-current="page"] {
     color: var(--m-ink);
-    box-shadow: inset 0 -1px currentColor;
+    box-shadow: none;
   }
 
   html[data-edition="minimal"] [data-minimal-resume] {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     min-height: 48px;
-    margin: 0;
-    padding: 0 var(--m-space-12);
-    border-bottom: var(--m-stroke) solid var(--m-line);
-    background: var(--m-select);
+    margin: 4px 0;
+    padding: 10px 14px;
+    border: var(--m-stroke) solid var(--m-line);
+    border-radius: var(--m-radius);
+    background: var(--m-surface);
+    box-shadow: var(--m-card-shadow);
+  }
+
+  html[data-edition="minimal"] [data-minimal-resume] > span {
+    display: none;
   }
 
   html[data-edition="minimal"] [data-minimal-resume] small {
@@ -1984,7 +2076,7 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
   }
 
   html[data-edition="minimal"] .app-shell [data-minimal-month] {
-    margin: 4px 0 0;
+    margin: 6px 0 2px;
     color: var(--m-ink-3);
     font: 400 var(--m-text-12)/18px var(--m-sans);
     letter-spacing: 0;
@@ -1997,9 +2089,13 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
   html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry] {
     grid-template-columns: 20px minmax(0, 1fr) auto;
     gap: var(--m-space-8);
-    min-height: 56px;
-    padding: 0 var(--m-space-8);
-    border-bottom: var(--m-stroke) solid var(--m-line);
+    min-height: 54px;
+    margin-block: 4px;
+    padding: 6px 12px;
+    border: var(--m-stroke) solid var(--m-line);
+    border-radius: 14px;
+    background: var(--m-surface);
+    box-shadow: var(--m-card-shadow);
   }
 
   html[data-edition="minimal"] [data-journal-directory] [data-entry] > :is(time, [aria-label="日期待填"]),
@@ -2290,4 +2386,63 @@ html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
 @keyframes minimal-mark {
   from { transform: scaleY(0); }
   to { transform: scaleY(1); }
+}
+
+/* Option B: cursor-following 1px masked border light & soft surface glow (desktop fine pointer) */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html[data-edition="minimal"] :is(
+    [data-lit-card],
+    [data-journal-directory] [data-entry],
+    [data-minimal-resume],
+    [data-journal-reader] [data-minimal-reading],
+    [data-minimal-page-turns] > a,
+    [data-revisit-memory-preview],
+    [data-revisit-entry],
+    [data-revisit-leaf]
+  )::after {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    padding: 1px;
+    border-radius: inherit;
+    content: "";
+    pointer-events: none;
+    opacity: 0;
+    background:
+      radial-gradient(140px circle at var(--light-x, 50%) var(--light-y, 50%), rgb(200 75 56 / 26%), rgb(28 28 26 / 22%) 42%, transparent 72%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    transition: opacity 190ms var(--m-ease);
+  }
+
+  html[data-edition="minimal"] [data-card-lit]::after {
+    opacity: 1;
+  }
+}
+
+/* Touch/mobile two-stage press feedback */
+html[data-edition="minimal"] :is(
+  [data-journal-directory] [data-entry],
+  [data-minimal-resume],
+  [data-minimal-page-turns] > a,
+  [data-revisit-memory-preview],
+  [data-revisit-entry]
+):active {
+  transform: scale(0.985);
+  transition-duration: 45ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-edition="minimal"] :is(
+    [data-journal-directory] [data-entry],
+    [data-minimal-resume],
+    [data-minimal-page-turns] > a,
+    [data-revisit-memory-preview],
+    [data-revisit-entry]
+  ):active {
+    transform: none;
+  }
 }
