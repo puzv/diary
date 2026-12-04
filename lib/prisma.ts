@@ -12,7 +12,12 @@ const globalForPrisma = globalThis as PrismaGlobal;
  */
 export function getPrisma(): PrismaClient {
   if (!globalForPrisma.prisma) {
-    globalForPrisma.prisma = new PrismaClient();
+    globalForPrisma.prisma = new PrismaClient({
+      transactionOptions: {
+        maxWait: 10_000,
+        timeout: 20_000,
+      },
+    });
   }
 
   return globalForPrisma.prisma;

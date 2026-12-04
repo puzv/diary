@@ -13,7 +13,6 @@ import {
 import type { EntryState } from "@/lib/entry-state";
 
 import { isNotebookId } from "@/lib/notebook-data";
-import { lockNotebookItem } from "@/lib/notebook-write";
 import { parseTagsInput } from "@/lib/tags";
 
 type PhotoRef = { id: string; caption: string };
@@ -124,6 +123,31 @@ function parseEntryForm(formData: FormData): ParsedEntry {
 
 const stale: EntryState = { status: "error", message: "日记或草稿已在其他页面更改。请保留当前文字，再重新打开。" };
 
+type PrecheckRow = {
+  draft: {
+    ownerId: string;
+    revision: number;
+    entryId: string | null;
+    deletedAt: string | null;
+    baseVersion: number | null;
+  } | null;
+  existing: {
+    ownerId: string;
+    deletedAt: string | null;
+    version: number;
+    entryDate: string;
+    title: string | null;
+    body: string;
+    mood: number | null;
+    tags: string[];
+  } | null;
+  hasPhotos: boolean;
+};
+
+function sameStringArray(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
 async function publish(formData: FormData, editing: boolean): Promise<EntryState> {
   const parsed = parseEntryForm(formData);
   if (!parsed.ok) return parsed.state;
@@ -141,10 +165,42 @@ async function publish(formData: FormData, editing: boolean): Promise<EntryState
   const data = { entryDate: toDatabaseDate(parsed.date), title: parsed.title, body: parsed.body, mood: parsed.mood, tags: parsed.tags };
   try {
     const saved = await prisma.$transaction(async tx => {
-      await lockNotebookItem(tx, id);
-      const draft = await tx.entryDraft.findUnique({ where: { id }, select: {
-        ownerId: true, revision: true, entryId: true, deletedAt: true, baseVersion: true,
-      } });
+      const [precheck] = await tx.$queryRaw<PrecheckRow[]>`
+        SELECT
+          (
+            SELECT json_build_object(
+              'ownerId', owner_id,
+              'revision', revision,
+              'entryId', entry_id,
+              'deletedAt', deleted_at,
+              'baseVersion', base_version
+            )
+            FROM entry_drafts
+            WHERE id = ${id}::uuid
+          ) AS draft,
+          (
+            SELECT json_build_object(
+              'ownerId', owner_id,
+              'deletedAt', deleted_at,
+              'version', version,
+              'entryDate', to_char(entry_date, 'YYYY-MM-DD'),
+              'title', title,
+              'body', body,
+              'mood', mood,
+              'tags', COALESCE(tags, '{}'::text[])
+            )
+            FROM entries
+            WHERE id = ${id}::uuid
+          ) AS existing,
+          EXISTS (
+            SELECT 1 FROM entry_photos WHERE owner_id = ${user.id}::uuid AND item_id = ${id}::uuid
+          ) AS "hasPhotos"
+        FROM pg_advisory_xact_lock(hashtextextended(${id.toLowerCase()}, 0))`;
+
+      const draft = precheck?.draft ?? null;
+      const existing = precheck?.existing ?? null;
+      const hasPhotos = Boolean(precheck?.hasPhotos);
+
       if (draft && (draft.ownerId !== user.id || draft.deletedAt || draft.revision !== revision ||
           (editing ? draft.entryId !== id || draft.baseVersion !== version : draft.entryId !== null))) return false;
 
@@ -156,17 +212,17 @@ async function publish(formData: FormData, editing: boolean): Promise<EntryState
         });
         if (result.count !== 1) return false;
       } else {
-        const existing = await tx.entry.findUnique({ where: { id } });
         if (existing) {
           // A retried request for a newly published draft can return its existing reading page.
           return !draft && existing.ownerId === user.id && !existing.deletedAt && existing.version === 1 &&
-            existing.entryDate.getTime() === data.entryDate.getTime() && existing.title === data.title &&
-            existing.body === data.body && existing.mood === data.mood;
+            existing.entryDate === parsed.date && existing.title === data.title &&
+            existing.body === data.body && existing.mood === data.mood &&
+            sameStringArray(existing.tags ?? [], data.tags);
         }
         if (!draft && revision > 0) return false;
         await tx.entry.create({ data: { ...data, id, ownerId: user.id } });
       }
-      if (parsed.photos !== null) {
+      if (parsed.photos !== null && (hasPhotos || parsed.photos.length > 0)) {
         const keptIds = parsed.photos.map(photo => photo.id);
         await tx.entryPhoto.deleteMany({
           where: {

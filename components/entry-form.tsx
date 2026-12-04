@@ -11,6 +11,7 @@ import mediaStyles from "@/components/entry-media.module.css";
 import { compressImageFile, usePhotoAttachmentState } from "@/components/entry-media";
 import { DiaryDatePicker } from "@/components/moments/date-picker";
 import { PaperFoldLoader } from "@/components/moments/paper-fold-loader";
+import { TagComposer } from "@/components/moments/tag-composer";
 import type { EntryAction, EntryState } from "@/lib/entry-state";
 import { initialEntryState } from "@/lib/entry-state";
 import type { EntryView } from "@/lib/entry-view";
@@ -49,6 +50,7 @@ type EntryFormProps = {
   requestedId?: string | null;
   draft: DraftView | null;
   initialPhotos?: PhotoMeta[];
+  suggestedTags?: readonly string[];
   mode: "create" | "edit";
   action: EntryAction;
   entry?: EntryView;
@@ -87,7 +89,7 @@ export function EntryForm(props: EntryFormProps) {
   return <PaperEditor key={slot.key} {...props} editor={slot.editor} />;
 }
 
-function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], editor }: EntryFormProps & { editor: EditorDraft }) {
+function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggestedTags = [], editor }: EntryFormProps & { editor: EditorDraft }) {
   const router = useRouter();
   const desktopWidth = useDesktopWidth();
   const minimal = true;
@@ -104,9 +106,8 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], editor 
     ? `${shanjianDesktop ? "· " : "时令 · "}${season.name}后第 ${(Date.parse(date) - Date.parse(season.date)) / 86_400_000} 天`
     : null;
   const photoInput = useRef<HTMLInputElement>(null);
-  const tagInput = useRef<HTMLInputElement>(null);
   const [tagDraft, setTagDraft] = useState("");
-  const [tagInputOpen, setTagInputOpen] = useState(false);
+  const tagDraftRef = useRef("");
   const { photos, setPhotos, uploading, setUploading, error: photoError, setError: setPhotoError } = usePhotoAttachmentState(initialPhotos);
   const submitting = useRef(false);
   const leaveDialog = useRef<HTMLDialogElement>(null);
@@ -115,17 +116,30 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], editor 
   const [state, formAction, pending] = useActionState<EntryState, FormData>(
     async (previous, data) => {
       try {
+        const pendingTag = normalizeTag(tagDraftRef.current);
+        if (pendingTag) {
+          const currentTags = parseTagsInput(editor.snapshot().fields.tags);
+          if (!currentTags.includes(pendingTag) && currentTags.length < MAX_TAGS) {
+            editor.change("tags", serializeTags([...currentTags, pendingTag]));
+          }
+          tagDraftRef.current = "";
+          setTagDraft("");
+        }
         if (!await editor.flush()) {
           return { status: "error", message: editor.snapshot().message };
         }
-        const { id, revision, baseVersion } = editor.snapshot();
+        const { id, revision, baseVersion, fields } = editor.snapshot();
         data.set("editor_owner_id", ownerId);
+        data.set("date", fields.date);
+        data.set("title", fields.title);
+        data.set("body", fields.body);
+        data.set("mood", fields.mood);
+        data.set("tags", fields.tags);
         if (id) {
           data.set("draft_id", id);
           data.set("draft_revision", String(revision));
         }
         if (baseVersion !== null) data.set("version", String(baseVersion));
-        data.set("tags", tags);
         data.set("photos_json", JSON.stringify(photos.map(photo => ({ id: photo.id, caption: photo.caption }))));
         clearClientPrefetchCache();
         return await action(previous, data);
@@ -293,7 +307,6 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], editor 
   return (
     <form action={formAction} className="entry-form"
       onSubmit={event => {
-        if (!isDesktop) return;
         if (disabled || submitting.current) {
           event.preventDefault();
         } else {
@@ -348,122 +361,75 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], editor 
           onChange={value => editor.change("mood", value)} />
       </div>
 
-      <div className={mediaStyles.captureStrip} data-minimal-capture="">
-        <input
-          ref={photoInput}
-          type="file"
-          hidden
-          multiple
-          accept="image/*"
-          onChange={async event => {
-            const files = Array.from(event.currentTarget.files ?? []);
-            event.currentTarget.value = "";
-            if (!files.length) return;
-            setPhotoError("");
-            setUploading(true);
-            try {
-              const itemId = editor.ensureId();
-              let nextList = photos;
-              for (const file of files) {
-                if (nextList.length >= 3) break;
-                const compressed = await compressImageFile(file);
-                const payload = new FormData();
-                payload.set("itemId", itemId);
-                payload.set("file", compressed.blob, compressed.mimeType === "image/jpeg" ? "photo.jpg" : "photo.webp");
-                payload.set("width", String(compressed.width));
-                payload.set("height", String(compressed.height));
-                const response = await fetch("/api/photos", { method: "POST", body: payload });
-                const result = await response.json().catch(() => ({ ok: false, message: "附图上传失败。" }));
-                if (!response.ok || !result.ok || !result.photo) {
-                  throw new Error(result.message || "附图上传失败。");
+      <TagComposer
+        ownerId={ownerId}
+        tags={parsedTags}
+        suggestedTags={suggestedTags}
+        disabled={disabled}
+        maxTags={MAX_TAGS}
+        draftValue={tagDraft}
+        onDraftChange={next => {
+          tagDraftRef.current = next;
+          setTagDraft(next);
+        }}
+        onChange={nextTags => editor.change("tags", serializeTags(nextTags))}
+        leadingAction={
+          <>
+            <input
+              ref={photoInput}
+              type="file"
+              hidden
+              multiple
+              accept="image/*"
+              onChange={async event => {
+                const files = Array.from(event.currentTarget.files ?? []);
+                event.currentTarget.value = "";
+                if (!files.length) return;
+                setPhotoError("");
+                setUploading(true);
+                try {
+                  const itemId = editor.ensureId();
+                  let nextList = photos;
+                  for (const file of files) {
+                    if (nextList.length >= 3) break;
+                    const compressed = await compressImageFile(file);
+                    const payload = new FormData();
+                    payload.set("itemId", itemId);
+                    payload.set("file", compressed.blob, compressed.mimeType === "image/jpeg" ? "photo.jpg" : "photo.webp");
+                    payload.set("width", String(compressed.width));
+                    payload.set("height", String(compressed.height));
+                    const response = await fetch("/api/photos", { method: "POST", body: payload });
+                    const result = await response.json().catch(() => ({ ok: false, message: "附图上传失败。" }));
+                    if (!response.ok || !result.ok || !result.photo) {
+                      throw new Error(result.message || "附图上传失败。");
+                    }
+                    nextList = [...nextList, result.photo];
+                  }
+                  setPhotos(nextList);
+                } catch (uploadError) {
+                  setPhotoError(uploadError instanceof Error ? uploadError.message : "附图上传失败，请稍后重试。");
+                } finally {
+                  setUploading(false);
                 }
-                nextList = [...nextList, result.photo];
-              }
-              setPhotos(nextList);
-            } catch (uploadError) {
-              setPhotoError(uploadError instanceof Error ? uploadError.message : "附图上传失败，请稍后重试。");
-            } finally {
-              setUploading(false);
-            }
-          }}
-        />
-        <button
-          type="button"
-          data-moment-control=""
-          className={mediaStyles.captureButton}
-          disabled={disabled || uploading || photos.length >= 3}
-          onClick={() => photoInput.current?.click()}
-        >
-          {uploading ? (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <PaperFoldLoader size={12} />
-              <span>上传中…</span>
-            </span>
-          ) : photos.length >= 3 ? "附图已达上限 (3/3)" : "+ 附图"}
-        </button>
-        <button
-          type="button"
-          data-moment-control=""
-          className={mediaStyles.captureButton}
-          disabled={disabled || parsedTags.length >= MAX_TAGS}
-          onClick={() => {
-            setTagInputOpen(true);
-            queueMicrotask(() => tagInput.current?.focus());
-          }}
-        >
-          # 添加标签
-        </button>
-      </div>
-
-      {(parsedTags.length > 0 || tagInputOpen) && (
-        <div className={mediaStyles.tagEditor} data-minimal-tag-editor="">
-          {parsedTags.map(tag => (
-            <span key={tag} className={mediaStyles.editableTag}>
-              #{tag}
-              <button
-                type="button"
-                aria-label={`移除标签 ${tag}`}
-                disabled={disabled}
-                onClick={() => editor.change("tags", serializeTags(parsedTags.filter(item => item !== tag)))}
-              >
-                ×
-              </button>
-            </span>
-          ))}
-          {tagInputOpen && parsedTags.length < MAX_TAGS && (
-            <span className={mediaStyles.tagInputForm}>
-              <input
-                ref={tagInput}
-                type="text"
-                className={mediaStyles.tagInput}
-                placeholder="输入标签后回车"
-                maxLength={28}
-                value={tagDraft}
-                disabled={disabled}
-                onChange={event => setTagDraft(event.target.value)}
-                onKeyDown={event => {
-                  if (event.key !== "Enter" && event.key !== "," && event.key !== "，") return;
-                  if (event.nativeEvent.isComposing) return;
-                  event.preventDefault();
-                  const nextTag = normalizeTag(tagDraft);
-                  if (nextTag && !parsedTags.includes(nextTag)) {
-                    editor.change("tags", serializeTags([...parsedTags, nextTag]));
-                  }
-                  setTagDraft("");
-                }}
-                onBlur={() => {
-                  const nextTag = normalizeTag(tagDraft);
-                  if (nextTag && !parsedTags.includes(nextTag)) {
-                    editor.change("tags", serializeTags([...parsedTags, nextTag]));
-                  }
-                  setTagDraft("");
-                  setTagInputOpen(false);
-                }}
-              />
-            </span>
-          )}
-        </div>
-      )}
+              }}
+            />
+            <button
+              type="button"
+              data-moment-control=""
+              className={mediaStyles.captureButton}
+              disabled={disabled || uploading || photos.length >= 3}
+              onClick={() => photoInput.current?.click()}
+            >
+              {uploading ? (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <PaperFoldLoader size={12} />
+                  <span>上传中…</span>
+                </span>
+              ) : photos.length >= 3 ? "附图已达上限 (3/3)" : "+ 附图"}
+            </button>
+          </>
+        }
+      />
 
       {photoError && <p className={mediaStyles.captureStatus} role="alert">{photoError}</p>}
 

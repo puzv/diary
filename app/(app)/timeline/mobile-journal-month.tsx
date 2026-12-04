@@ -26,11 +26,11 @@ function subscribeToDay(update: () => void) {
 type Props = {
   days: Record<string, number>;
   initialDay: string;
-  latest?: { id: string; title: string };
+  hasEntries: boolean;
   onOpenMonth: (button: HTMLElement, month: string) => void;
 };
 
-export function MobileJournalMonth({ days, initialDay, latest, onOpenMonth }: Props) {
+export function MobileJournalMonth({ days, initialDay, hasEntries, onOpenMonth }: Props) {
   const { linkPrefetchProps } = useIntentPrefetch();
   const today = useSyncExternalStore(subscribeToDay, localDay, () => initialDay);
   const month = today.slice(0, 7);
@@ -53,14 +53,24 @@ export function MobileJournalMonth({ days, initialDay, latest, onOpenMonth }: Pr
       </p>
       <div data-minimal-overview-cta="">
         <Link className="button-primary" href="/entries/new" {...linkPrefetchProps("/entries/new")} transitionTypes={["write-journal"]}>
-          {latest ? "写今天" : "写下第一篇"}
+          {hasEntries ? "写今天" : "写下第一篇"}
         </Link>
       </div>
       <div data-minimal-overview-links="">
         <button data-day-control="" type="button" aria-haspopup="dialog" onClick={event => onOpenMonth(event.currentTarget, month)}>
-          按月翻阅
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <rect x="2.2" y="3.2" width="11.6" height="10.6" rx="2.4" stroke="currentColor" strokeWidth="1.4" />
+            <path d="M5.3 1.8V4.2M10.7 1.8V4.2M2.2 6.6H13.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+          <span>按月翻阅</span>
         </button>
-        <Link href="/revisit" {...linkPrefetchProps("/revisit")}>寻笺与回望</Link>
+        <Link href="/revisit" {...linkPrefetchProps("/revisit")}>
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.6" stroke="currentColor" strokeWidth="1.4" />
+            <path d="M10.5 10.5L13.8 13.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
+          <span>搜索与回顾</span>
+        </Link>
       </div>
     </section>
   );

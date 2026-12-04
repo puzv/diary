@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect } from "react";
+
+import { StatusStage } from "@/components/moments/status-stage";
 
 type ErrorPageProps = {
   error: Error & { digest?: string };
@@ -14,20 +15,14 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
   }, [error]);
 
   return (
-    <main className="not-found-shell">
-      <span className="not-found-mark" aria-hidden="true">
-        暂
-      </span>
-      <h1>这一页暂时停住了</h1>
-      <p>可能是连接或配置的问题。稍后再试一次，或回到日记首页。</p>
-      <div className="form-actions error-actions">
-        <button type="button" className="button-primary" onClick={reset}>
-          再试一次
-        </button>
-        <Link href="/timeline" className="button-secondary">
-          回到日记
-        </Link>
-      </div>
-    </main>
+    <StatusStage
+      standalone
+      tone="error"
+      badge="暂时中断"
+      title="这一页暂时停住了"
+      description="可能是网络波动或远端连接稍慢。你的日记与草稿仍然安全，可以再试一次，或先回到目录。"
+      digest={error.digest}
+      onRetry={reset}
+    />
   );
 }

@@ -107,10 +107,10 @@ export function AccountClient({
         ← 返回目录
       </Link>
 
-      <h1 className={styles.title}>账号与岁时</h1>
+      <h1 className={styles.title}>账号与备份</h1>
 
       <section className={styles.almanac} data-lit-card="" aria-labelledby="almanac-heading">
-        <p id="almanac-heading" className={styles.sectionLabel}>{year} 岁时节律</p>
+        <p id="almanac-heading" className={styles.sectionLabel}>{year} 年度统计</p>
         <div className={styles.metricRow}>
           <span className={styles.metricValue}>{recordedDays}</span>
           <span className={styles.metricSummary}>
@@ -138,7 +138,7 @@ export function AccountClient({
       </section>
 
       <section className={styles.section} data-lit-card="" aria-labelledby="backup-heading">
-        <p id="backup-heading" className={styles.sectionLabel}>数据主权与备份</p>
+        <p id="backup-heading" className={styles.sectionLabel}>数据导出与备份</p>
         <div className={styles.row}>
           <div className={styles.rowCopy}>
             <span className={styles.rowTitle}>导出全部日记 (.md 归档)</span>

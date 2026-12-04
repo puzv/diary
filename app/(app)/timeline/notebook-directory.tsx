@@ -25,7 +25,11 @@ type DirectoryProps = Pick<NotebookData, "counts" | "resume" | "days"> & {
 
 function rowCaption(tab: NotebookTab, item: IndexRow, minimal = false) {
   if (tab === "trash") return item.kind === "draft" ? "草稿" : "日记";
-  if (tab === "drafts") return item.entryId ? "修改草稿" : "未收进日记";
+  if (tab === "drafts") {
+    if (!minimal) return item.entryId ? "修改草稿" : "未收进日记";
+    const meta = moodLabel(item.mood) || (item.tags[0] ? `#${item.tags[0]}` : null);
+    return [item.entryId ? "改稿" : null, meta, item.photoCount > 0 ? "图" : null].filter(Boolean).join(" · ") || "草稿";
+  }
   if (minimal) {
     const primary = moodLabel(item.mood) || (item.tags[0] ? `#${item.tags[0]}` : null);
     return [primary, item.photoCount > 0 ? "图" : null].filter(Boolean).join(" · ") || null;
@@ -65,8 +69,10 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
     .slice(0, 2)
     .map(row => timelineHref(tab, row.id, day));
   useIdleRoutePrefetch([
+    tab !== "all" ? timelineHref("all") : null,
+    tab !== "drafts" ? timelineHref("drafts") : null,
+    tab !== "favorites" ? timelineHref("favorites") : null,
     ...idleRowTargets,
-    counts.drafts > 0 && tab !== "drafts" ? timelineHref("drafts") : null,
   ]);
 
   useLayoutEffect(() => {
@@ -147,8 +153,8 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
           openedFromLatest.current = Boolean(event.target.closest("[data-mobile-latest]"));
         }
       }}>
-      {tab === "all" && !day && !mobileReading && (
-        <MobileJournalMonth initialDay={initialDay} days={days} latest={rows[0]} onOpenMonth={openMonth} />
+      {tab !== "trash" && !day && !mobileReading && (
+        <MobileJournalMonth initialDay={initialDay} days={days} hasEntries={counts.all > 0} onOpenMonth={openMonth} />
       )}
       <header className={styles.indexHead} id="notebook-index-title" tabIndex={-1} data-minimal-index-head={minimal ? "" : undefined}>
         {shanjian ? (
@@ -156,7 +162,7 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
             <h2>目录</h2>
             <span className={styles.mobileCount}>{visibleCount} 篇</span>
             <div className={styles.shanjianTools}>
-              <Link href="/revisit">寻笺</Link>
+              <Link href="/revisit">搜索</Link>
               {tab === "all" && !day && (
                 <button data-day-control="" type="button" aria-haspopup="dialog" onClick={event => openMonth(event.currentTarget)}>
                   按月
@@ -192,18 +198,18 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
       </SlidingTabs>
       {minimal && (
         <div data-minimal-directory-tools="" data-minimal-desktop-only="">
-          <Link href="/revisit" {...linkPrefetchProps("/revisit")}>寻笺与回望</Link>
+          <Link href="/revisit" {...linkPrefetchProps("/revisit")}>搜索与回顾</Link>
           {tab === "all" && (
             <button data-day-control={day ? undefined : ""} type="button" aria-haspopup="dialog"
               onClick={event => openMonth(event.currentTarget)}>按月翻阅</button>
           )}
         </div>
       )}
-      {(!minimal || tab !== "all" || Boolean(day)) && (
+      {(!minimal || tab === "trash" || Boolean(day)) && (
         <Link className={styles.revisit} href="/revisit"
           {...linkPrefetchProps("/revisit")}
           data-minimal-mobile-only={minimal ? "" : undefined}
-          data-shanjian-mobile-only={shanjian ? "" : undefined}>寻笺与回望 <span aria-hidden="true">↗</span></Link>
+          data-shanjian-mobile-only={shanjian ? "" : undefined}>搜索与回顾 <span aria-hidden="true">↗</span></Link>
       )}
       {tab === "all" && !day && resume && (
         <Link className={styles.resume} href={`/entries/new?draft=${resume.id}`} prefetch transitionTypes={["write-journal"]}
@@ -221,7 +227,7 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
           <div className={styles.listTools}
             data-minimal-mobile-only={minimal && tab !== "trash" && !day ? "" : undefined}
             data-shanjian-quiet-tools={shanjian && tab !== "trash" && !day ? "" : undefined}>
-            <span>{tab === "all" ? day ? formatDiaryDate(day) : "最近在前" : labels[tab]}</span>
+            <span>{tab === "all" ? (day ? formatDiaryDate(day) : "最近在前") : tab === "drafts" ? "最近修改在前" : tab === "favorites" ? `共 ${rows.length} 篇收藏` : labels[tab]}</span>
             {tab === "all" && (day ? <Link data-day-control="" href="/timeline" scroll={false}
               transitionTypes={minimal ? ["minimal-read"] : undefined}>看全部</Link> :
               <button data-day-control="" type="button" onClick={event => openMonth(event.currentTarget)}>按月翻阅</button>)}
@@ -255,7 +261,7 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
           aria-current={tab === "trash" ? "page" : undefined}>
           {shanjian ? (counts.trash > 0 ? `回收站 · ${counts.trash}` : "回收站") : `回收站 · ${counts.trash}`}
         </Link>
-        {minimal && <Link href="/account" {...linkPrefetchProps("/account")}>岁时与备份</Link>}
+        {minimal && <Link href="/account" {...linkPrefetchProps("/account")}>账号与备份</Link>}
       </footer>
       {month && <NotebookCalendar initialMonth={month} days={days} onClose={closeMonth}
         selectedDay={minimal ? day || rows.find(row => row.id === selectedId)?.date : undefined} />}

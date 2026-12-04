@@ -43,8 +43,9 @@ export function NotebookReader({ item, tab, day, body, characters, date, timesta
       <article className={`journal-paper ${styles.spread}`} data-minimal-reading={minimal ? "" : undefined}>
         <div className={styles.meta} data-minimal-meta={minimal ? "" : undefined}>
           {minimal ? (
-            <div>
-              {dateText}
+            <div data-minimal-meta-text="">
+              {item.kind === "draft" && <span data-minimal-draft-badge="">草稿</span>}
+              <span>{dateText}</span>
               {mood && <span>{" · "}{mood}</span>}
               {solarTerm && <span>{" · "}{solarTerm}</span>}
             </div>
@@ -67,6 +68,7 @@ export function NotebookReader({ item, tab, day, body, characters, date, timesta
           </div>
         </div>
         <h2 className={styles.entryTitle} data-notebook-reading-title="" tabIndex={-1}>{item.title}</h2>
+        <TagChipList tags={tags} />
         <div className={`journal-prose ${styles.prose}`}>
           {minimal ? paragraphParts.flatMap((part, index) => {
             const node = index % 2
@@ -79,7 +81,6 @@ export function NotebookReader({ item, tab, day, body, characters, date, timesta
           }) : text}
         </div>
         {trailingPhotos.map(photo => <InlinePhotoFigure key={photo.id} photo={photo} />)}
-        <TagChipList tags={tags} />
         <div className={styles.paperFooterBar}>
           <p className={`hidden ${styles.readingNote}`} data-minimal-reading-note={minimal ? "" : undefined}>
             约 {characters} 字

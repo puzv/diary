@@ -155,11 +155,11 @@ export function DiaryDatePicker({
         aria-describedby={ariaDescribedBy}
         onClick={toggleOpen}
       >
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <svg className={moments.dateIcon} width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <rect x="2" y="3" width="12" height="11" rx="2.5" stroke="currentColor" strokeWidth="1.35" />
           <path d="M5.2 1.8V4.2M10.8 1.8V4.2M2 6.5H14" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
         </svg>
-        <span>{value ? formatDiaryDate(value) : "选择日期"}</span>
+        <span className={moments.dateLabel}>{value ? formatDiaryDate(value) : "选择日期"}</span>
         <svg className={moments.dateChevron} width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
           <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -169,7 +169,6 @@ export function DiaryDatePicker({
         <div
           role="dialog"
           aria-label="选择日记日期"
-          data-lit-card=""
           className={moments.datePopover}
         >
           <div className={moments.dateHead}>

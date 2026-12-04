@@ -6,7 +6,7 @@ import { RevisitBackLink, RevisitDesk } from "./revisit-desk";
 import styles from "./revisit.module.css";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "寻笺与回望" };
+export const metadata: Metadata = { title: "搜索与回顾" };
 
 type Props = {
   searchParams: Promise<{ tag?: string | string[] }>;
@@ -20,7 +20,7 @@ export default async function RevisitPage({ searchParams }: Props) {
   return (
     <main className={styles.desk} data-revisit-desk="">
       <RevisitBackLink />
-      <header className={styles.heading}><h1>寻笺与回望</h1></header>
+      <header className={styles.heading}><h1>搜索与回顾</h1></header>
       <RevisitDesk
         key={`${user.id}:${initialSearch.tag}`}
         owner={user.id}

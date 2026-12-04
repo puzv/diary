@@ -227,7 +227,7 @@ export async function getEntryDetailBundle(ownerId: string, id: string): Promise
       LIMIT 1
     ),
     prev_entry AS (
-      SELECT e.id, ${displayTitle} AS title
+      SELECT e.id, ${titleSql(Prisma.sql`e.title`, Prisma.sql`e.body`)} AS title
       FROM entries e, target t
       WHERE e.owner_id = ${owner} AND e.deleted_at IS NULL
         AND (e.entry_date, e.created_at, e.id) > (t.entry_date, t.created_at, t.id)
@@ -235,7 +235,7 @@ export async function getEntryDetailBundle(ownerId: string, id: string): Promise
       LIMIT 1
     ),
     next_entry AS (
-      SELECT e.id, ${displayTitle} AS title
+      SELECT e.id, ${titleSql(Prisma.sql`e.title`, Prisma.sql`e.body`)} AS title
       FROM entries e, target t
       WHERE e.owner_id = ${owner} AND e.deleted_at IS NULL
         AND (e.entry_date, e.created_at, e.id) < (t.entry_date, t.created_at, t.id)
@@ -295,6 +295,7 @@ export type EditorBundle = {
   entry: EntryView | null;
   draft: DraftView | null;
   photos: PhotoMeta[];
+  availableTags: string[];
 };
 
 type RawEditorPayload = {
@@ -321,26 +322,28 @@ type RawEditorPayload = {
     baseVersion: number | null;
   } | null;
   photos: PhotoMeta[];
+  available_tags: string[];
 };
 
-export async function getEditorBundle(ownerId: string, id: string, mode: "create" | "edit"): Promise<EditorBundle> {
-  if (!isNotebookId(id)) return { entry: null, draft: null, photos: [] };
+export async function getEditorBundle(ownerId: string, id: string | null, mode: "create" | "edit"): Promise<EditorBundle> {
+  const validId = id && isNotebookId(id) ? id : null;
+  if (!validId && mode === "edit") return { entry: null, draft: null, photos: [], availableTags: [] };
   const db = getPrisma();
   const owner = Prisma.sql`${ownerId}::uuid`;
-  const targetId = Prisma.sql`${id}::uuid`;
+  const targetId = validId ? Prisma.sql`${validId}::uuid` : null;
 
   const [payload] = await db.$queryRaw<RawEditorPayload[]>`
     WITH target_entry AS (
       SELECT id, entry_date, title, body, mood, COALESCE(tags, '{}'::text[]) AS tags, version, created_at, updated_at
       FROM entries
-      WHERE ${mode === "edit"}::boolean AND id = ${targetId} AND owner_id = ${owner} AND deleted_at IS NULL
+      WHERE ${targetId !== null && mode === "edit"}::boolean AND id = ${targetId} AND owner_id = ${owner} AND deleted_at IS NULL
       LIMIT 1
     ),
     target_draft AS (
       SELECT d.id, d.entry_id AS "entryId", d.entry_date AS "entryDate", d.title, d.body, d.mood,
         COALESCE(d.tags, '{}'::text[]) AS tags, d.revision, d.base_version AS "baseVersion"
       FROM entry_drafts d
-      WHERE d.id = ${targetId} AND d.owner_id = ${owner} AND d.deleted_at IS NULL
+      WHERE ${targetId !== null}::boolean AND d.id = ${targetId} AND d.owner_id = ${owner} AND d.deleted_at IS NULL
         AND (
           d.entry_id IS NULL
           OR EXISTS (SELECT 1 FROM entries e WHERE e.id = d.entry_id AND e.owner_id = ${owner} AND e.deleted_at IS NULL)
@@ -350,7 +353,15 @@ export async function getEditorBundle(ownerId: string, id: string, mode: "create
     photos AS (
       SELECT p.id, p.width, p.height, p.caption, p.sort_order AS "sortOrder", p.created_at
       FROM entry_photos p
-      WHERE p.owner_id = ${owner} AND p.item_id = ${targetId}
+      WHERE ${targetId !== null}::boolean AND p.owner_id = ${owner} AND p.item_id = ${targetId}
+    ),
+    recent_tags AS (
+      SELECT tag
+      FROM entries, unnest(tags) AS tag
+      WHERE owner_id = ${owner} AND deleted_at IS NULL
+      GROUP BY tag
+      ORDER BY max(entry_date) DESC, count(*) DESC, tag ASC
+      LIMIT 10
     )
     SELECT
       (SELECT json_build_object(
@@ -378,7 +389,8 @@ export async function getEditorBundle(ownerId: string, id: string, mode: "create
       COALESCE((
         SELECT json_agg(json_build_object('id', id, 'width', width, 'height', height, 'caption', caption, 'sortOrder', "sortOrder") ORDER BY "sortOrder" ASC, created_at ASC)
         FROM photos
-      ), '[]'::json) AS photos`;
+      ), '[]'::json) AS photos,
+      COALESCE((SELECT json_agg(tag) FROM recent_tags), '[]'::json) AS available_tags`;
 
   const rawEntry = payload?.entry ?? null;
   const rawDraft = payload?.draft ?? null;
@@ -409,5 +421,6 @@ export async function getEditorBundle(ownerId: string, id: string, mode: "create
       },
     } : null,
     photos: payload?.photos ?? [],
+    availableTags: payload?.available_tags ?? [],
   };
 }

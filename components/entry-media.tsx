@@ -13,10 +13,14 @@ export function TagChipList({ tags, interactive = true }: { tags: readonly strin
     <div className={styles.tags} data-minimal-tags="" aria-label="标签">
       {tags.map(tag => interactive ? (
         <Link key={tag} href={`/revisit?tag=${encodeURIComponent(tag)}`} className={styles.tagChip} prefetch={false}>
-          #{tag}
+          <span className={styles.tagPrefix} aria-hidden="true">#</span>
+          <span>{tag}</span>
         </Link>
       ) : (
-        <span key={tag} className={styles.tagChip}>#{tag}</span>
+        <span key={tag} className={styles.tagChip}>
+          <span className={styles.tagPrefix} aria-hidden="true">#</span>
+          <span>{tag}</span>
+        </span>
       ))}
     </div>
   );

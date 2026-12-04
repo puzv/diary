@@ -102,6 +102,7 @@ export function dateParts(value: string): {
 
 export function formatUpdatedAt(value: string): string {
   return new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
     year: "numeric",
     month: "long",
     day: "numeric",
