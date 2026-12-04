@@ -18,14 +18,15 @@ export default async function NewEntryPage({ searchParams }: Props) {
   if (id !== undefined && !isNotebookId(id)) notFound();
   const [scope, bundle] = await Promise.all([
     editorScope(user.id),
-    id ? getEditorBundle(user.id, id, "create") : Promise.resolve({ entry: null, draft: null, photos: [] }),
+    getEditorBundle(user.id, id ?? null, "create"),
   ]);
   if (bundle.draft?.entryId) notFound();
 
   return (
     <WritingDesk title="写日记">
       <EntryForm key={scope} mode="create" action={createEntryAction}
-        ownerId={user.id} scope={scope} requestedId={id} draft={bundle.draft} initialPhotos={bundle.photos} />
+        ownerId={user.id} scope={scope} requestedId={id} draft={bundle.draft} initialPhotos={bundle.photos}
+        suggestedTags={bundle.availableTags} />
     </WritingDesk>
   );
 }

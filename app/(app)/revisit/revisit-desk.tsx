@@ -273,11 +273,11 @@ export function RevisitDesk({
         aria-label="翻阅方式"
       >
         <button type="button" aria-pressed={mode === "search"} aria-controls="revisit-search"
-          onClick={() => setMode("search")}>查找</button>
+          onClick={() => setMode("search")}>搜索</button>
         <button type="button" aria-pressed={mode === "memory"} aria-controls="revisit-memory"
-          onClick={() => setMode("memory")}>回望</button>
+          onClick={() => setMode("memory")}>回顾</button>
       </SlidingTabs>
-      <section id="revisit-search" hidden={mode !== "search"} aria-label="查找">
+      <section id="revisit-search" hidden={mode !== "search"} aria-label="搜索">
         <SearchPane
           owner={owner}
           minimal={minimal}
@@ -286,7 +286,7 @@ export function RevisitDesk({
           initialSearch={initialSearch}
         />
       </section>
-      <section id="revisit-memory" hidden={mode !== "memory"} aria-label="回望">
+      <section id="revisit-memory" hidden={mode !== "memory"} aria-label="回顾">
         <MinimalMemoryPane owner={owner} />
       </section>
     </div>

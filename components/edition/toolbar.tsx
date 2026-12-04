@@ -22,7 +22,7 @@ export function EditionToolbar() {
           <Link href="/entries/new" {...linkPrefetchProps("/entries/new")} data-minimal-desktop-link transitionTypes={["write-journal"]}
             aria-current={pathname === "/entries/new" ? "page" : undefined}>写今天</Link>
           <Link href="/revisit" {...linkPrefetchProps("/revisit")} data-minimal-desktop-link
-            aria-current={pathname === "/revisit" ? "page" : undefined}>寻笺与回望</Link>
+            aria-current={pathname === "/revisit" ? "page" : undefined}>搜索与回顾</Link>
           <div data-minimal-switch-group="">
             <EditionPicker />
             <ThemeInkSwitch />

@@ -25,7 +25,8 @@ export default async function EditEntryPage({ params }: Props) {
   return (
     <WritingDesk title="编辑日记">
       <EntryForm key={`${scope}:${id}`} mode="edit" action={updateEntryAction} entry={entry}
-        ownerId={user.id} scope={scope} draft={draft} initialPhotos={initialPhotos} />
+        ownerId={user.id} scope={scope} draft={draft} initialPhotos={initialPhotos}
+        suggestedTags={bundle.availableTags} />
     </WritingDesk>
   );
 }

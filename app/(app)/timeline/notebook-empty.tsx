@@ -13,6 +13,8 @@ const copy = {
 export function NotebookEmpty({ tab, day }: { tab: NotebookTab; day: string }) {
   const scope = day ? "day" : tab;
   const [title, description] = copy[scope];
+  const showWrite = scope === "all" || scope === "drafts";
+  const showBackToAll = scope === "day" || scope === "trash";
   return (
     <div className={styles.empty} data-empty-scope={scope}>
       <div className={styles.stationery} aria-hidden="true">
@@ -21,14 +23,16 @@ export function NotebookEmpty({ tab, day }: { tab: NotebookTab; day: string }) {
       </div>
       <h2>{title}</h2>
       <p>{description}</p>
-      <div className={styles.actions}>
-        {(scope === "all" || scope === "drafts") && (
-          <Link href="/entries/new" transitionTypes={["write-journal"]}>
-            {scope === "drafts" ? "起一份草稿" : "写下第一篇"} <span aria-hidden="true">→</span>
-          </Link>
-        )}
-        {scope !== "all" && <Link href="/timeline">回到全部日记</Link>}
-      </div>
+      {(showWrite || showBackToAll) && (
+        <div className={styles.actions}>
+          {showWrite && (
+            <Link href="/entries/new" transitionTypes={["write-journal"]}>
+              {scope === "drafts" ? "起一份草稿" : "写下第一篇"} <span aria-hidden="true">→</span>
+            </Link>
+          )}
+          {showBackToAll && <Link href="/timeline">回到全部日记</Link>}
+        </div>
+      )}
     </div>
   );
 }

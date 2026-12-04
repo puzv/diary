@@ -5,7 +5,7 @@ import { moodLabel, todayInDiaryZone } from "@/lib/entries";
 import { AccountClient } from "./account-client";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "账号与岁时" };
+export const metadata: Metadata = { title: "账号与备份" };
 
 function formatCharacterSummary(total: number): string {
   if (total >= 10_000) {

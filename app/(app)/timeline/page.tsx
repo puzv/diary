@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { StatusStage } from "@/components/moments/status-stage";
 import { requireUser } from "@/lib/auth";
 import { formatDiaryDate, formatUpdatedAt, isValidEntryDate, moodLabel, todayInDiaryZone } from "@/lib/entries";
 import { getNotebook } from "@/lib/notebook-data";
@@ -30,11 +31,14 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
     data = await getNotebook(user.id, tab, requestedId, day);
   } catch {
     return (
-      <main className="page-error" role="alert">
-        <h1>这一页暂时没有打开</h1>
-        <p>日记读取失败，请刷新页面再试一次。</p>
-        <Link href={timelineHref(tab, requestedId, day)} className="button-secondary">重新加载</Link>
-      </main>
+      <StatusStage
+        tone="error"
+        badge="读取受阻"
+        title="这一页暂时没有打开"
+        description="日记目录读取稍慢或暂时中断，请重新加载再试一次。"
+        retryHref={timelineHref(tab, requestedId, day)}
+        retryLabel="重新加载"
+      />
     );
   }
 
@@ -55,7 +59,7 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
   return (
     <main data-desktop-journal="">
       <div className={styles.desktop} data-mobile-view={mobileReading ? "leaf" : "index"}
-        data-mobile-home={tab === "all" && !day && !mobileReading ? "" : undefined}>
+        data-mobile-home={tab !== "trash" && !day && !mobileReading ? "" : undefined}>
         <NotebookDirectory tab={tab} day={day} rows={rows} counts={data.counts} resume={data.resume} days={data.days}
           initialDay={todayInDiaryZone()}
           selectedId={selected?.id || ""} mobileReading={mobileReading} />
