@@ -23,9 +23,11 @@ model User {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   entries      Entry[]
-  drafts       EntryDraft[]
-  photos       EntryPhoto[]
-  sessions     Session[]
+  drafts           EntryDraft[]
+  photos           EntryPhoto[]
+  sessions         Session[]
+  companionProfile CompanionProfile?
+  companionOpKeys  CompanionOpKey[]
 
   @@map("users")
 }
@@ -99,4 +101,37 @@ model EntryPhoto {
 
   @@index([ownerId, itemId, sortOrder], map: "entry_photos_owner_item_idx")
   @@map("entry_photos")
+}
+
+model CompanionProfile {
+  ownerId            String    @id @map("owner_id") @db.Uuid
+  schemaVersion      Int       @default(1) @map("schema_version") @db.SmallInt
+  stamps             Int       @default(0)
+  fish               Int       @default(0)
+  unopenedPacks      Int       @default(1) @map("unopened_packs")
+  activeThemeId      String    @default("cozy_study_journal") @map("active_theme_id") @db.VarChar(48)
+  lastAppCheckinDate DateTime? @map("last_app_checkin_date") @db.Date
+  lastNookVisitDate  DateTime? @map("last_nook_visit_date") @db.Date
+  lastReunionDate    DateTime? @map("last_reunion_date") @db.Date
+  roamingCatId       String?   @map("roaming_cat_id") @db.Uuid
+  roomState          Json      @default("{}") @map("room_state") @db.JsonB
+  inventory          Json      @default("{}") @map("inventory") @db.JsonB
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  owner              User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@map("companion_profiles")
+}
+
+model CompanionOpKey {
+  ownerId       String   @map("owner_id") @db.Uuid
+  requestId     String   @map("request_id") @db.VarChar(64)
+  opType        String   @map("op_type") @db.VarChar(32)
+  resultPayload Json     @default("{}") @map("result_payload") @db.JsonB
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  owner         User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@id([ownerId, requestId])
+  @@index([createdAt], map: "companion_op_keys_created_at_idx")
+  @@map("companion_op_keys")
 }

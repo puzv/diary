@@ -24,7 +24,7 @@ export function EditionToolbar() {
           <Link href="/revisit" {...linkPrefetchProps("/revisit")} data-minimal-desktop-link
             aria-current={pathname === "/revisit" ? "page" : undefined}>搜索与回顾</Link>
           <div data-minimal-switch-group="">
-            <EditionPicker />
+            <EditionPicker routeNavigation />
             <ThemeInkSwitch />
           </div>
           <form action={logoutAction} className="logout-form">

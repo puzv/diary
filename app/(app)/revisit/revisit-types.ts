@@ -33,6 +33,7 @@ export const recallOptions = [
   { value: "anniversary", label: "往年今日" },
   { value: "last-month", label: "上月同日" },
   { value: "latest", label: "最近一篇" },
+  { value: "random", label: "随机拾遗" },
 ] as const;
 
 export type MinimalMemoryState = MemoryState & { body?: string };

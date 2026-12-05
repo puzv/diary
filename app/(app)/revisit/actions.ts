@@ -139,6 +139,22 @@ async function queryMemoryMatch(
   choice: (typeof recallOptions)[number]["value"],
   minimal: boolean,
 ): Promise<MinimalMemoryState> {
+  if (choice === "random") {
+    const [picked] = await prisma.$queryRaw<(FoundEntry & { body?: string })[]>`
+      SELECT ${entryFields}, left(body, 160) ||
+        (CASE WHEN char_length(body) > 160 THEN '…' ELSE '' END) AS excerpt
+        ${minimal ? Prisma.sql`, body` : Prisma.empty}
+      FROM entries
+      WHERE owner_id = ${ownerId}::uuid AND deleted_at IS NULL
+      ORDER BY (CASE WHEN entry_date < ${today}::date THEN 0 ELSE 1 END), random()
+      LIMIT 1`;
+    if (!picked) {
+      return { message: "还没有可翻阅的日记。" };
+    }
+    const { body, ...entry } = picked;
+    return minimal ? { entry, label: "随机拾遗", body } : { entry, label: "随机拾遗" };
+  }
+
   const filter = choice === "anniversary" ? Prisma.sql`WHERE priority = 1`
     : choice === "last-month" ? Prisma.sql`WHERE priority = 2` : Prisma.empty;
   const order = choice === "latest" ? Prisma.empty : Prisma.sql`priority,`;

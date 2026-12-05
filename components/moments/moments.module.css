@@ -4,7 +4,7 @@
 .rockerSwitch {
   position: relative;
   display: inline-block;
-  width: 112px;
+  width: 116px;
   height: 32px;
   padding: 2px;
   border: 1px solid var(--m-line-strong, rgb(28 28 26 / 18%));
@@ -13,6 +13,12 @@
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 10%);
   perspective: 260px;
   user-select: none;
+}
+
+@media (width < 760px) {
+  .rockerSwitch {
+    width: 108px;
+  }
 }
 
 .rockerFace {
@@ -65,6 +71,7 @@
   background: transparent;
   color: var(--m-ink-3, #7a776e);
   font: 500 11.5px/1 var(--m-sans, system-ui, sans-serif);
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
   transition: color 180ms ease;
@@ -72,6 +79,7 @@
 
 .rockerHalf:hover {
   color: var(--m-ink, #1c1c1a);
+  text-decoration: none;
 }
 
 .rockerHalf[aria-pressed="true"] {
@@ -83,7 +91,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 3.5px;
 }
 
 .rockerDot {
@@ -91,13 +99,14 @@
   height: 5px;
   flex: none;
   border-radius: 50%;
-  background: var(--m-mark, #c84b38);
-  opacity: 0.36;
-  transform: scale(0.8);
-  transition: opacity 180ms ease, transform 320ms cubic-bezier(.3, 1.45, .5, 1);
+  background: var(--m-ink-3, #7a776e);
+  opacity: 0.2;
+  transform: scale(0.75);
+  transition: opacity 180ms ease, transform 320ms cubic-bezier(.3, 1.45, .5, 1), background-color 180ms ease;
 }
 
-.rockerSwitch[data-active-mode="hachimi"] .rockerDot {
+.rockerHalf[aria-pressed="true"] .rockerDot {
+  background: var(--m-mark, #c84b38);
   opacity: 1;
   transform: scale(1.08);
 }
@@ -1571,6 +1580,343 @@
   50% { transform: translateY(-3px); }
 }
 
+/* Stroke Checklist & Checklist Toggle Chip */
+.checklistTrigger {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.1rem;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-ink-2, #55544f);
+  font: 400 0.84rem/1 var(--m-sans, system-ui, sans-serif);
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+.checklistTrigger:hover:not(:disabled) {
+  background: var(--m-hover, #efece4);
+  color: var(--m-ink, #1c1c1a);
+}
+
+.checklistTrigger[aria-expanded="true"] {
+  background: var(--m-ink, #1c1c1a);
+  color: var(--m-bg, #faf8f4);
+  border-color: var(--m-ink, #1c1c1a);
+}
+
+.checklistCard {
+  margin-block: 0.75rem 1rem;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--m-inset, #f3f0e9);
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.checklistHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.checklistTitle {
+  font-weight: 600;
+  color: var(--m-ink-2, #55544f);
+}
+
+.checklistCount {
+  color: var(--m-ink-3, #7a776e);
+  font-variant-numeric: tabular-nums;
+}
+
+.checklistRows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.todoRow,
+.readTodoRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+.readTodoRow {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.todoToggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.todoBox {
+  width: 19px;
+  height: 19px;
+  border-radius: 6px;
+  border: 1.5px solid var(--m-line-strong, rgb(28 28 26 / 18%));
+  background: var(--m-surface, #ffffff);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+
+.todoSvg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 18;
+  stroke-dashoffset: 18;
+  transition: stroke-dashoffset 280ms cubic-bezier(0.16, 1, 0.3, 1) 40ms;
+}
+
+:is(.todoRow, .readTodoRow)[data-done="true"] .todoBox {
+  background: var(--m-sage, #3d7a5a);
+  border-color: var(--m-sage, #3d7a5a);
+}
+
+.todoRow[data-done="true"] .todoBox {
+  animation: hachimiTodoPop 340ms cubic-bezier(0.3, 0.7, 0.4, 1.4);
+}
+
+:is(.todoRow, .readTodoRow)[data-done="true"] .todoSvg {
+  stroke-dashoffset: 0;
+}
+
+.todoLabel {
+  position: relative;
+  display: inline-block;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--m-ink, #1c1c1a);
+  transition: color 220ms ease;
+  word-break: break-word;
+}
+
+.todoLabel::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 52%;
+  height: 1.5px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 360ms cubic-bezier(0.16, 1, 0.3, 1) 110ms;
+}
+
+:is(.todoRow, .readTodoRow)[data-done="true"] .todoLabel {
+  color: var(--m-ink-3, #7a776e);
+}
+
+:is(.todoRow, .readTodoRow)[data-done="true"] .todoLabel::after {
+  transform: scaleX(1);
+}
+
+.todoRemove {
+  border: 0;
+  background: transparent;
+  padding: 2px 6px;
+  color: var(--m-ink-3, #7a776e);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.todoRemove:hover {
+  color: var(--m-danger, #b43e2b);
+}
+
+.checklistAddRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.checklistInput {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  background: var(--m-surface, #ffffff);
+  color: var(--m-ink, #1c1c1a);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.checklistInput:focus-visible {
+  border-color: var(--m-ink-3, #7a776e);
+}
+
+.checklistAddBtn {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  background: var(--m-surface, #ffffff);
+  color: var(--m-ink, #1c1c1a);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.checklistAddBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.readChecklistBlock {
+  margin-block: 0.6rem;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--m-inset, #f3f0e9);
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+@keyframes hachimiTodoPop {
+  0% { transform: scale(0.7); }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+/* Paper Plane Submit Button */
+.planeSubmitBtn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.planeSvg {
+  flex: none;
+}
+
+/* Flip Coin Memory Recall */
+.coinCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+  margin-block: 14px 16px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--m-inset, #f3f0e9);
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+}
+
+.coinStage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  perspective: 560px;
+  flex: none;
+}
+
+.coinBtn {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  transform-style: preserve-3d;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.coinFace {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid color-mix(in srgb, #c78b36 65%, var(--m-ink, #1c1c1a));
+  box-shadow:
+    inset 0 2px 5px rgb(255 255 255 / 45%),
+    inset 0 -3px 6px rgb(0 0 0 / 16%);
+}
+
+.coinFront {
+  background: radial-gradient(circle at 30% 28%, #f8df9f, #d79d42);
+  color: #462b08;
+}
+
+.coinBack {
+  transform: rotateY(180deg);
+  background: radial-gradient(circle at 30% 28%, #faf0ed, #db9889);
+  color: #561d14;
+}
+
+.coinMainChar {
+  font: 600 1rem/1.1 var(--m-serif, Georgia, serif);
+}
+
+.coinSubChar {
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.coinShadow {
+  width: 48px;
+  height: 7px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 18%);
+  filter: blur(2px);
+}
+
+.coinInfo {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.coinTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--m-ink, #1c1c1a);
+}
+
+.coinDesc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--m-ink-3, #7a776e);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rockerFace,
   .rockerDot,
@@ -1605,7 +1951,12 @@
   .tagSuggestionChip,
   .statusCard,
   .statusPrimaryBtn,
-  .statusSecondaryBtn {
+  .statusSecondaryBtn,
+  .checklistTrigger,
+  .todoBox,
+  .todoSvg,
+  .todoLabel,
+  .todoLabel::after {
     transition: none;
   }
 
@@ -1616,7 +1967,8 @@
   .tagPill,
   .tagCapsule,
   .statusCard,
-  .statusSheetStack {
+  .statusSheetStack,
+  .todoRow[data-done="true"] .todoBox {
     animation: none;
   }
 }

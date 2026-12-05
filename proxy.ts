@@ -12,5 +12,5 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Keep in sync with the protected URL prefixes under app/(app).
-  matcher: ["/timeline/:path*", "/entries/:path*", "/revisit/:path*", "/account/:path*"],
+  matcher: ["/timeline/:path*", "/entries/:path*", "/revisit/:path*", "/account/:path*", "/hachimi/:path*"],
 };

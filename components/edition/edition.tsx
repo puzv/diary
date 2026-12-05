@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { CardLightTracker } from "@/components/moments/card-light-tracker";
 import moments from "@/components/moments/moments.module.css";
 import { isMotionEnabled } from "@/components/moments/spring";
+import { useIntentPrefetch } from "@/lib/client-prefetch";
 import {
   editionCookie,
   editionNames,
@@ -86,86 +89,147 @@ export function useThemeMode() {
   return { theme: value.theme, setTheme: value.setTheme, toggleTheme: value.toggleTheme };
 }
 
-export function EditionPicker() {
+export function EditionPicker({ routeNavigation = false }: { routeNavigation?: boolean } = {}) {
   const { edition, setEdition } = useEdition();
+  const pathname = usePathname();
+  const { linkPrefetchProps } = useIntentPrefetch();
   const [pressSide, setPressSide] = useState<Edition | null>(null);
+  const [trackedPath, setTrackedPath] = useState(pathname);
+  const [lastTodayHref, setLastTodayHref] = useState("/timeline");
   const faceRef = useRef<HTMLDivElement>(null);
   const animRef = useRef<Animation | null>(null);
+
+  if (routeNavigation && pathname !== trackedPath) {
+    setTrackedPath(pathname);
+    if (pathname === "/timeline" || pathname === "/revisit" || pathname === "/account") {
+      setLastTodayHref(pathname);
+    } else if (pathname && !pathname.startsWith("/hachimi")) {
+      setLastTodayHref("/timeline");
+    }
+  }
+
+  const activeEdition: Edition = routeNavigation
+    ? (pathname?.startsWith("/hachimi") ? "hachimi" : "minimal")
+    : edition;
+
+  useEffect(() => {
+    if (!routeNavigation) return;
+    document.documentElement.dataset.mode = pathname?.startsWith("/hachimi") ? "hachimi" : "minimal";
+  }, [pathname, routeNavigation]);
 
   useEffect(() => {
     return () => animRef.current?.cancel();
   }, []);
 
-  function selectEdition(next: Edition) {
+  function playFlipAnimation(fromEdition: Edition, nextEdition: Edition) {
+    const face = faceRef.current;
+    if (!face || !isMotionEnabled() || typeof face.animate !== "function") return;
+    const fromDeg = fromEdition === "hachimi" ? 13 : -13;
+    const toDeg = nextEdition === "hachimi" ? 13 : -13;
+    const overshootDeg = nextEdition === "hachimi" ? 16.5 : -16.5;
+    animRef.current?.cancel();
+    animRef.current = face.animate(
+      [
+        { transform: `rotateY(${fromDeg}deg)` },
+        { transform: `rotateY(${overshootDeg}deg)`, offset: 0.56 },
+        { transform: `rotateY(${toDeg}deg)` },
+      ],
+      { duration: 440, easing: "cubic-bezier(.22, 1.25, .36, 1)" },
+    );
+  }
+
+  function nudgeRocker(side: Edition) {
     setPressSide(null);
     const face = faceRef.current;
-
-    if (next === edition) {
-      if (face && isMotionEnabled() && typeof face.animate === "function") {
-        const rest = edition === "hachimi" ? 13 : -13;
-        const nudge = edition === "hachimi" ? 16 : -16;
-        animRef.current?.cancel();
-        animRef.current = face.animate(
-          [
-            { transform: `rotateY(${rest}deg)` },
-            { transform: `rotateY(${nudge}deg)` },
-            { transform: `rotateY(${rest}deg)` },
-          ],
-          { duration: 220, easing: "cubic-bezier(.22, 1.25, .36, 1)" },
-        );
-      }
-      return;
-    }
-
-    const fromDeg = edition === "hachimi" ? 13 : -13;
-    const toDeg = next === "hachimi" ? 13 : -13;
-    const overshootDeg = next === "hachimi" ? 16.5 : -16.5;
-
-    setEdition(next);
-
     if (face && isMotionEnabled() && typeof face.animate === "function") {
+      const rest = side === "hachimi" ? 13 : -13;
+      const nudge = side === "hachimi" ? 16 : -16;
       animRef.current?.cancel();
       animRef.current = face.animate(
         [
-          { transform: `rotateY(${fromDeg}deg)` },
-          { transform: `rotateY(${overshootDeg}deg)`, offset: 0.56 },
-          { transform: `rotateY(${toDeg}deg)` },
+          { transform: `rotateY(${rest}deg)` },
+          { transform: `rotateY(${nudge}deg)` },
+          { transform: `rotateY(${rest}deg)` },
         ],
-        { duration: 440, easing: "cubic-bezier(.22, 1.25, .36, 1)" },
+        { duration: 220, easing: "cubic-bezier(.22, 1.25, .36, 1)" },
       );
     }
+  }
+
+  function selectEdition(next: Edition) {
+    setPressSide(null);
+    if (next === activeEdition) {
+      nudgeRocker(activeEdition);
+      return;
+    }
+    const prev = activeEdition;
+    setEdition(next);
+    playFlipAnimation(prev, next);
   }
 
   return (
     <div
       className={moments.rockerSwitch}
       data-edition-picker=""
-      data-active-mode={edition}
+      data-active-mode={activeEdition}
       data-pressing={pressSide ?? undefined}
       role="group"
-      aria-label="切换模式"
+      aria-label="切换今日或哈基米"
     >
       <div ref={faceRef} className={moments.rockerFace}>
-        {(Object.keys(editionNames) as Edition[]).map(id => (
-          <button
-            type="button"
-            key={id}
-            data-choice={id}
-            data-moment-control=""
-            className={moments.rockerHalf}
-            aria-pressed={edition === id}
-            onPointerDown={() => setPressSide(id)}
-            onPointerUp={() => setPressSide(null)}
-            onPointerLeave={() => setPressSide(null)}
-            onPointerCancel={() => setPressSide(null)}
-            onClick={() => selectEdition(id)}
-          >
+        {(Object.keys(editionNames) as Edition[]).map(id => {
+          const isCurrent = activeEdition === id;
+          const inner = (
             <span className={moments.rockerText}>
-              {id === "hachimi" && <span className={moments.rockerDot} aria-hidden="true" />}
+              <span className={moments.rockerDot} aria-hidden="true" />
               <span>{editionNames[id]}</span>
             </span>
-          </button>
-        ))}
+          );
+
+          if (routeNavigation && !isCurrent) {
+            const href = id === "hachimi" ? "/hachimi" : lastTodayHref;
+            return (
+              <Link
+                key={id}
+                href={href}
+                {...linkPrefetchProps(href)}
+                data-choice={id}
+                data-moment-control=""
+                className={moments.rockerHalf}
+                aria-pressed={false}
+                onPointerDown={() => setPressSide(id)}
+                onPointerUp={() => setPressSide(null)}
+                onPointerLeave={() => setPressSide(null)}
+                onPointerCancel={() => setPressSide(null)}
+                onClick={() => {
+                  setPressSide(null);
+                  setEdition(id);
+                  playFlipAnimation(activeEdition, id);
+                }}
+              >
+                {inner}
+              </Link>
+            );
+          }
+
+          return (
+            <button
+              type="button"
+              key={id}
+              data-choice={id}
+              data-moment-control=""
+              className={moments.rockerHalf}
+              aria-pressed={isCurrent}
+              onPointerDown={() => setPressSide(id)}
+              onPointerUp={() => setPressSide(null)}
+              onPointerLeave={() => setPressSide(null)}
+              onPointerCancel={() => setPressSide(null)}
+              onClick={() => selectEdition(id)}
+            >
+              {inner}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { InlinePhotoFigure, TagChipList } from "@/components/entry-media";
 import { CopyMorphButton } from "@/components/moments/action-feedback";
+import { RenderedProseWithChecklist } from "@/components/moments/stroke-checklist";
 import type { NotebookItem, NotebookTab, PhotoMeta } from "@/lib/notebook-types";
 import { NotebookBookmark, NotebookEntryActions } from "./notebook-entry-actions";
 import { NotebookPageTurns } from "./notebook-page-turns";
@@ -73,7 +74,7 @@ export function NotebookReader({ item, tab, day, body, characters, date, timesta
           {minimal ? paragraphParts.flatMap((part, index) => {
             const node = index % 2
               ? <span key={`b-${index}`} data-minimal-paragraph-break="">{part}</span>
-              : <p key={`p-${index}`}>{part}</p>;
+              : <RenderedProseWithChecklist key={`p-${index}`} part={part} />;
             if (index === 0 && interleavedFirstPhoto) {
               return [node, <InlinePhotoFigure key={`photo-${interleavedFirstPhoto.id}`} photo={interleavedFirstPhoto} />];
             }
