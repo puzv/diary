@@ -9,8 +9,15 @@ import { useActionState, useEffect, useRef, useState, useSyncExternalStore } fro
 import styles from "@/app/(app)/entries/new/writing-desk.module.css";
 import mediaStyles from "@/components/entry-media.module.css";
 import { compressImageFile, usePhotoAttachmentState } from "@/components/entry-media";
+import { PaperPlaneSubmitButton } from "@/components/moments/action-feedback";
 import { DiaryDatePicker } from "@/components/moments/date-picker";
+import momentsStyles from "@/components/moments/moments.module.css";
 import { PaperFoldLoader } from "@/components/moments/paper-fold-loader";
+import {
+  composeBodyWithChecklist,
+  splitBodyAndChecklist,
+  StrokeChecklist,
+} from "@/components/moments/stroke-checklist";
 import { TagComposer } from "@/components/moments/tag-composer";
 import type { EntryAction, EntryState } from "@/lib/entry-state";
 import { initialEntryState } from "@/lib/entry-state";
@@ -98,6 +105,9 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
   const isEdit = mode === "edit";
   const current = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
   const { date, body, title, mood, tags } = current.fields;
+  const { prose, items: checklistItems } = splitBodyAndChecklist(body);
+  const [checklistDrawerOpen, setChecklistDrawerOpen] = useState(() => splitBodyAndChecklist(body).items.length > 0);
+  const showChecklist = checklistDrawerOpen || checklistItems.length > 0;
   const parsedTags = parseTagsInput(tags);
   const season = (isDesktop || minimal) && !isEdit ? currentSolarTerm(date) : null;
   const seasonPrompt = season && season.date === date ? season.prompt : undefined;
@@ -427,9 +437,29 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
                 </span>
               ) : photos.length >= 3 ? "附图已达上限 (3/3)" : "+ 附图"}
             </button>
+            <button
+              type="button"
+              data-moment-control=""
+              className={momentsStyles.checklistTrigger}
+              aria-expanded={showChecklist}
+              disabled={disabled}
+              onClick={() => setChecklistDrawerOpen(open => !open)}
+            >
+              ✓ 今日清单
+            </button>
           </>
         }
       />
+
+      {showChecklist && (
+        <StrokeChecklist
+          items={checklistItems}
+          disabled={textDisabled}
+          onChange={nextItems =>
+            editor.change("body", composeBodyWithChecklist(prose, nextItems))
+          }
+        />
+      )}
 
       {photoError && <p className={mediaStyles.captureStatus} role="alert">{photoError}</p>}
 
@@ -513,16 +543,21 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
             maxRows={isDesktop ? undefined : 24}
             id="entry-body"
             name="body"
-            value={body}
+            value={prose}
             disabled={textDisabled}
             readOnly={readOnly}
-            onChange={(event) => editor.change("body", event.target.value)}
+            onChange={(event) =>
+              editor.change(
+                "body",
+                composeBodyWithChecklist(event.target.value, checklistItems),
+              )
+            }
             maxLength={50_000}
             placeholder={seasonPrompt ?? "今天发生了什么？哪怕只写一句。"}
             classNames={{ input: "field-control" }}
             aria-invalid={Boolean(fieldErrors.body)}
             aria-describedby={fieldErrors.body ? "entry-body-error" : undefined}
-            required
+            required={checklistItems.length === 0}
           />
         </HeadlessMantineProvider>
         {fieldErrors.body ? (
@@ -562,25 +597,19 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
               >
                 取消
               </Link>
-              <button type="submit" className="button-primary" disabled={disabled}>
-                {pending ? (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    <PaperFoldLoader size={13} tone="onDark" />
-                    <span>{submitLabel}</span>
-                  </span>
-                ) : submitLabel}
-              </button>
+              <PaperPlaneSubmitButton
+                pending={pending}
+                disabled={disabled}
+                label={submitLabel}
+              />
             </>
           ) : (
             <>
-              <button type="submit" className="button-primary" disabled={disabled}>
-                {pending ? (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    <PaperFoldLoader size={13} tone="onDark" />
-                    <span>{submitLabel}</span>
-                  </span>
-                ) : submitLabel}
-              </button>
+              <PaperPlaneSubmitButton
+                pending={pending}
+                disabled={disabled}
+                label={submitLabel}
+              />
               <Link
                 href={cancelHref}
                 prefetch={true}

@@ -5,6 +5,9 @@ import { useActionState, useEffect, useRef, useState } from "react";
 
 import { PaperFoldLoader } from "@/components/moments/paper-fold-loader";
 import { SlidingTabs } from "@/components/moments/sliding-tabs";
+import { isMotionEnabled } from "@/components/moments/spring";
+import { RenderedProseWithChecklist } from "@/components/moments/stroke-checklist";
+import moments from "@/components/moments/moments.module.css";
 import { useIntentPrefetch } from "@/lib/client-prefetch";
 import { formatDiaryDate, MOOD_OPTIONS, moodLabel } from "@/lib/entries";
 import { solarTermOn } from "@/lib/solar-terms";
@@ -193,24 +196,108 @@ function MinimalMemoryPane({ owner }: { owner: string }) {
   const [state, action, pending] = useActionState(recallMinimalJournal.bind(null, owner), {});
   const { linkPrefetchProps } = useIntentPrefetch();
   const [choice, setChoice] = useState<(typeof recallOptions)[number]["value"]>("auto");
+  const [coinDeg, setCoinDeg] = useState(0);
   const date = useRef<HTMLInputElement>(null);
+  const recallInputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const coinBtnRef = useRef<HTMLButtonElement>(null);
+  const coinShadowRef = useRef<HTMLDivElement>(null);
   const { entry } = state;
   const mood = entry && moodLabel(entry.mood);
   const term = entry && solarTermOn(entry.date)?.name;
 
+  function handleCoinToss() {
+    if (pending) return;
+    setChoice("random");
+    if (recallInputRef.current) {
+      recallInputRef.current.value = "random";
+    }
+    setLocalDate(date.current);
+
+    const coin = coinBtnRef.current;
+    const shadow = coinShadowRef.current;
+    const nextDeg = coinDeg + 720 + 180;
+    setCoinDeg(nextDeg);
+
+    if (coin && isMotionEnabled() && typeof coin.animate === "function") {
+      coin.animate(
+        [
+          { transform: `translateY(0) rotateY(${coinDeg}deg)` },
+          { transform: `translateY(-54px) rotateY(${(coinDeg + nextDeg) / 2}deg)`, offset: 0.45 },
+          { transform: `translateY(0) rotateY(${nextDeg}deg)`, offset: 0.85 },
+          { transform: `translateY(-6px) rotateY(${nextDeg}deg)`, offset: 0.92 },
+          { transform: `translateY(0) rotateY(${nextDeg}deg)` },
+        ],
+        { duration: 840, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "forwards" },
+      );
+      if (shadow && typeof shadow.animate === "function") {
+        shadow.animate(
+          [
+            { transform: "scale(1)", opacity: 0.2 },
+            { transform: "scale(0.45)", opacity: 0.06, offset: 0.45 },
+            { transform: "scale(1)", opacity: 0.2, offset: 0.85 },
+            { transform: "scale(1)", opacity: 0.2 },
+          ],
+          { duration: 840, fill: "forwards" },
+        );
+      }
+    }
+
+    formRef.current?.requestSubmit();
+  }
+
   return (
     <div data-revisit-memory>
       <h2>翻一页旧日记</h2>
-      <p>自动回望会依次查找往年今日、上月同日和最近一篇旧日记。</p>
-      <form action={action} onSubmit={() => setLocalDate(date.current)}>
+      <p>自动回望会依次查找往年今日、上月同日和最近一篇旧日记，也可以抛硬币随机拾遗。</p>
+
+      <div className={moments.coinCard}>
+        <div className={moments.coinStage}>
+          <button
+            ref={coinBtnRef}
+            type="button"
+            className={moments.coinBtn}
+            aria-label="抛硬币随机拾遗一页旧日记"
+            disabled={pending}
+            onClick={handleCoinToss}
+          >
+            <span className={`${moments.coinFace} ${moments.coinFront}`}>
+              <span className={moments.coinMainChar}>拾</span>
+              <span className={moments.coinSubChar}>往日</span>
+            </span>
+            <span className={`${moments.coinFace} ${moments.coinBack}`}>
+              <span className={moments.coinMainChar}>忆</span>
+              <span className={moments.coinSubChar}>岁时</span>
+            </span>
+          </button>
+          <div ref={coinShadowRef} className={moments.coinShadow} />
+        </div>
+        <div className={moments.coinInfo}>
+          <div className={moments.coinTitle}>抛一枚硬币 · 随机拾遗</div>
+          <p className={moments.coinDesc}>
+            轻点这枚纪念币，随机为你翻出过去写下的一页记忆。
+          </p>
+        </div>
+      </div>
+
+      <form ref={formRef} action={action} onSubmit={() => setLocalDate(date.current)}>
         <input type="hidden" ref={date} name="today" />
+        <input type="hidden" ref={recallInputRef} name="recall" value={choice} />
         <fieldset data-revisit-filter>
           <legend className="sr-only">回望日期</legend>
           <div className={styles.options} data-revisit-options>
             {recallOptions.map(option => (
               <label key={option.value}>
-                <input type="radio" name="recall" value={option.value} checked={choice === option.value}
-                  onChange={() => setChoice(option.value)} />
+                <input
+                  type="radio"
+                  name="recall-choice"
+                  value={option.value}
+                  checked={choice === option.value}
+                  onChange={() => {
+                    setChoice(option.value);
+                    if (recallInputRef.current) recallInputRef.current.value = option.value;
+                  }}
+                />
                 <span>{option.label}</span>
               </label>
             ))}
@@ -239,7 +326,7 @@ function MinimalMemoryPane({ owner }: { owner: string }) {
           <div className="journal-prose">
             {(state.body ?? "").split(/(\r?\n(?:[^\S\r\n]*\r?\n)+)/).map((part, index) => index % 2
               ? <span key={index} data-minimal-paragraph-break="">{part}</span>
-              : <p key={index}>{part}</p>)}
+              : <RenderedProseWithChecklist key={index} part={part} />)}
           </div>
           <Link href={`/entries/${entry.id}`} prefetch={false} {...linkPrefetchProps(`/entries/${entry.id}`)}>阅读全文 →</Link>
         </article>

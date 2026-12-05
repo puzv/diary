@@ -1,4 +1,4 @@
-export const editionNames = { minimal: "极简", hachimi: "哈基米" } as const;
+export const editionNames = { minimal: "今日", hachimi: "哈基米" } as const;
 export type Edition = keyof typeof editionNames;
 export const editionCookie = "hachimi_mode";
 

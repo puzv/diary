@@ -1,3 +1,4 @@
+import { DailySupplyBeacon } from "@/components/companion/daily-supply-beacon";
 import { EditionToolbar } from "@/components/edition/toolbar";
 import { PrivacyLockGate } from "@/components/privacy-lock";
 import { requireDiarySession } from "@/lib/auth";
@@ -17,6 +18,7 @@ export default async function AppLayout({
   return (
     <div className="app-shell">
       <NotebookActionsProvider key={user.id} ownerId={user.id}>
+        <DailySupplyBeacon userId={user.id} />
         <EditionToolbar />
         <div className="page-shell">{children}</div>
         <PrivacyLockGate userId={user.id} />

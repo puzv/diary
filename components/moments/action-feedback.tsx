@@ -295,3 +295,81 @@ export function BookmarkBurstButton({
     </button>
   );
 }
+
+export function PaperPlaneSubmitButton({
+  pending,
+  disabled,
+  label,
+  className = "button-primary",
+}: {
+  pending: boolean;
+  disabled: boolean;
+  label: string;
+  className?: string;
+}) {
+  const planeRef = useRef<SVGSVGElement>(null);
+  const animRef = useRef<Animation | null>(null);
+  const wasPendingRef = useRef(false);
+
+  useEffect(() => {
+    const plane = planeRef.current;
+    if (!plane || !isMotionEnabled() || typeof plane.animate !== "function") {
+      wasPendingRef.current = pending;
+      return;
+    }
+
+    if (pending && !wasPendingRef.current) {
+      animRef.current?.cancel();
+      animRef.current = plane.animate(
+        [
+          { transform: "none", opacity: 1 },
+          { transform: "translate(-3px, 2px) rotate(8deg)", opacity: 1, offset: 0.2 },
+          { transform: "translate(52px, -34px) rotate(-14deg) scale(0.45)", opacity: 0 },
+        ],
+        { duration: 480, easing: "cubic-bezier(.5, 0, .75, 0)", fill: "forwards" },
+      );
+    } else if (!pending && wasPendingRef.current) {
+      animRef.current?.cancel();
+      animRef.current = plane.animate(
+        [
+          { transform: "translate(-40px, 14px) rotate(10deg) scale(0.6)", opacity: 0 },
+          { transform: "none", opacity: 1 },
+        ],
+        { duration: 420, easing: "cubic-bezier(.2, .8, .3, 1.15)", fill: "forwards" },
+      );
+    }
+
+    wasPendingRef.current = pending;
+  }, [pending]);
+
+  useEffect(() => {
+    return () => animRef.current?.cancel();
+  }, []);
+
+  return (
+    <button
+      type="submit"
+      data-moment-control=""
+      className={`${className} ${moments.planeSubmitBtn}`}
+      disabled={disabled}
+    >
+      <svg
+        ref={planeRef}
+        className={moments.planeSvg}
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M22 2L11 13" />
+        <path d="M22 2L15 22L11 13L2 9L22 2Z" />
+      </svg>
+      <span>{label}</span>
+    </button>
+  );
+}
