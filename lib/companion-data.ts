@@ -1,4 +1,10 @@
 import { todayInDiaryZone } from "@/lib/entries";
+import {
+  type NookInventory,
+  type NookRoomState,
+  normalizeInventory,
+  normalizeRoomState,
+} from "@/lib/nook-catalog";
 import { getPrisma } from "@/lib/prisma";
 
 export type CompanionSummary = {
@@ -9,6 +15,8 @@ export type CompanionSummary = {
   lastAppCheckinDate: string | null;
   newlyCheckedIn: boolean;
   today: string;
+  inventory: NookInventory;
+  roomState: NookRoomState;
 };
 
 type BootstrapRow = {
@@ -18,6 +26,8 @@ type BootstrapRow = {
   active_theme_id: string;
   last_app_checkin_date: string | null;
   newly_checked_in: boolean;
+  inventory: unknown;
+  room_state: unknown;
 };
 
 /**
@@ -71,7 +81,9 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
         "fish",
         "unopened_packs",
         "active_theme_id",
-        to_char("last_app_checkin_date", 'YYYY-MM-DD') AS "last_app_checkin_date"
+        to_char("last_app_checkin_date", 'YYYY-MM-DD') AS "last_app_checkin_date",
+        "inventory",
+        "room_state"
     )
     SELECT
       u."stamps",
@@ -79,11 +91,14 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
       u."unopened_packs",
       u."active_theme_id",
       u."last_app_checkin_date",
-      ((SELECT "last_app_checkin_date" FROM prev) IS DISTINCT FROM ${today}::date) AS "newly_checked_in"
+      ((SELECT "last_app_checkin_date" FROM prev) IS DISTINCT FROM ${today}::date) AS "newly_checked_in",
+      u."inventory",
+      u."room_state"
     FROM upserted u
   `;
 
   if (!row) {
+    const inventory = normalizeInventory(null);
     return {
       stamps: 1,
       fish: 10,
@@ -92,9 +107,12 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
       lastAppCheckinDate: today,
       newlyCheckedIn: true,
       today,
+      inventory,
+      roomState: normalizeRoomState(null, inventory),
     };
   }
 
+  const inventory = normalizeInventory(row.inventory);
   return {
     stamps: Number(row.stamps),
     fish: Number(row.fish),
@@ -103,5 +121,7 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
     lastAppCheckinDate: row.last_app_checkin_date,
     newlyCheckedIn: Boolean(row.newly_checked_in),
     today,
+    inventory,
+    roomState: normalizeRoomState(row.room_state, inventory),
   };
 }

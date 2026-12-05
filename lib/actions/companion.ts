@@ -4,6 +4,18 @@ import { revalidatePath } from "next/cache";
 
 import { getCurrentSessionUser, requireUser } from "@/lib/auth";
 import { todayInDiaryZone } from "@/lib/entries";
+import {
+  FLOORINGS,
+  type FlooringId,
+  NookCatalog,
+  type NookInventory,
+  type NookItemKind,
+  type NookRoomState,
+  WALLPAPERS,
+  type WallpaperId,
+  normalizeInventory,
+  validateRoomStateStructure,
+} from "@/lib/nook-catalog";
 import { getPrisma } from "@/lib/prisma";
 
 const REQUEST_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
@@ -134,4 +146,169 @@ export async function convertStampToFishAction(requestId: string): Promise<Conve
     fish: payload.fish,
     unopenedPacks: typeof payload.unopenedPacks === "number" ? payload.unopenedPacks : 1,
   };
+}
+
+export type BuyNookEntryResult =
+  | { ok: true; fish: number; inventory: NookInventory }
+  | { ok: false; message: string };
+
+type BuyNookRow = {
+  payload: {
+    fish?: number;
+    inventory?: unknown;
+  } | null;
+  already_owned: boolean;
+  current_fish: number;
+};
+
+/**
+ * Idempotently unlocks a shop wallpaper, flooring tile, or furniture item using
+ * dried fish in a single atomic PostgreSQL CTE keyed by `(owner_id, request_id)`.
+ */
+export async function buyNookShopEntryAction(
+  requestId: string,
+  targetType: "wall" | "floor" | "item",
+  targetId: string,
+): Promise<BuyNookEntryResult> {
+  const { user } = await requireUser();
+  if (!REQUEST_ID_RE.test(requestId)) {
+    return { ok: false, message: "请求凭据格式无效，请重试。" };
+  }
+
+  let invKey: "ownedWalls" | "ownedFloors" | "ownedItems";
+  let price = 0;
+
+  if (targetType === "wall" && targetId in WALLPAPERS) {
+    invKey = "ownedWalls";
+    price = WALLPAPERS[targetId as WallpaperId].price;
+  } else if (targetType === "floor" && targetId in FLOORINGS) {
+    invKey = "ownedFloors";
+    price = FLOORINGS[targetId as FlooringId].price;
+  } else if (targetType === "item" && targetId in NookCatalog) {
+    invKey = "ownedItems";
+    price = NookCatalog[targetId as NookItemKind].price;
+  } else {
+    return { ok: false, message: "未找到指定的商店物品。" };
+  }
+
+  if (price <= 0) {
+    return { ok: false, message: "该物品已是默认拥有，无需购买。" };
+  }
+
+  const targetJson = JSON.stringify([targetId]);
+
+  const [row] = await getPrisma().$queryRaw<BuyNookRow[]>`
+    WITH existing_op AS (
+      SELECT "result_payload"
+      FROM "companion_op_keys"
+      WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
+    ), cur_profile AS (
+      SELECT "fish", "inventory"
+      FROM "companion_profiles"
+      WHERE "owner_id" = ${user.id}::uuid
+    ), updated_profile AS (
+      UPDATE "companion_profiles"
+      SET
+        "fish" = "fish" - ${price},
+        "inventory" = jsonb_set(
+          CASE WHEN jsonb_typeof("inventory") = 'object' THEN "inventory" ELSE '{}'::jsonb END,
+          ARRAY[${invKey}]::text[],
+          COALESCE("inventory"->${invKey}, '[]'::jsonb) || ${targetJson}::jsonb,
+          true
+        ),
+        "updated_at" = CURRENT_TIMESTAMP
+      WHERE "owner_id" = ${user.id}::uuid
+        AND "fish" >= ${price}
+        AND NOT (COALESCE("inventory"->${invKey}, '[]'::jsonb) @> ${targetJson}::jsonb)
+        AND NOT EXISTS (SELECT 1 FROM existing_op)
+      RETURNING "fish", "inventory"
+    ), saved_op AS (
+      INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+      SELECT
+        ${user.id}::uuid,
+        ${requestId},
+        'BUY_NOOK_ITEM',
+        jsonb_build_object('fish', "fish", 'inventory', "inventory")
+      FROM updated_profile
+      ON CONFLICT ("owner_id", "request_id") DO NOTHING
+      RETURNING "result_payload"
+    )
+    SELECT
+      COALESCE(
+        (SELECT "result_payload" FROM existing_op),
+        (SELECT "result_payload" FROM saved_op)
+      ) AS "payload",
+      COALESCE((SELECT (COALESCE("inventory"->${invKey}, '[]'::jsonb) @> ${targetJson}::jsonb) FROM cur_profile), false) AS "already_owned",
+      COALESCE((SELECT "fish" FROM cur_profile), 0) AS "current_fish"
+  `;
+
+  if (row?.payload && typeof row.payload.fish === "number") {
+    revalidatePath("/hachimi");
+    return {
+      ok: true,
+      fish: row.payload.fish,
+      inventory: normalizeInventory(row.payload.inventory),
+    };
+  }
+
+  if (row?.already_owned) {
+    return { ok: false, message: "你已经拥有这件物品啦。" };
+  }
+
+  const currentFish = row?.current_fish ?? 0;
+  return {
+    ok: false,
+    message: `小鱼干不足，还差 ${Math.max(1, price - currentFish)} 🐟。`,
+  };
+}
+
+export type SaveNookRoomResult =
+  | { ok: true; state: NookRoomState }
+  | { ok: false; message: string };
+
+const FULL_CATALOG_INVENTORY: NookInventory = {
+  ownedWalls: Object.keys(WALLPAPERS) as WallpaperId[],
+  ownedFloors: Object.keys(FLOORINGS) as FlooringId[],
+  ownedItems: Object.keys(NookCatalog) as NookItemKind[],
+};
+
+/**
+ * Validates room layout geometry and enforces server-side ownership containment
+ * in one PostgreSQL UPDATE before saving `room_state`.
+ */
+export async function saveNookRoomStateAction(rawState: unknown): Promise<SaveNookRoomResult> {
+  const { user } = await requireUser();
+  const validated = validateRoomStateStructure(rawState, FULL_CATALOG_INVENTORY);
+  if (!validated.ok) {
+    return { ok: false, message: validated.error };
+  }
+
+  const { state } = validated;
+  const requiredWalls = WALLPAPERS[state.wallpaperId].price > 0 ? [state.wallpaperId] : [];
+  const requiredFloors = FLOORINGS[state.flooringId].price > 0 ? [state.flooringId] : [];
+  const requiredItems = state.placed
+    .filter((item) => NookCatalog[item.kind].price > 0)
+    .map((item) => item.kind);
+
+  const [row] = await getPrisma().$queryRaw<{ saved: boolean }[]>`
+    WITH updated AS (
+      UPDATE "companion_profiles"
+      SET
+        "room_state" = ${JSON.stringify(state)}::jsonb,
+        "updated_at" = CURRENT_TIMESTAMP
+      WHERE "owner_id" = ${user.id}::uuid
+        AND COALESCE("inventory"->'ownedWalls', '[]'::jsonb) @> ${JSON.stringify(requiredWalls)}::jsonb
+        AND COALESCE("inventory"->'ownedFloors', '[]'::jsonb) @> ${JSON.stringify(requiredFloors)}::jsonb
+        AND COALESCE("inventory"->'ownedItems', '[]'::jsonb) @> ${JSON.stringify(requiredItems)}::jsonb
+      RETURNING "owner_id"
+    )
+    SELECT EXISTS(SELECT 1 FROM updated) AS "saved"
+  `;
+
+  if (!row?.saved) {
+    return { ok: false, message: "保存失败：房间中包含尚未解锁的家具或装修。" };
+  }
+
+  revalidatePath("/hachimi");
+  return { ok: true, state };
 }
