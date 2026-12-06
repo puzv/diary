@@ -12,6 +12,7 @@ import {
   floorToSvg,
   getItemRenderTransform,
 } from "@/lib/nook-catalog";
+import artStyles from "./nook-art.module.css";
 
 function P(x: number, d: number, h: number): string {
   return `${(x + d * OBLIQUE_GRID.skew).toFixed(1)} ${(-d - h).toFixed(1)}`;
@@ -161,7 +162,7 @@ export function NookSvgDefs({ prefix = "nook" }: { prefix?: string }) {
       </pattern>
 
       <clipPath id={id("floor-clip")}>
-        <path d="M184 217H696L620 406H108Z" />
+        <path d="M176 212H584L512 392H104Z" />
       </clipPath>
       <clipPath id={id("arch-glass-clip")}>
         <path d="M-34 0v-46a34 34 0 0 1 68 0v46Z" />
@@ -170,12 +171,12 @@ export function NookSvgDefs({ prefix = "nook" }: { prefix?: string }) {
   );
 }
 
-const FLOORBOARD_STRIPS = Array.from({ length: 19 }, (_, i) => {
-  const x = 44 + i * 42;
-  const joints = [0, 1, 2].map((j) => {
-    const y = 228 + ((i * 29 + j * 69) % 178);
-    const a = x + ((406 - y) * 76) / 189;
-    const gx = a + 10 + ((i * 7 + j * 5) % 19);
+const FLOORBOARD_STRIPS = Array.from({ length: 16 }, (_, i) => {
+  const x = 44 + i * 40;
+  const joints = [0, 1].map((j) => {
+    const y = 232 + ((i * 37 + j * 79) % 150);
+    const a = x + ((392 - y) * 72) / 180;
+    const gx = a + 10 + ((i * 7 + j * 5) % 18);
     const gy = y - 6;
     return { key: `${i}-${j}`, a, y, gx, gy };
   });
@@ -217,41 +218,41 @@ export function NookRoomShellGraphic({
 
   return (
     <g strokeLinejoin="round" strokeLinecap="round">
-      <ellipse cx="401" cy="413" rx="270" ry="13" fill="#463e2e" opacity={isDark ? ".32" : ".10"} />
+      <ellipse cx="344" cy="399" rx="220" ry="12" fill="#463e2e" opacity={isDark ? ".30" : ".10"} />
       <path
-        d="M108 406h512l76-189v9l-76 190H108Z"
+        d="M104 392h408l72-180v9l-72 180H104Z"
         fill={isDark ? "#5d503d" : "#d4b17f"}
         stroke={edgeStroke}
         strokeWidth={1.2}
       />
-      <path d="M620 406v10l76-190v-9Z" fill={isDark ? "#473c2d" : "#b69c73"} stroke={edgeStroke} strokeWidth={1.2} />
-      <path d="M184 217V71h512v146Z" fill={`url(#${wallGrad})`} stroke={edgeStroke} strokeWidth={1.25} />
+      <path d="M512 392v9l72-180v-9Z" fill={isDark ? "#473c2d" : "#b69c73"} stroke={edgeStroke} strokeWidth={1.2} />
+      <path d="M176 212V66h408v146Z" fill={`url(#${wallGrad})`} stroke={edgeStroke} strokeWidth={1.25} />
       <path
-        d="M184 217V71h512v146Z"
+        d="M176 212V66h408v146Z"
         fill={`url(#${wallpaperId === "wall_sage" ? id("sage-stripes") : id("plaster")})`}
         opacity={isDark ? ".18" : ".42"}
       />
       <path
-        d="M108 406v-63l32-80v-53l27-66v-31l17-42v146Z"
+        d="M104 392v-60l28-72v-50l26-64v-30l18-50v146Z"
         fill={isDark ? "#2d3039" : "#d5d4bd"}
         stroke={edgeStroke}
-        strokeWidth={1.35}
+        strokeWidth={1.3}
       />
       <path
-        d="M108 342l32-79v-53l27-66v-31l17-42"
+        d="M104 332l28-72v-50l26-64v-30l18-50"
         fill="none"
         stroke={isDark ? "#4b4f5b" : "#f2ebd7"}
-        strokeWidth={3.2}
+        strokeWidth={3}
       />
-      <path d="M184 71h512" stroke={isDark ? "#4e5361" : "#f8f2e3"} strokeWidth={2.8} />
-      <path d="M184 217H696L620 406H108Z" fill={`url(#${floorGrad})`} stroke={edgeStroke} strokeWidth={1.25} />
+      <path d="M176 66h408" stroke={isDark ? "#4e5361" : "#f8f2e3"} strokeWidth={2.8} />
+      <path d="M176 212H584L512 392H104Z" fill={`url(#${floorGrad})`} stroke={edgeStroke} strokeWidth={1.25} />
       <g clipPath={`url(#${id("floor-clip")})`}>
         {FLOORBOARD_STRIPS.map((strip) => (
           <g key={strip.x}>
-            <path d={`M${strip.x + 76} 217l-76 189`} fill="none" stroke={boardStroke} strokeWidth={0.78} />
+            <path d={`M${strip.x + 72} 212l-72 180`} fill="none" stroke={boardStroke} strokeWidth={0.75} />
             {strip.joints.map((j) => (
               <g key={j.key}>
-                <path d={`M${j.a} ${j.y}h42`} fill="none" stroke={boardStroke} strokeWidth={0.68} />
+                <path d={`M${j.a} ${j.y}h40`} fill="none" stroke={boardStroke} strokeWidth={0.65} />
                 <path
                   d={`M${j.gx} ${j.gy}q-3 7-5 14m6-9-1.6 4`}
                   fill="none"
@@ -264,14 +265,15 @@ export function NookRoomShellGraphic({
           </g>
         ))}
       </g>
-      <path d="M184 217V207h512v10Z" fill={baseboardFill} stroke={edgeStroke} strokeWidth={0.85} />
-      <path d="M185 210h510" stroke={isDark ? "#666052" : "#f6ecd7"} strokeWidth={1.3} />
-      <path d="M108 406v-8l76-191v10Z" fill={isDark ? "#3c3932" : "#c5b99b"} stroke={edgeStroke} strokeWidth={0.85} />
-      {/* Floor/wall metadata badge fallback guard is via catalog */}
+      <path d="M176 212V202h408v10Z" fill={baseboardFill} stroke={edgeStroke} strokeWidth={0.85} />
+      <path d="M177 205h406" stroke={isDark ? "#666052" : "#f6ecd7"} strokeWidth={1.3} />
+      <path d="M104 392v-8l72-182v10Z" fill={isDark ? "#3c3932" : "#c5b99b"} stroke={edgeStroke} strokeWidth={0.85} />
       <title>{`${WALLPAPERS[wallpaperId].name} · ${FLOORINGS[flooringId].name}`}</title>
     </g>
   );
 }
+
+const GRID_ROW_STOPS = [0, 1, 2, 3, 4, 4.5];
 
 export function NookGridGuidesGraphic({ visible }: { visible: boolean }) {
   const colLines = Array.from({ length: OBLIQUE_GRID.cols + 1 }, (_, c) => {
@@ -291,7 +293,7 @@ export function NookGridGuidesGraphic({ visible }: { visible: boolean }) {
       />
     );
   });
-  const rowLines = Array.from({ length: OBLIQUE_GRID.rows + 1 }, (_, r) => {
+  const rowLines = GRID_ROW_STOPS.map((r) => {
     const p0 = floorToSvg(0, r);
     const p1 = floorToSvg(OBLIQUE_GRID.cols, r);
     return (
@@ -313,7 +315,7 @@ export function NookGridGuidesGraphic({ visible }: { visible: boolean }) {
     <g opacity={visible ? 1 : 0} style={{ transition: "opacity 0.22s ease" }} pointerEvents="none">
       {colLines}
       {rowLines}
-      <path d="M184 185h512M184 128h512" stroke="#6f5a44" strokeWidth={0.6} strokeDasharray="3 4" opacity=".32" />
+      <path d="M176 180h408M176 124h408" stroke="#6f5a44" strokeWidth={0.6} strokeDasharray="3 4" opacity=".32" />
     </g>
   );
 }
@@ -338,15 +340,23 @@ export function NookLightingGraphic({
           if (!spec?.emitsLight || item.layer !== "wall") return null;
           const pos = getItemRenderTransform(item, placed);
           if (!pos) return null;
-          const xL = pos.x - 30;
-          const xR = pos.x + 32;
+          const xL = pos.x - 28;
+          const xR = pos.x + 30;
           return (
-            <path
-              key={`beam-${item.id}`}
-              d={`M${xL} 217 L${xR} 217 L${xR - 72} 325 L${xL - 76} 325 Z`}
-              fill={`url(#${isDark ? id("moon-beam") : id("sun-beam")})`}
-              opacity={isDark ? ".82" : ".58"}
-            />
+            <g key={`beam-${item.id}`}>
+              <path
+                d={`M${xL} 212 L${xR} 212 L${xR - 64} 316 L${xL - 68} 316 Z`}
+                fill={`url(#${isDark ? id("moon-beam") : id("sun-beam")})`}
+                opacity={isDark ? ".82" : ".62"}
+              />
+              {!isDark ? (
+                <>
+                  <circle cx={pos.x - 18} cy={248} r={1.4} fill="#fff9df" className={artStyles.dust1} />
+                  <circle cx={pos.x - 36} cy={276} r={1.2} fill="#fff9df" className={artStyles.dust2} />
+                  <circle cx={pos.x - 22} cy={296} r={1.6} fill="#fff9df" className={artStyles.dust3} />
+                </>
+              ) : null}
+            </g>
           );
         })}
       </g>
@@ -363,7 +373,16 @@ export function NookLightingGraphic({
         const pos = getItemRenderTransform(item, placed);
         if (!pos) return null;
         const cy = item.layer === "wall" ? pos.y - 20 : pos.y - 24;
-        return <circle key={`halo-${item.id}`} cx={pos.x} cy={cy} r={95} fill={`url(#${id("lamp-halo")})`} />;
+        return (
+          <circle
+            key={`halo-${item.id}`}
+            cx={pos.x}
+            cy={cy}
+            r={88}
+            fill={`url(#${id("lamp-halo")})`}
+            className={artStyles.lampHalo}
+          />
+        );
       })}
     </g>
   );
@@ -377,11 +396,13 @@ export function NookItemGraphic({
   prefix = "nook",
   isDark = false,
   lit = true,
+  bowlFish = 0,
 }: {
   kind: NookItemKind;
   prefix?: string;
   isDark?: boolean;
   lit?: boolean;
+  bowlFish?: number;
 }) {
   const spec = NookCatalog[kind];
   if (spec.spriteUrl && spec.spriteBox) {
@@ -419,11 +440,11 @@ export function NookItemGraphic({
                 <circle cx="14" cy="-58" r="1.1" fill="#f6eed0" stroke="none" />
                 <circle cx="22" cy="-42" r=".9" fill="#f6eed0" stroke="none" />
                 <circle cx="-22" cy="-34" r=".9" fill="#f6eed0" stroke="none" />
-                <path d="M-46-12q19-18 33-10 18-24 37-8 14-12 28-8v46h-98Z" fill="#3a4c4b" stroke="none" />
+                <path d="M-46-12q19-18 33-10 18-24 37-8 14-12 28-8v46h-98Z" fill="#3a4c4b" stroke="none" className={artStyles.foliage} />
               </>
             ) : (
               <>
-                <path d="M-46-11q19-20 33-12 18-25 37-9 14-13 28-9v49h-98Z" fill="#a9b79c" stroke="none" />
+                <path d="M-46-11q19-20 33-12 18-25 37-9 14-13 28-9v49h-98Z" fill="#a9b79c" stroke="none" className={artStyles.foliage} />
                 <path d="M-44-1q20-14 40-9 17-12 32-9 15-16 25-14v40h-97Z" fill="#8fa084" stroke="none" />
                 <g fill="none" stroke="#f6f1d9" strokeWidth={1.2} opacity=".82">
                   <path d="m-27-47 11-10m-8 15 16-15m30 24 7-7" />
@@ -737,6 +758,15 @@ export function NookItemGraphic({
           <path d="M-12-10q0 10 12 10t12-10Z" fill="#e9e1cc" />
           <ellipse cx="0" cy="-10" rx="12" ry="4.2" fill="#f6f0df" />
           <ellipse cx="0" cy="-10" rx="9.2" ry="2.8" fill="#e2d8be" stroke="#9e927a" strokeWidth={0.7} />
+          {bowlFish > 0 ? (
+            <g>
+              <ellipse cx="-3" cy="-10.5" rx="3.4" ry="1.6" fill="#d9924c" stroke="#7d4f25" strokeWidth={0.7} />
+              <ellipse cx="3.2" cy="-9.5" rx="3.2" ry="1.5" fill="#e5a75f" stroke="#7d4f25" strokeWidth={0.7} />
+              {bowlFish > 1 ? (
+                <ellipse cx="0" cy="-12" rx="3" ry="1.4" fill="#d1843e" stroke="#7d4f25" strokeWidth={0.7} />
+              ) : null}
+            </g>
+          ) : null}
           <path d="M-2.8-4.5c1.8-1.6 4.2-1.6 5.6 0-1.4 1.6-3.8 1.6-5.6 0Zm5.6 0 2.3-1.3v2.6Z" fill="#6b8599" stroke="none" />
         </g>
       );

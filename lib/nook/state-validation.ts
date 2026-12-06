@@ -16,8 +16,9 @@ import {
   WALLPAPERS,
   type WallpaperId,
   buildReadCornerPreset,
+  buildStudyCornerPreset,
 } from "./catalog-data.ts";
-import { boxesOverlap, snapHalf } from "./grid-geometry.ts";
+import { boxesOverlap, findAutoSpot, snapHalf } from "./grid-geometry.ts";
 
 export function normalizeInventory(raw: unknown): NookInventory {
   const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
@@ -113,7 +114,7 @@ export function validateRoomStateStructure(
       const col = typeof item.col === "number" ? snapHalf(item.col) : NaN;
       const wallY = typeof item.wallY === "number" ? Math.round(item.wallY) : NaN;
       const wCols = spec.wCols ?? 1;
-      if (!Number.isFinite(col) || col < 0 || col > OBLIQUE_GRID.cols - wCols || !Number.isFinite(wallY) || wallY < 145 || wallY > 198) {
+      if (!Number.isFinite(col) || col < 0 || col > OBLIQUE_GRID.cols - wCols || !Number.isFinite(wallY) || wallY < 142 || wallY > 198) {
         return { ok: false, error: "墙面坐标越界" };
       }
       normalized.push({ id: item.id, kind, layer: "wall", flipX, col, wallY, lit, noteText });
@@ -181,7 +182,7 @@ export function validateRoomStateStructure(
   return {
     ok: true,
     state: {
-      version: 1,
+      version: 2,
       activePreset,
       wallpaperId: wallpaperId as WallpaperId,
       flooringId: flooringId as FlooringId,
@@ -190,10 +191,110 @@ export function validateRoomStateStructure(
   };
 }
 
+function migrateLegacyRoomState(raw: Record<string, unknown>, inventory: NookInventory): NookRoomState | null {
+  if (raw.activePreset === "read_corner") return buildReadCornerPreset(inventory);
+  if (raw.activePreset === "study_corner") return buildStudyCornerPreset(inventory);
+  if (!Array.isArray(raw.placed)) return null;
+
+  const wallpaperId: WallpaperId =
+    typeof raw.wallpaperId === "string" &&
+    raw.wallpaperId in WALLPAPERS &&
+    inventory.ownedWalls.includes(raw.wallpaperId as WallpaperId)
+      ? (raw.wallpaperId as WallpaperId)
+      : "wall_plaster";
+  const flooringId: FlooringId =
+    typeof raw.flooringId === "string" &&
+    raw.flooringId in FLOORINGS &&
+    inventory.ownedFloors.includes(raw.flooringId as FlooringId)
+      ? (raw.flooringId as FlooringId)
+      : "floor_oak";
+
+  const placed: NookPlacedItem[] = [];
+  const seenKinds = new Set<NookItemKind>();
+  const rawItems = raw.placed.filter((e): e is Record<string, unknown> => Boolean(e && typeof e === "object"));
+  // Place non-surface items first, then stackable surface items
+  const ordered = [
+    ...rawItems.filter((i) => i.layer !== "surface"),
+    ...rawItems.filter((i) => i.layer === "surface"),
+  ];
+
+  for (const item of ordered) {
+    if (typeof item.id !== "string" || !ITEM_ID_RE.test(item.id)) continue;
+    if (typeof item.kind !== "string" || !(item.kind in NookCatalog)) continue;
+    const kind = item.kind as NookItemKind;
+    if (!inventory.ownedItems.includes(kind) || seenKinds.has(kind)) continue;
+    const spec = NookCatalog[kind];
+    const flipX = Boolean(item.flipX);
+    const lit = typeof item.lit === "boolean" ? item.lit : undefined;
+    const noteText =
+      spec.isNote && typeof item.noteText === "string"
+        ? item.noteText.trim().slice(0, MAX_NOTE_LENGTH) || DEFAULT_NOTE_TEXT
+        : undefined;
+
+    if (item.layer === "surface" && spec.stackable && typeof item.parentId === "string" && typeof item.slotIdx === "number") {
+      const parent = placed.find((p) => p.id === item.parentId);
+      const pSpec = parent ? NookCatalog[parent.kind] : null;
+      if (parent && pSpec?.maxSlots && item.slotIdx >= 0 && item.slotIdx < pSpec.maxSlots) {
+        placed.push({ id: item.id, kind, layer: "surface", flipX, parentId: parent.id, slotIdx: item.slotIdx, lit });
+        seenKinds.add(kind);
+        continue;
+      }
+    }
+
+    if (item.layer === "wall" && spec.layer === "wall" && typeof item.col === "number" && typeof item.wallY === "number") {
+      const wCols = spec.wCols ?? 1;
+      const clampedCol = Math.max(0, Math.min(OBLIQUE_GRID.cols - wCols, snapHalf(item.col)));
+      const clampedY = Math.max(142, Math.min(196, Math.round(item.wallY)));
+      const candidate: NookPlacedItem = { id: item.id, kind, layer: "wall", flipX, col: clampedCol, wallY: clampedY, lit, noteText };
+      const test = validateRoomStateStructure({ wallpaperId, flooringId, placed: [...placed, candidate] }, inventory);
+      if (test.ok) {
+        placed.push(candidate);
+        seenKinds.add(kind);
+        continue;
+      }
+    } else if ((item.layer === "floor" || item.layer === "rug") && spec.layer === item.layer && typeof item.gx === "number" && typeof item.gy === "number") {
+      const gw = spec.gw ?? 1;
+      const gh = spec.gh ?? 1;
+      const clampedGx = Math.max(0, Math.min(OBLIQUE_GRID.cols - gw, snapHalf(item.gx)));
+      const clampedGy = Math.max(0, Math.min(OBLIQUE_GRID.rows - gh, snapHalf(item.gy)));
+      const candidate: NookPlacedItem = { id: item.id, kind, layer: item.layer, flipX, gx: clampedGx, gy: clampedGy, lit };
+      const test = validateRoomStateStructure({ wallpaperId, flooringId, placed: [...placed, candidate] }, inventory);
+      if (test.ok) {
+        placed.push(candidate);
+        seenKinds.add(kind);
+        continue;
+      }
+    }
+
+    const spot = findAutoSpot(placed, kind);
+    if (spot && spot.layer) {
+      placed.push({
+        id: item.id,
+        kind,
+        layer: spot.layer,
+        flipX,
+        col: spot.col,
+        wallY: spot.wallY,
+        gx: spot.gx,
+        gy: spot.gy,
+        parentId: spot.parentId,
+        slotIdx: spot.slotIdx,
+        lit,
+        noteText,
+      });
+      seenKinds.add(kind);
+    }
+  }
+
+  return { version: 2, activePreset: "custom", wallpaperId, flooringId, placed };
+}
+
 export function normalizeRoomState(raw: unknown, inventory: NookInventory): NookRoomState {
   if (raw && typeof raw === "object" && Object.keys(raw as Record<string, unknown>).length > 0) {
     const validated = validateRoomStateStructure(raw, inventory);
     if (validated.ok) return validated.state;
+    const migrated = migrateLegacyRoomState(raw as Record<string, unknown>, inventory);
+    if (migrated) return migrated;
   }
   return buildReadCornerPreset(inventory);
 }

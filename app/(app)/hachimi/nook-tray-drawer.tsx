@@ -21,6 +21,7 @@ import styles from "./hachimi.module.css";
 
 type NookTrayDrawerProps = {
   visible: boolean;
+  embedded?: boolean;
   inventory: NookInventory;
   roomState: NookRoomState;
   fish: number;
@@ -41,6 +42,7 @@ type NookTrayDrawerProps = {
 
 export function NookTrayDrawer({
   visible,
+  embedded = false,
   inventory,
   roomState,
   fish,
@@ -85,7 +87,10 @@ export function NookTrayDrawer({
   if (!visible) return null;
 
   return (
-    <aside className={styles.trayPanel} aria-label="家具与装修收纳盒">
+    <aside
+      className={embedded ? styles.trayEmbedded : styles.trayPanel}
+      aria-label="家具与装修收纳盒"
+    >
       <div className={styles.catBar}>
         {NOOK_CATEGORIES.map((cat) => (
           <button

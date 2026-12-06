@@ -3,6 +3,8 @@
 import type React from "react";
 import { useMemo, useState } from "react";
 
+import artStyles from "@/components/companion/nook-art.module.css";
+import { NookCatGraphic } from "@/components/companion/nook-cat-art";
 import {
   NookGridGuidesGraphic,
   NookItemGraphic,
@@ -17,10 +19,14 @@ import {
   type NookPlacedItem,
   type NookRoomState,
   OBLIQUE_GRID,
+  type RoamingCatSpec,
+  computeCatDepthZ,
   floorToSvg,
   getItemRenderTransform,
 } from "@/lib/nook-catalog";
 import styles from "./hachimi.module.css";
+import { type CatVisualState, type FloatingFx, INITIAL_CAT_POS } from "./use-companion-cat";
+import type { NookZoomMode } from "./use-nook-camera";
 import type { DragUiState } from "./use-nook-drag";
 
 function WallNoteForm({
@@ -61,47 +67,91 @@ function WallNoteForm({
 }
 
 type NookStageProps = {
+  stageRef: React.RefObject<HTMLDivElement | null>;
   svgRef: React.RefObject<SVGSVGElement | null>;
+  catGroupRef: React.RefObject<SVGGElement | null>;
   roomState: NookRoomState;
+  residentCat: RoamingCatSpec;
+  catVisual: CatVisualState;
+  fxItems: readonly FloatingFx[];
   isDark: boolean;
   arranging: boolean;
+  saveStatus: "idle" | "saving" | "saved" | "error";
+  zoomMode: NookZoomMode;
+  worldStyle: React.CSSProperties;
+  cameraAnimating: boolean;
+  canPan: boolean;
+  panThumbRatio: number;
   selectedItem: NookPlacedItem | null;
   dragUi: DragUiState | null;
   toast: { msg: string; tone: "neutral" | "ok" | "error" } | null;
-  onClearSelection: () => void;
+  onStagePointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
+  onSelectZoomMode: (mode: NookZoomMode) => void;
+  onToggleArrange: () => void;
   onStartMoveDrag: (e: React.PointerEvent<SVGGElement>, item: NookPlacedItem) => void;
   onToggleLampLit: (id: string) => void;
   onFlipItem: (id: string) => void;
   onStashItem: (id: string) => void;
   onSaveWallNote: (id: string, text: string) => void;
+  onPetCat: () => void;
+  onFeedPreview: () => void;
+  onTriggerTeaser: () => void;
 };
 
+type RenderEntry =
+  | { key: string; kind: "item"; item: NookPlacedItem; x: number; y: number; z: number }
+  | { key: string; kind: "cat"; x: number; y: number; z: number };
+
+const INITIAL_CAT_SVG = floorToSvg(INITIAL_CAT_POS.gx, INITIAL_CAT_POS.gy);
+
 export function NookStage({
+  stageRef,
   svgRef,
+  catGroupRef,
   roomState,
+  residentCat,
+  catVisual,
+  fxItems,
   isDark,
   arranging,
+  saveStatus,
+  zoomMode,
+  worldStyle,
+  cameraAnimating,
+  canPan,
+  panThumbRatio,
   selectedItem,
   dragUi,
   toast,
-  onClearSelection,
+  onStagePointerDown,
+  onSelectZoomMode,
+  onToggleArrange,
   onStartMoveDrag,
   onToggleLampLit,
   onFlipItem,
   onStashItem,
   onSaveWallNote,
+  onPetCat,
+  onFeedPreview,
+  onTriggerTeaser,
 }: NookStageProps) {
-  const sortedItems = useMemo(() => {
-    const list: Array<{ item: NookPlacedItem; x: number; y: number; z: number }> = [];
+  const sortedEntries = useMemo(() => {
+    const list: RenderEntry[] = [];
     for (const item of roomState.placed) {
       const pos = getItemRenderTransform(item, roomState.placed);
-      if (pos) list.push({ item, ...pos });
+      if (pos) list.push({ key: item.id, kind: "item", item, ...pos });
     }
+    list.push({
+      key: "__companion_cat__",
+      kind: "cat",
+      x: INITIAL_CAT_SVG.x,
+      y: INITIAL_CAT_SVG.y,
+      z: computeCatDepthZ(roomState.placed, catVisual.depthGx, catVisual.depthGy),
+    });
     list.sort((a, b) => a.z - b.z);
     return list;
-  }, [roomState.placed]);
+  }, [catVisual.depthGx, catVisual.depthGy, roomState.placed]);
 
-  // Compute dashed selection polygon/rect when selected idle (no bottom circle!)
   const idleSelectionFootprint = useMemo(() => {
     if (!arranging || !selectedItem || dragUi?.preview) return null;
     const spec = NookCatalog[selectedItem.kind];
@@ -137,198 +187,306 @@ export function NookStage({
     return null;
   }, [arranging, selectedItem, dragUi?.preview, roomState.placed]);
 
-  const captionInfo = useMemo(() => {
-    if (roomState.activePreset === "read_corner") {
-      return {
-        title: "窗边阅读角",
-        desc: "拱窗下铺着暖编织毯与扶手椅，边桌上摊开今日日记，前方留出一整片阳光空地。",
-      };
+  const catStatusText = useMemo(() => {
+    if (catVisual.eyeState === "happy" && catVisual.pose !== "play") {
+      return `${residentCat.name} · 眯眼打呼噜中`;
     }
-    if (roomState.activePreset === "study_corner") {
-      return {
-        title: "书桌写作角",
-        desc: "原木写作桌与墙挂隔板收在光线充沛的一角，猫软垫与小食碗就在手边。",
-      };
-    }
-    return {
-      title: "我的手账书房小窝",
-      desc: arranging
-        ? "拖入下方家具到地板格子或后墙，也可直接将小物叠放到书桌、边桌与墙面隔板上。"
-        : "点「布置房间」可自由拖拽、切换墙纸地板或从鱼干铺解锁新家具；夜晚点击灯具可开关暖光。",
-    };
-  }, [arranging, roomState.activePreset]);
+    const poseLabel =
+      catVisual.pose === "sleep"
+        ? "趴垫小憩中"
+        : catVisual.pose === "eat"
+          ? "低头吃鱼饼"
+          : catVisual.pose === "play"
+            ? "追羽毛逗猫棒"
+            : catVisual.pose === "walk"
+              ? "巡视书房中"
+              : "窗光陪伴中";
+    return `${residentCat.name} · ${poseLabel}`;
+  }, [catVisual.eyeState, catVisual.pose, residentCat.name]);
 
   return (
     <section className={styles.stageCol} aria-label="手账风书房小窝画布区">
       <figure className={styles.paperPlate} data-arranging={arranging ? "true" : "false"}>
-        <svg
-          ref={svgRef}
-          className={styles.sceneSvg}
-          viewBox="73 41 657 404"
-          role="img"
-          aria-label="可布置手绘斜角剖面小屋"
-          onClick={() => {
-            if (arranging) onClearSelection();
-          }}
+        <div
+          ref={stageRef}
+          className={styles.immersiveStage}
+          data-pannable={canPan ? "true" : "false"}
+          onPointerDown={onStagePointerDown}
         >
-          <NookSvgDefs prefix="nook-room" />
+          <div
+            className={styles.cameraWorld}
+            data-animate={cameraAnimating ? "true" : "false"}
+            style={worldStyle}
+          >
+            <svg
+              ref={svgRef}
+              className={styles.sceneSvg}
+              viewBox="88 50 512 368"
+              role="img"
+              aria-label="可布置手绘斜角剖面小屋"
+            >
+              <NookSvgDefs prefix="nook-room" />
 
-          <NookRoomShellGraphic
-            prefix="nook-room"
-            wallpaperId={roomState.wallpaperId}
-            flooringId={roomState.flooringId}
-            isDark={isDark}
-          />
+              <NookRoomShellGraphic
+                prefix="nook-room"
+                wallpaperId={roomState.wallpaperId}
+                flooringId={roomState.flooringId}
+                isDark={isDark}
+              />
 
-          <NookGridGuidesGraphic visible={arranging} />
+              <NookGridGuidesGraphic visible={arranging} />
 
-          <NookLightingGraphic
-            prefix="nook-room"
-            placed={roomState.placed}
-            isDark={isDark}
-            mode="floor"
-          />
+              <NookLightingGraphic
+                prefix="nook-room"
+                placed={roomState.placed}
+                isDark={isDark}
+                mode="floor"
+              />
 
-          {/* Dashed Selection / Drag Snap Footprint Layer (Renders flat UNDER furniture) */}
-          <g pointerEvents="none">
-            {dragUi?.preview ? (
-              dragUi.preview.previewType === "poly" ? (
-                <polygon
-                  points={dragUi.preview.points}
-                  fill={dragUi.preview.ok ? "#38594e" : "#c84b38"}
-                  fillOpacity={0.14}
-                  stroke={dragUi.preview.ok ? "#38594e" : "#c84b38"}
-                  strokeWidth={2}
-                  strokeDasharray="5.5 3.8"
-                />
-              ) : dragUi.preview.previewType === "rect" ? (
-                <rect
-                  x={dragUi.preview.x}
-                  y={dragUi.preview.y}
-                  width={dragUi.preview.w}
-                  height={dragUi.preview.h}
-                  rx={6}
-                  fill={dragUi.preview.ok ? "#38594e" : "#c84b38"}
-                  fillOpacity={0.14}
-                  stroke={dragUi.preview.ok ? "#38594e" : "#c84b38"}
-                  strokeWidth={1.9}
-                  strokeDasharray="5.5 3.8"
-                />
-              ) : (
-                <circle
-                  cx={dragUi.preview.cx}
-                  cy={dragUi.preview.cy - 6}
-                  r={18}
-                  fill="#38594e"
-                  fillOpacity={0.16}
-                  stroke="#38594e"
-                  strokeWidth={1.8}
-                  strokeDasharray="4 3"
-                />
-              )
-            ) : idleSelectionFootprint ? (
-              idleSelectionFootprint.type === "poly" ? (
-                <polygon
-                  points={idleSelectionFootprint.points}
-                  fill="#b87d32"
-                  fillOpacity={0.07}
-                  stroke="#b87d32"
-                  strokeWidth={1.8}
-                  strokeDasharray="5.5 3.8"
-                />
-              ) : idleSelectionFootprint.type === "rect" ? (
-                <rect
-                  x={idleSelectionFootprint.x}
-                  y={idleSelectionFootprint.y}
-                  width={idleSelectionFootprint.w}
-                  height={idleSelectionFootprint.h}
-                  rx={6}
-                  fill="#b87d32"
-                  fillOpacity={0.07}
-                  stroke="#b87d32"
-                  strokeWidth={1.7}
-                  strokeDasharray="5.5 3.8"
-                />
-              ) : (
-                <circle
-                  cx={idleSelectionFootprint.cx}
-                  cy={idleSelectionFootprint.cy - 6}
-                  r={18}
-                  fill="none"
-                  stroke="#b87d32"
-                  strokeWidth={1.6}
-                  strokeDasharray="4.5 3"
-                />
-              )
-            ) : null}
-          </g>
-
-          {/* Placed Furniture & Stacked Props */}
-          <g stroke="#46392e" strokeWidth={1.32} strokeLinejoin="round" strokeLinecap="round">
-            {sortedItems.map(({ item, x, y }) => {
-              const spec = NookCatalog[item.kind];
-              const isDragging = dragUi?.draggingId === item.id;
-              const isSurfaceTarget = dragUi?.surfaceParentId === item.id;
-              return (
-                <g
-                  key={item.id}
-                  className={styles.svgItem}
-                  data-arranging={arranging ? "true" : "false"}
-                  data-dragging={isDragging ? "true" : "false"}
-                  transform={`translate(${x} ${y}) scale(${item.flipX ? -1 : 1} 1)`}
-                  onPointerDown={(e) => onStartMoveDrag(e, item)}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <NookItemGraphic
-                    kind={item.kind}
-                    prefix="nook-room"
-                    isDark={isDark}
-                    lit={item.lit !== false}
-                  />
-                  {isSurfaceTarget ? (
-                    <ellipse
-                      cx={0}
-                      cy={spec.surfaceOffsetY || -24}
-                      rx={34}
-                      ry={11}
+              {/* Dashed Selection / Drag Snap Footprint Layer (Renders flat UNDER furniture) */}
+              <g pointerEvents="none">
+                {dragUi?.preview ? (
+                  dragUi.preview.previewType === "poly" ? (
+                    <polygon
+                      points={dragUi.preview.points}
+                      fill={dragUi.preview.ok ? "#38594e" : "#c84b38"}
+                      fillOpacity={0.14}
+                      stroke={dragUi.preview.ok ? "#38594e" : "#c84b38"}
+                      strokeWidth={2}
+                      strokeDasharray="5.5 3.8"
+                    />
+                  ) : dragUi.preview.previewType === "rect" ? (
+                    <rect
+                      x={dragUi.preview.x}
+                      y={dragUi.preview.y}
+                      width={dragUi.preview.w}
+                      height={dragUi.preview.h}
+                      rx={6}
+                      fill={dragUi.preview.ok ? "#38594e" : "#c84b38"}
+                      fillOpacity={0.14}
+                      stroke={dragUi.preview.ok ? "#38594e" : "#c84b38"}
+                      strokeWidth={1.9}
+                      strokeDasharray="5.5 3.8"
+                    />
+                  ) : (
+                    <circle
+                      cx={dragUi.preview.cx}
+                      cy={dragUi.preview.cy - 6}
+                      r={18}
                       fill="#38594e"
-                      fillOpacity={0.18}
+                      fillOpacity={0.16}
                       stroke="#38594e"
-                      strokeWidth={1.6}
+                      strokeWidth={1.8}
                       strokeDasharray="4 3"
                     />
-                  ) : null}
-                </g>
-              );
-            })}
-          </g>
+                  )
+                ) : idleSelectionFootprint ? (
+                  idleSelectionFootprint.type === "poly" ? (
+                    <polygon
+                      points={idleSelectionFootprint.points}
+                      fill="#b87d32"
+                      fillOpacity={0.07}
+                      stroke="#b87d32"
+                      strokeWidth={1.8}
+                      strokeDasharray="5.5 3.8"
+                    />
+                  ) : idleSelectionFootprint.type === "rect" ? (
+                    <rect
+                      x={idleSelectionFootprint.x}
+                      y={idleSelectionFootprint.y}
+                      width={idleSelectionFootprint.w}
+                      height={idleSelectionFootprint.h}
+                      rx={6}
+                      fill="#b87d32"
+                      fillOpacity={0.07}
+                      stroke="#b87d32"
+                      strokeWidth={1.7}
+                      strokeDasharray="5.5 3.8"
+                    />
+                  ) : (
+                    <circle
+                      cx={idleSelectionFootprint.cx}
+                      cy={idleSelectionFootprint.cy - 6}
+                      r={18}
+                      fill="none"
+                      stroke="#b87d32"
+                      strokeWidth={1.6}
+                      strokeDasharray="4.5 3"
+                    />
+                  )
+                ) : null}
+              </g>
 
-          <NookLightingGraphic
-            prefix="nook-room"
-            placed={roomState.placed}
-            isDark={isDark}
-            mode="halos"
-          />
-        </svg>
+              {/* Y-Sorted Furniture & Resident Companion Cat */}
+              <g stroke="#46392e" strokeWidth={1.3} strokeLinejoin="round" strokeLinecap="round">
+                {sortedEntries.map((entry) => {
+                  if (entry.kind === "cat") {
+                    return (
+                      <g
+                        key={entry.key}
+                        ref={catGroupRef}
+                        className={styles.svgItem}
+                        pointerEvents={arranging ? "none" : "auto"}
+                        opacity={arranging ? 0.78 : 1}
+                        transform={`translate(${entry.x} ${entry.y})`}
+                        onPointerDown={(e) => {
+                          if (arranging) return;
+                          e.stopPropagation();
+                          onPetCat();
+                        }}
+                      >
+                        <NookCatGraphic
+                          pose={catVisual.pose}
+                          eyeState={catVisual.eyeState}
+                          dir={catVisual.dir}
+                          artStyle={residentCat.artStyle}
+                          showTeaser={catVisual.teaserActive}
+                          spriteUrl={residentCat.spriteUrl}
+                        />
+                      </g>
+                    );
+                  }
 
-        {toast ? (
-          <div className={styles.stageToast} data-tone={toast.tone}>
-            {toast.msg}
+                  const { item, x, y } = entry;
+                  const spec = NookCatalog[item.kind];
+                  const isDragging = dragUi?.draggingId === item.id;
+                  const isSurfaceTarget = dragUi?.surfaceParentId === item.id;
+                  return (
+                    <g
+                      key={item.id}
+                      className={styles.svgItem}
+                      data-arranging={arranging ? "true" : "false"}
+                      data-dragging={isDragging ? "true" : "false"}
+                      transform={`translate(${x} ${y}) scale(${item.flipX ? -1 : 1} 1)`}
+                      onPointerDown={(e) => onStartMoveDrag(e, item)}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <NookItemGraphic
+                        kind={item.kind}
+                        prefix="nook-room"
+                        isDark={isDark}
+                        lit={item.lit !== false}
+                        bowlFish={item.kind === "ceramic_bowl" ? catVisual.bowlFishVisual : 0}
+                      />
+                      {isSurfaceTarget ? (
+                        <ellipse
+                          cx={0}
+                          cy={spec.surfaceOffsetY || -24}
+                          rx={34}
+                          ry={11}
+                          fill="#38594e"
+                          fillOpacity={0.18}
+                          stroke="#38594e"
+                          strokeWidth={1.6}
+                          strokeDasharray="4 3"
+                        />
+                      ) : null}
+                    </g>
+                  );
+                })}
+              </g>
+
+              <NookLightingGraphic
+                prefix="nook-room"
+                placed={roomState.placed}
+                isDark={isDark}
+                mode="halos"
+              />
+
+              {/* Floating Pet / Feed FX */}
+              <g pointerEvents="none">
+                {fxItems.map((fx) => (
+                  <text
+                    key={fx.id}
+                    x={fx.x}
+                    y={fx.y - 34}
+                    textAnchor="middle"
+                    fontSize="12"
+                    fontWeight="600"
+                    fill="#c84b38"
+                    className={artStyles.floatFx}
+                  >
+                    {fx.text}
+                  </text>
+                ))}
+              </g>
+            </svg>
           </div>
-        ) : null}
 
-        <figcaption className={styles.plateCaption}>
-          <div className={styles.captionMeta}>
-            <div className={styles.captionRow}>
-              <h2 className={styles.sceneTitle}>{captionInfo.title}</h2>
-              <p className={styles.sceneDesc}>{captionInfo.desc}</p>
+          {/* Minimal Top-Corner Controls */}
+          <div className={styles.stageCorners}>
+            <div className={styles.camSeg} role="group" aria-label="镜头缩放切换">
+              <button
+                type="button"
+                className={styles.camOpt}
+                data-active={zoomMode === "closeup" ? "true" : "false"}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => onSelectZoomMode("closeup")}
+              >
+                近景
+              </button>
+              <button
+                type="button"
+                className={styles.camOpt}
+                data-active={zoomMode === "overview" ? "true" : "false"}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => onSelectZoomMode("overview")}
+              >
+                全景
+              </button>
             </div>
+
+            <button
+              type="button"
+              className={styles.arrangeChip}
+              data-active={arranging ? "true" : "false"}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={onToggleArrange}
+            >
+              {arranging ? "✓ 完成布置" : "✨ 布置"}
+            </button>
           </div>
-          <span className={styles.countBadge}>已摆 {roomState.placed.length} 件</span>
+
+          {toast ? (
+            <div className={styles.stageToast} data-tone={toast.tone}>
+              {toast.msg}
+            </div>
+          ) : null}
+
+          {canPan ? (
+            <div className={styles.panTrack} aria-hidden="true">
+              <div
+                className={styles.panThumb}
+                style={{ left: `${(panThumbRatio * 42).toFixed(1)}px` }}
+              />
+            </div>
+          ) : null}
+        </div>
+
+        {/* Clean Bottom Companion Dock */}
+        <figcaption className={styles.playDock}>
+          <div className={styles.statusMeta}>
+            <span className={styles.statusDot} />
+            <span className={styles.statusText}>
+              {arranging
+                ? saveStatus === "saving"
+                  ? "正在保存书房布置…"
+                  : "拖拽家具微调位置 · 小猫会自动让路"
+                : catStatusText}
+            </span>
+          </div>
+          <div className={styles.dockBtns}>
+            <button type="button" className={styles.dockActionBtn} onClick={onFeedPreview}>
+              🐟 喂鱼饼
+            </button>
+            <button type="button" className={styles.dockActionBtn} onClick={onTriggerTeaser}>
+              🪶 逗猫
+            </button>
+          </div>
         </figcaption>
       </figure>
 
-      {/* Selected Item Inspector Bar */}
+      {/* Selected Item Inspector Bar (Only when Arranging) */}
       {arranging && selectedItem ? (
         <div className={styles.inspectorBar}>
           <div className={styles.inspectorTop}>
@@ -360,7 +518,7 @@ export function NookStage({
                 className={styles.inspBtn}
                 onClick={() => onFlipItem(selectedItem.id)}
               >
-                ↔ 左右朝向
+                ↔ 朝向
               </button>
               <button
                 type="button"

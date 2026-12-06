@@ -10,7 +10,7 @@ Load this before editing Prisma queries, drafts/publish flows, photo uploads, au
 - `entry_drafts`: Standalone drafts (`entryId = NULL`) or pending edits linked 1:1 to `entries` (`entryId`), tracked with monotonic `revision` (`entry_draft_revision_seq`) and `baseVersion`.
 - `entry_photos`: Inline BYTEA images scoped by `(ownerId, itemId)` (`<= 600 KB`, WebP/JPEG/PNG, max `8192px`, max `6` staged / `3` retained on publish), served via `GET /api/photos/[id]` with `private, max-age=31536000, immutable`.
 - `companion_profiles`: Per-user companion ledger (`stamps`, `fish`, `unopenedPacks`, `activeThemeId`, `lastAppCheckinDate`, `lastNookVisitDate`, `lastReunionDate`, `roamingCatId`) plus JSONB `roomState` (`room_state`) and `inventory` (`ownedWalls`, `ownedFloors`, `ownedItems`).
-- `companion_op_keys`: Composite `(ownerId, requestId)` idempotency ledger (`opType`: `CONVERT_STAMP` / `BUY_NOOK_ITEM`, `resultPayload` JSONB, lazy 7-day pruning).
+- `companion_op_keys`: Composite `(ownerId, requestId)` idempotency ledger (`opType`: `CONVERT_STAMP` / `BUY_NOOK_ITEM`, `resultPayload` JSONB, lazy 7-day pruning; Stage 2 adds gacha pack pulls into `companion_cats`).
 
 ## 2. Single-CTE Query Consolidation
 
@@ -22,7 +22,7 @@ To avoid paying multiple `~350–400ms` remote DB RTTs or opening extra TLS conn
 - `app/(app)/revisit/actions.ts`:
   - `getRevisitBootstrap(ownerId, rawTag)`: Single CTE returning top 12 `#tags` and memory preview match (`往年今日` → `上月同日` → `最近的旧日记`).
 - `lib/companion-data.ts` & `lib/actions/companion.ts`:
-  - `getHachimiBootstrap(ownerId)`: Single CTE upserting `/hachimi` daily check-in (`+1 stamp`, `+10 fish`), updating `last_nook_visit_date`, and normalizing `inventory` & `room_state`.
+  - `getHachimiBootstrap(ownerId)`: Single CTE upserting `/hachimi` daily check-in (`+1 stamp`, `+10 fish`), updating `last_nook_visit_date`, and normalizing `inventory` and `room_state` (including legacy `8×5` → `6×4.5` migration).
   - `claimDailySupplyAction()` / `convertStampToFishAction(requestId)` / `buyNookShopEntryAction(requestId, targetType, targetId)`: Idempotent single-CTE PostgreSQL mutations keyed by `(owner_id, request_id)` in `companion_op_keys` (`CONVERT_STAMP`, `BUY_NOOK_ITEM`).
   - `saveNookRoomStateAction(rawState)`: Validates geometry, slot references, and overlap rules in `validateRoomStateStructure` (`lib/nook-catalog.ts`), then persists via one `UPDATE` enforcing server-side `inventory` JSONB `@>` containment.
 - Concurrency writes (`lib/actions/drafts.ts`, `lib/actions/entries.ts`, `lib/actions/notebook.ts`) serialize per-item via `lockNotebookItem(tx, id)` (`lib/notebook-write.ts`) inside `$transaction` and verify `version` / `revision` + `ownerId`.
