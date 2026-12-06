@@ -499,12 +499,25 @@ html[data-theme="dark"] .panTrack {
   );
 }
 
-.packVisual {
+.packVisualBtn {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 2px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 200ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.packVisualBtn:hover:not(:disabled) {
+  transform: translateY(-4px) rotate(-2.5deg);
+}
+
+.packVisualBtn:disabled {
+  cursor: default;
+  opacity: 0.78;
 }
 
 .packSvg {
@@ -578,10 +591,47 @@ html[data-theme="dark"] .panTrack {
   transition: width 260ms ease;
 }
 
-.packStageHint {
-  font-size: 11px;
-  color: var(--m-mark, #c84b38);
-  font-weight: 500;
+.packActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.packPrimaryBtn {
+  flex: 1;
+  min-width: 112px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--m-ink, #1c1c1a);
+  color: var(--m-bg, #faf8f4);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.packPrimaryBtn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.packSecondaryBtn {
+  padding: 7px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line-strong, rgb(28 28 26 / 18%));
+  background: var(--m-surface, #ffffff);
+  color: var(--m-ink, #1c1c1a);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.packSecondaryBtn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 .sectionHeader {
@@ -611,23 +661,27 @@ html[data-theme="dark"] .panTrack {
 .binderCard,
 .binderSlot {
   min-width: 0;
-  padding: 10px;
+  padding: 9px;
   border-radius: 14px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 5px;
+  gap: 6px;
+}
+
+.binderCard {
+  border: 1px solid var(--m-line, rgb(28 28 26 / 10%));
+  background: color-mix(in srgb, var(--m-inset, #f3f0e9) 44%, var(--m-surface, #ffffff));
 }
 
 .binderCardActive {
-  border: 1px solid color-mix(in srgb, var(--m-sage, #3d7a5a) 32%, var(--m-line, rgb(28 28 26 / 10%)));
+  border-color: color-mix(in srgb, var(--m-sage, #3d7a5a) 42%, var(--m-line, rgb(28 28 26 / 10%)));
   background: color-mix(in srgb, var(--m-sage-soft, #eef5f1) 42%, var(--m-surface, #ffffff));
 }
 
 .binderSlot {
   border: 1px dashed var(--m-line-strong, rgb(28 28 26 / 16%));
   background: color-mix(in srgb, var(--m-inset, #f3f0e9) 42%, var(--m-surface, #ffffff));
+  opacity: 0.78;
 }
 
 .binderCardTop {
@@ -638,64 +692,134 @@ html[data-theme="dark"] .panTrack {
   gap: 4px;
 }
 
-.rarityTag {
+.rarityPill {
   padding: 1px 6px;
   border-radius: 6px;
-  background: var(--m-sage, #3d7a5a);
-  color: #ffffff;
   font-size: 10px;
-  font-weight: 600;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-.styleTag,
-.slotBadge {
+.rarityPill[data-rarity="N"] {
+  background: #e5e0d5;
+  color: #57534e;
+  border: 1px solid rgb(87 83 78 / 18%);
+}
+
+.rarityPill[data-rarity="R"] {
+  background: linear-gradient(135deg, #f3e5cb, #e6cfa8);
+  color: #684927;
+}
+
+.rarityPill[data-rarity="SR"] {
+  background: linear-gradient(125deg, #cbd5e1, #f8fafc, #94a3b8);
+  color: #1e293b;
+}
+
+.rarityPill[data-rarity="SSR"] {
+  background: linear-gradient(120deg, #ffe0eb, #dff4ff, #e5dcff);
+  color: #5b3b8c;
+}
+
+.rarityPill[data-rarity="UR"] {
+  background: linear-gradient(125deg, #78350f, #f59e0b, #fef08a, #b45309);
+  color: #fffbeb;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+}
+
+.styleTag {
   font-size: 10px;
   color: var(--m-ink-3, #7a776e);
+  white-space: nowrap;
 }
 
-.binderPortrait {
-  height: 50px;
+.binderThumb,
+.binderThumbLocked {
+  width: 100%;
+  height: 70px;
+  padding: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 10%));
+  background: var(--m-bg, #faf8f4);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.slotGlyph {
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.binderThumb {
+  cursor: pointer;
+}
+
+.binderThumbLocked {
   font-size: 22px;
-  opacity: 0.72;
+  opacity: 0.45;
+}
+
+.binderNameRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 
 .binderName {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--m-ink, #1c1c1a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.copiesBadge {
+  font-size: 10px;
+  font-weight: 700;
+  color: #c78b36;
+  font-variant-numeric: tabular-nums;
 }
 
 .binderSub {
   font-size: 10.5px;
-  line-height: 1.4;
+  line-height: 1.35;
   color: var(--m-ink-3, #7a776e);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.binderActionBtn {
-  margin-top: 2px;
-  width: 100%;
-  padding: 5px 8px;
+.binderActions {
+  display: flex;
+  gap: 5px;
+  padding-top: 1px;
+}
+
+.binderTileBtn {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 6px;
   border-radius: 999px;
   border: 1px solid var(--m-line-strong, rgb(28 28 26 / 16%));
   background: var(--m-surface, #ffffff);
   color: var(--m-ink, #1c1c1a);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
-.binderActionBtn:hover {
+.binderTileBtn:hover:not(:disabled) {
   background: var(--m-inset, #f3f0e9);
+}
+
+.binderTileBtnActive {
+  background: var(--m-sage, #3d7a5a);
+  border-color: var(--m-sage, #3d7a5a);
+  color: #ffffff;
+}
+
+.binderTileBtnActive:hover:not(:disabled) {
+  background: var(--m-sage, #3d7a5a);
 }
 
 /* Decor Tab Sub-header (Tab 2) */

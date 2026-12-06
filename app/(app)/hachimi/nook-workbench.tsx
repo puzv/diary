@@ -1,17 +1,23 @@
 "use client";
 
 import type React from "react";
+import { useMemo } from "react";
 
-import { NookBoosterPackSvg, NookCatPortraitSvg } from "@/components/companion/nook-cat-art";
+import { GachaCardMiniThumb } from "@/components/companion/gacha-card-art";
+import { NookBoosterPackSvg } from "@/components/companion/nook-cat-art";
 import { SlidingTabs } from "@/components/moments/sliding-tabs";
 import {
+  CAT_CARD_POOL,
+  CAT_STYLE_META,
   FLOORINGS,
   type FlooringId,
   type NookInventory,
   type NookItemKind,
   type NookPlacedItem,
   type NookRoomState,
+  type OwnedCompanionCat,
   type RoamingCatSpec,
+  STAMP_PACK_COST,
   WALLPAPERS,
   type WallpaperId,
 } from "@/lib/nook-catalog";
@@ -27,12 +33,19 @@ type NookWorkbenchProps = {
   stamps: number;
   fish: number;
   unopenedPacks: number;
+  cats: readonly OwnedCompanionCat[];
+  roamingCatId: string | null;
   residentCat: RoamingCatSpec;
+  pullingPack: boolean;
+  equippingCatId: string | null;
   arranging: boolean;
   saveStatus: "idle" | "saving" | "saved" | "error";
   inventory: NookInventory;
   roomState: NookRoomState;
   buyingKey: string | null;
+  onPullPack: (payMode: "pack" | "stamps") => void;
+  onInspectCat: (cat: OwnedCompanionCat) => void;
+  onEquipCat: (catId: string) => void;
   onToggleArrange: () => void;
   onApplyPreset: (preset: "read_corner" | "study_corner") => void;
   onClearRoom: () => void;
@@ -48,32 +61,7 @@ type NookWorkbenchProps = {
   onStashItem: (id: string) => void;
   onQuickPlace: (kind: NookItemKind) => void;
   onStartTrayDrag: (e: React.PointerEvent<HTMLDivElement>, kind: NookItemKind) => void;
-  onPetResidentCat: () => void;
 };
-
-const UPCOMING_BINDER_SLOTS = [
-  {
-    id: "slot-journal",
-    styleName: "手账淡彩",
-    foilTag: "纸纹 / 烫银闪",
-    desc: "钢笔淡彩花色猫卡，细腻水彩肌理",
-    glyph: "✒️",
-  },
-  {
-    id: "slot-pixel",
-    styleName: "复古像素",
-    foilTag: "全息镭射闪",
-    desc: "抽到即以像素小猫形态漫步手绘书房",
-    glyph: "👾",
-  },
-  {
-    id: "slot-collage",
-    styleName: "手作剪纸",
-    foilTag: "鎏金浮雕 UR",
-    desc: "撕纸拼贴白边质感，打破次元壁陪伴",
-    glyph: "✂️",
-  },
-] as const;
 
 export function NookWorkbench({
   activeTab,
@@ -82,12 +70,19 @@ export function NookWorkbench({
   stamps,
   fish,
   unopenedPacks,
+  cats,
+  roamingCatId,
   residentCat,
+  pullingPack,
+  equippingCatId,
   arranging,
   saveStatus,
   inventory,
   roomState,
   buyingKey,
+  onPullPack,
+  onInspectCat,
+  onEquipCat,
   onToggleArrange,
   onApplyPreset,
   onClearRoom,
@@ -98,12 +93,27 @@ export function NookWorkbench({
   onStashItem,
   onQuickPlace,
   onStartTrayDrag,
-  onPetResidentCat,
 }: NookWorkbenchProps) {
-  const stampProgress = Math.min(7, stamps);
-  const stampPct = Math.round((stampProgress / 7) * 100);
+  const stampProgress = Math.min(STAMP_PACK_COST, stamps);
+  const stampPct = Math.round((stampProgress / STAMP_PACK_COST) * 100);
   const wallName = WALLPAPERS[roomState.wallpaperId]?.name ?? "暖米灰泥素墙";
   const floorName = FLOORINGS[roomState.flooringId]?.name ?? "浅橡木斜拼地板";
+
+  const ownedByTemplate = useMemo(
+    () => new Map(cats.map((cat) => [cat.templateCode, cat])),
+    [cats],
+  );
+
+  const canPullFree = unopenedPacks > 0 && !pullingPack;
+  const canPullStamps = stamps >= STAMP_PACK_COST && !pullingPack;
+
+  function handlePackArtworkClick() {
+    if (canPullFree) {
+      onPullPack("pack");
+    } else if (canPullStamps) {
+      onPullPack("stamps");
+    }
+  }
 
   return (
     <section className={styles.workbench} aria-label="哈基米伴读工作台">
@@ -142,68 +152,147 @@ export function NookWorkbench({
 
       {activeTab === "packs" ? (
         <div className={styles.wbBody}>
-          {/* Booster Pack Pedestal */}
+          {/* 3D Foil Booster Pack Pedestal */}
           <div className={styles.packHero}>
-            <div className={styles.packVisual}>
+            <button
+              type="button"
+              className={styles.packVisualBtn}
+              disabled={!canPullFree && !canPullStamps}
+              onClick={handlePackArtworkClick}
+              title={canPullFree || canPullStamps ? "拆开哈基米伴读猫包" : "印章攒满 7 枚即可兑一包"}
+              aria-label="点击猫包拆开伴读猫包"
+            >
               <NookBoosterPackSvg className={styles.packSvg} />
-            </div>
+            </button>
             <div className={styles.packInfo}>
               <div className={styles.packHeaderRow}>
-                <span className={styles.packTitle}>猫咪盲袋卡包台</span>
+                <span className={styles.packTitle}>哈基米伴读猫包</span>
                 <span className={styles.packCountBadge}>🎁 待拆 × {unopenedPacks}</span>
               </div>
               <p className={styles.packDesc}>
-                第 2 阶段开启撕包抽卡演出；你的初遇猫包已完整保留，后续每攒满 7 枚 🐾 印章可再抽 1 包。
+                封存着一只书房伴读小猫的收藏猫卡。写日记或每日来坐坐攒满 {STAMP_PACK_COST} 枚印章，就能再拆一包。
               </p>
               <div className={styles.stampProgressWrap}>
                 <div className={styles.stampProgressMeta}>
-                  <span>下包印章进度</span>
-                  <span>{stampProgress} / 7 🐾</span>
+                  <span>{STAMP_PACK_COST} 🐾 印章兑 1 包</span>
+                  <span>
+                    {stampProgress} / {STAMP_PACK_COST} 🐾
+                  </span>
                 </div>
                 <div className={styles.stampTrack} aria-hidden="true">
                   <div className={styles.stampFill} style={{ width: `${stampPct}%` }} />
                 </div>
               </div>
-              <div className={styles.packStageHint}>
-                ✨ 即将上线：物理撕封铝塑包 · 3D 视差镭射闪卡
+              <div className={styles.packActions}>
+                <button
+                  type="button"
+                  className={styles.packPrimaryBtn}
+                  disabled={!canPullFree}
+                  onClick={() => onPullPack("pack")}
+                >
+                  {pullingPack
+                    ? "准备猫包…"
+                    : unopenedPacks > 0
+                      ? `🎁 拆开猫包 (×${unopenedPacks})`
+                      : "🎁 暂无待拆猫包"}
+                </button>
+                <button
+                  type="button"
+                  className={styles.packSecondaryBtn}
+                  disabled={!canPullStamps}
+                  onClick={() => onPullPack("stamps")}
+                >
+                  {STAMP_PACK_COST} 🐾 兑一包
+                </button>
               </div>
             </div>
           </div>
 
-          {/* Cat Collection Binder Preview */}
+          {/* Collectible Cat Binder */}
           <div className={styles.sectionHeader}>
             <span className={styles.sectionTitle}>猫咪图鉴卡册</span>
-            <span className={styles.sectionMeta}>支持多画风进屋漫游</span>
+            <span className={styles.sectionMeta}>
+              已收录 {cats.length} / {CAT_CARD_POOL.length}
+            </span>
           </div>
 
           <div className={styles.binderGrid}>
-            <div className={`${styles.binderCard} ${styles.binderCardActive}`}>
-              <div className={styles.binderCardTop}>
-                <span className={styles.rarityTag}>试住</span>
-                <span className={styles.styleTag}>手账淡彩</span>
-              </div>
-              <div className={styles.binderPortrait}>
-                <NookCatPortraitSvg size={50} />
-              </div>
-              <div className={styles.binderName}>{residentCat.name}</div>
-              <div className={styles.binderSub}>{residentCat.natureLabel}</div>
-              <button type="button" className={styles.binderActionBtn} onClick={onPetResidentCat}>
-                💛 摸摸头
-              </button>
-            </div>
+            {CAT_CARD_POOL.map((tpl) => {
+              const owned = ownedByTemplate.get(tpl.templateCode);
+              const styleMeta = CAT_STYLE_META[tpl.artStyle];
+              const isEquipped = Boolean(owned && roamingCatId === owned.id);
+              const isEquipping = Boolean(owned && equippingCatId === owned.id);
 
-            {UPCOMING_BINDER_SLOTS.map((slot) => (
-              <div key={slot.id} className={styles.binderSlot}>
-                <div className={styles.binderCardTop}>
-                  <span className={styles.slotBadge}>{slot.foilTag}</span>
+              if (!owned) {
+                return (
+                  <div key={tpl.templateCode} className={styles.binderSlot}>
+                    <div className={styles.binderCardTop}>
+                      <span className={styles.rarityPill} data-rarity={tpl.rarity}>
+                        {tpl.craftLabel}
+                      </span>
+                      <span className={styles.styleTag}>
+                        {styleMeta.glyph} {styleMeta.label}
+                      </span>
+                    </div>
+                    <div className={styles.binderThumbLocked} aria-hidden="true">
+                      ❓
+                    </div>
+                    <div className={styles.binderName}>待结缘猫卡</div>
+                    <div className={styles.binderSub}>拆开盲袋解锁 · {tpl.natureLabel}</div>
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={tpl.templateCode}
+                  className={`${styles.binderCard} ${isEquipped ? styles.binderCardActive : ""}`}
+                >
+                  <div className={styles.binderCardTop}>
+                    <span className={styles.rarityPill} data-rarity={owned.rarity}>
+                      {tpl.craftLabel}
+                    </span>
+                    <span className={styles.styleTag}>
+                      {styleMeta.glyph} {styleMeta.label}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.binderThumb}
+                    onClick={() => onInspectCat(owned)}
+                    aria-label={`查看 ${owned.name} 的伴读猫卡`}
+                  >
+                    <GachaCardMiniThumb template={tpl} />
+                  </button>
+                  <div className={styles.binderNameRow}>
+                    <span className={styles.binderName}>{owned.name}</span>
+                    {owned.copies > 1 ? (
+                      <span className={styles.copiesBadge}>★×{owned.copies}</span>
+                    ) : null}
+                  </div>
+                  <div className={styles.binderSub}>
+                    {owned.natureLabel} · {owned.solarTerm}
+                  </div>
+                  <div className={styles.binderActions}>
+                    <button
+                      type="button"
+                      className={styles.binderTileBtn}
+                      onClick={() => onInspectCat(owned)}
+                    >
+                      {owned.rarity === "N" || owned.rarity === "R" ? "🃏 猫卡" : "✨ 闪卡"}
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.binderTileBtn} ${isEquipped ? styles.binderTileBtnActive : ""}`}
+                      disabled={isEquipping}
+                      onClick={() => onEquipCat(owned.id)}
+                    >
+                      {isEquipped ? "✓ 伴读中" : isEquipping ? "切换中…" : "🏡 进书房"}
+                    </button>
+                  </div>
                 </div>
-                <div className={styles.slotGlyph} aria-hidden="true">
-                  {slot.glyph}
-                </div>
-                <div className={styles.binderName}>{slot.styleName}</div>
-                <div className={styles.binderSub}>{slot.desc}</div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       ) : activeTab === "decor" ? (
@@ -278,14 +367,15 @@ export function NookWorkbench({
                 <span>印章：{stamps} 🐾</span>
                 <span>小鱼干：{fish} 🐟</span>
                 <span>卡包：{unopenedPacks} 🎁</span>
+                <span>图鉴：{cats.length} / {CAT_CARD_POOL.length}</span>
               </div>
             </article>
 
             <article className={styles.noteCard}>
-              <div className={styles.noteCardTitle}>当前书房装扮</div>
+              <div className={styles.noteCardTitle}>当前书房与伴读小猫</div>
               <p className={styles.noteCardDesc}>
                 墙纸「{wallName}」 · 地板「{floorName}」 · 屋内已摆 <strong>{roomState.placed.length}</strong> 件家具。
-                试住小猫 <strong>{residentCat.name}</strong> 会自动绕开桌椅书柜，自己找云朵软垫打盹。
+                当前伴读小猫 <strong>{residentCat.name}</strong>（{CAT_STYLE_META[residentCat.artStyle].label}）会自动绕开桌椅书柜，自己找云朵软垫打盹。
               </p>
             </article>
 

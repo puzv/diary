@@ -31,23 +31,28 @@ export const DEFAULT_CAT_NAME = "糯米";
 
 export type CatArtStyle = "journal" | "pixel" | "collage";
 export type CatRarity = "N" | "R" | "SR" | "SSR" | "UR";
+export type CatCraft = "linen" | "paper" | "silver" | "holo" | "gold";
 
 export type RoamingCatSpec = {
   id: string;
+  templateCode?: string;
   name: string;
   artStyle: CatArtStyle;
   coatId: string;
   rarity: CatRarity;
+  craft?: CatCraft;
   natureLabel: string;
   spriteUrl?: string;
 };
 
 export const PREVIEW_RESIDENT_CAT: RoamingCatSpec = {
   id: "preview_nuomi",
+  templateCode: "journal_nuomi",
   name: DEFAULT_CAT_NAME,
   artStyle: "journal",
   coatId: "caramel_cream",
   rarity: "R",
+  craft: "paper",
   natureLabel: "书房试住小猫",
 };
 

@@ -1,22 +1,29 @@
 import React from "react";
 
-import type { CatArtStyle } from "@/lib/nook-catalog";
+import {
+  type CatArtStyle,
+  type CatCoatPalette,
+  type CatCraft,
+  getCatTemplate,
+} from "@/lib/nook-catalog";
 import artStyles from "./nook-art.module.css";
 
 export type CatPose = "sit" | "walk" | "sleep" | "eat" | "play";
 export type CatEyeState = "open" | "blink" | "happy";
 
+const DEFAULT_COAT: CatCoatPalette = getCatTemplate("journal_nuomi").coat;
+
 /**
  * Hand-crafted foil-sealed booster pack illustration for the Workbench
- * ("🃏 猫包与猫册") pedestal; Stage 2 replaces/enhances this with 100bcards tearing.
+ * ("🃏 猫包与猫册") pedestal trigger.
  */
 export function NookBoosterPackSvg({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 112 146"
       className={className}
-      width="84"
-      height="110"
+      width="80"
+      height="104"
       aria-hidden="true"
     >
       <defs>
@@ -34,21 +41,19 @@ export function NookBoosterPackSvg({ className }: { className?: string }) {
         </linearGradient>
       </defs>
       <g stroke="#46392e" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round">
-        {/* Drop shadow */}
         <ellipse cx="56" cy="138" rx="34" ry="5" fill="#6f5841" opacity=".16" stroke="none" />
-        {/* Main crimped foil pouch */}
         <path
           d="M16 14 L22 10 L28 14 L34 10 L40 14 L46 10 L52 14 L58 10 L64 14 L70 10 L76 14 L82 10 L88 14 L96 10 L96 132 L88 128 L82 132 L76 128 L70 132 L64 128 L58 132 L52 128 L46 132 L40 128 L34 132 L28 128 L22 132 L16 128 Z"
           fill="url(#hachimi-pack-foil)"
         />
-        {/* Top & bottom crimp seams */}
         <path d="M17 22 H95 M17 120 H95" stroke="#b99c74" strokeWidth={1.1} />
-        <path d="M22 16 v5 M30 16 v5 M38 16 v5 M46 16 v5 M54 16 v5 M62 16 v5 M70 16 v5 M78 16 v5 M86 16 v5" stroke="#c8ae88" strokeWidth={0.95} />
-        {/* Vermilion tear strip */}
+        <path
+          d="M22 16 v5 M30 16 v5 M38 16 v5 M46 16 v5 M54 16 v5 M62 16 v5 M70 16 v5 M78 16 v5 M86 16 v5"
+          stroke="#c8ae88"
+          strokeWidth={0.95}
+        />
         <path d="M18 28 H94" stroke="#c84b38" strokeWidth={1.4} strokeDasharray="4 3" />
-        {/* Inner editorial frame */}
         <rect x="24" y="34" width="64" height="78" rx="9" fill="#faf5e9" stroke="#9e825f" strokeWidth={1.1} />
-        {/* Center cat emblem */}
         <circle cx="56" cy="65" r="19" fill="#f2e4c9" stroke="none" />
         <path d="M44 59 l-3 -11 10 4.5 Z" fill="#b68158" strokeWidth={1.25} />
         <path d="M68 59 l3 -11 -10 4.5 Z" fill="#b68158" strokeWidth={1.25} />
@@ -58,12 +63,10 @@ export function NookBoosterPackSvg({ className }: { className?: string }) {
         <ellipse cx="47.5" cy="69.2" rx="2.1" ry="1.1" fill="#eab5a8" stroke="none" opacity=".72" />
         <ellipse cx="64.5" cy="69.2" rx="2.1" ry="1.1" fill="#eab5a8" stroke="none" opacity=".72" />
         <path d="M54.5 69.2 l1.5 1.3 1.5-1.3" fill="none" strokeWidth={1.1} />
-        {/* Vermilion seal badge */}
         <rect x="33" y="92" width="46" height="14" rx="7" fill="#c84b38" stroke="none" />
         <text x="56" y="102" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#fffaf2" stroke="none">
-          初遇猫卡
+          伴读猫卡
         </text>
-        {/* Diagonal foil glint */}
         <polygon points="18,46 66,18 82,18 18,68" fill="url(#hachimi-pack-sheen)" stroke="none" />
       </g>
     </svg>
@@ -75,59 +78,76 @@ function PixelCatGraphic({
   eyeState,
   dir,
   showTeaser,
+  coat,
 }: {
   pose: CatPose;
   eyeState: CatEyeState;
   dir: 1 | -1;
   showTeaser: boolean;
+  coat: CatCoatPalette;
 }) {
   const facing = dir < 0 ? -1 : 1;
   const animClass = pose === "walk" ? artStyles.catWalk : artStyles.catBreathe;
   if (pose === "sleep") {
     return (
-      <g shapeRendering="crispEdges" stroke="none">
-        <rect x="-18" y="-4" width="36" height="6" fill="#6f5841" opacity=".18" />
+      <g shapeRendering="crispEdges" stroke="none" transform="translate(0 2)">
+        <rect x="-18" y="-4" width="36" height="5" fill="#6f5841" opacity=".18" />
         <g className={artStyles.catBreathe}>
-          <rect x="-16" y="-14" width="32" height="12" fill="#faf3e6" />
-          <rect x="-18" y="-12" width="4" height="8" fill="#46392e" />
-          <rect x="16" y="-12" width="4" height="8" fill="#46392e" />
-          <rect x="-14" y="-16" width="28" height="2" fill="#46392e" />
-          <rect x="-14" y="-2" width="28" height="2" fill="#46392e" />
-          <rect x="-4" y="-14" width="12" height="6" fill="#d3a67b" />
-          <rect x="-14" y="-20" width="4" height="4" fill="#b68158" />
-          <rect x="-4" y="-20" width="4" height="4" fill="#b68158" />
-          <rect x="-12" y="-10" width="4" height="2" fill="#46392e" />
-          <rect x="-6" y="-10" width="4" height="2" fill="#46392e" />
+          <rect x="-18" y="-14" width="36" height="12" fill={coat.body} />
+          <rect x="-20" y="-12" width="2" height="8" fill="#18161a" />
+          <rect x="18" y="-12" width="2" height="8" fill="#18161a" />
+          <rect x="-16" y="-16" width="32" height="2" fill="#18161a" />
+          <rect x="-16" y="-2" width="32" height="2" fill="#18161a" />
+          <rect x="0" y="-14" width="12" height="6" fill={coat.patch} />
+          <rect x="-16" y="-20" width="4" height="4" fill={coat.ear} />
+          <rect x="-6" y="-20" width="4" height="4" fill={coat.ear} />
+          <rect x="-14" y="-10" width="4" height="2" fill={coat.eye} />
+          <rect x="-8" y="-10" width="4" height="2" fill={coat.eye} />
+          <text x="14" y="-20" fontSize="9" fontFamily="monospace" fontWeight="700" fill="#6f5841">
+            zZ
+          </text>
         </g>
       </g>
     );
   }
   return (
     <g transform={`scale(${facing} 1)`} shapeRendering="crispEdges" stroke="none">
-      <rect x="-14" y="-2" width="28" height="4" fill="#6f5841" opacity=".18" />
+      <rect x="-15" y="-2" width="30" height="4" fill="#6f5841" opacity=".2" />
       <g className={animClass}>
-        <rect x="-16" y="-22" width="4" height="14" fill="#c8996e" />
-        <rect x="-12" y="-22" width="24" height="18" fill="#faf3e6" />
-        <rect x="-12" y="-4" width="6" height="4" fill="#46392e" />
-        <rect x="6" y="-4" width="6" height="4" fill="#46392e" />
-        <rect x="-12" y="-38" width="24" height="16" fill="#faf3e6" />
-        <rect x="-12" y="-44" width="6" height="6" fill="#b68158" />
-        <rect x="6" y="-44" width="6" height="6" fill="#b68158" />
+        <rect x="-18" y="-24" width="4" height="14" fill={coat.tail} />
+        <rect x="-14" y="-24" width="28" height="20" fill={coat.body} />
+        <rect x="-16" y="-22" width="2" height="16" fill="#18161a" />
+        <rect x="14" y="-22" width="2" height="16" fill="#18161a" />
+        <rect x="-2" y="-20" width="10" height="8" fill={coat.patch} />
+        <rect x="-12" y="-4" width="6" height="4" fill={coat.ear} />
+        <rect x="6" y="-4" width="6" height="4" fill={coat.ear} />
+        <rect x="-14" y="-40" width="28" height="16" fill={coat.body} />
+        <rect x="-16" y="-38" width="2" height="12" fill="#18161a" />
+        <rect x="14" y="-38" width="2" height="12" fill="#18161a" />
+        <rect x="-12" y="-46" width="6" height="6" fill={coat.ear} />
+        <rect x="6" y="-46" width="6" height="6" fill={coat.ear} />
+        {coat.stripes ? (
+          <>
+            <rect x="-5" y="-40" width="2" height="4" fill={coat.ear} />
+            <rect x="-1" y="-40" width="2" height="5" fill={coat.ear} />
+            <rect x="3" y="-40" width="2" height="4" fill={coat.ear} />
+          </>
+        ) : null}
         {eyeState === "open" ? (
           <>
-            <rect x="-7" y="-32" width="3" height="3" fill="#46392e" />
-            <rect x="4" y="-32" width="3" height="3" fill="#46392e" />
+            <rect x="-8" y="-34" width="4" height="4" fill={coat.eye} />
+            <rect x="4" y="-34" width="4" height="4" fill={coat.eye} />
           </>
         ) : (
           <>
-            <rect x="-8" y="-31" width="5" height="2" fill="#46392e" />
-            <rect x="3" y="-31" width="5" height="2" fill="#46392e" />
+            <rect x="-9" y="-33" width="6" height="2" fill={coat.eye} />
+            <rect x="3" y="-33" width="6" height="2" fill={coat.eye} />
           </>
         )}
-        <rect x="-1" y="-27" width="2" height="2" fill="#c84b38" />
+        <rect x="-2" y="-28" width="4" height="2" fill="#c84b38" />
       </g>
       {showTeaser ? (
-        <g transform="translate(18 -44)" className={artStyles.teaserSwing}>
+        <g transform="translate(18 -46)" className={artStyles.teaserSwing}>
           <rect x="0" y="-2" width="16" height="2" fill="#8c6a4a" />
           <rect x="-6" y="0" width="8" height="6" fill="#d97f5c" />
         </g>
@@ -137,15 +157,16 @@ function PixelCatGraphic({
 }
 
 /**
- * Multi-style roaming cat renderer. Supports `artStyle` ("journal" | "pixel" | "collage")
- * plus optional `spriteUrl` override so Stage 2 cross-dimensional gacha cats drop directly
- * onto the hand-drawn oblique study floor without touching pathfinding or z-sorting.
+ * Multi-style cross-dimensional roaming cat renderer. Supports `journal | pixel | collage`,
+ * custom coat palettes, UR golden crown, and optional `spriteUrl` override.
  */
 export function NookCatGraphic({
   pose,
   eyeState,
   dir,
   artStyle = "journal",
+  coat = DEFAULT_COAT,
+  craft = "paper",
   showTeaser = false,
   spriteUrl,
 }: {
@@ -153,6 +174,8 @@ export function NookCatGraphic({
   eyeState: CatEyeState;
   dir: 1 | -1;
   artStyle?: CatArtStyle;
+  coat?: CatCoatPalette;
+  craft?: CatCraft;
   showTeaser?: boolean;
   spriteUrl?: string;
 }) {
@@ -165,23 +188,65 @@ export function NookCatGraphic({
   }
 
   if (artStyle === "pixel") {
-    return <PixelCatGraphic pose={pose} eyeState={eyeState} dir={dir} showTeaser={showTeaser} />;
+    return (
+      <PixelCatGraphic
+        pose={pose}
+        eyeState={eyeState}
+        dir={dir}
+        showTeaser={showTeaser}
+        coat={coat}
+      />
+    );
   }
 
-  const collageRim = artStyle === "collage" ? "#ffffff" : "#46392e";
-  const collageStrokeW = artStyle === "collage" ? 2.1 : undefined;
+  const isCollage = artStyle === "collage";
+  const rimStroke = isCollage
+    ? craft === "gold"
+      ? "#fde047"
+      : craft === "linen"
+        ? "#f5efe2"
+        : "#ffffff"
+    : undefined;
+  const rimWidth = isCollage ? 4.2 : undefined;
+  const collageStyle = isCollage
+    ? { filter: "drop-shadow(1.4px 2.2px 1.4px rgba(59, 47, 35, 0.34))" }
+    : undefined;
 
   if (pose === "sleep") {
     return (
-      <g transform="translate(0 2)" stroke={collageRim} strokeWidth={collageStrokeW}>
+      <g style={collageStyle} transform="translate(0 2)">
         <ellipse cx="0" cy="-2" rx="22" ry="6" fill="#6f5841" opacity=".14" stroke="none" />
         <g className={artStyles.catBreathe}>
-          <path d="M-17-6c9 5 24 4 29-2 3-3 1-7-3-6-5 1-14 4-23 0Z" fill="#c8996e" />
-          <path d="M-19-8c-2-15 14-18 22-14 7 3 11 11 7 16-3 4-10 4-21 4-5 0-8-2-8-6Z" fill="#faf3e6" />
-          <path d="M-8-22c7-3 14 0 16 4-4 5-12 5-17 0Z" fill="#d3a67b" stroke="none" opacity=".55" />
-          <ellipse cx="-11" cy="-16" rx="11.5" ry="10" fill="#faf3e6" />
-          <path d="M-20-22l-2-9 8 4Z" fill="#b68158" />
-          <path d="M-4-23l5-8 2 9Z" fill="#b68158" />
+          <path
+            d="M-17-6c9 5 24 4 29-2 3-3 1-7-3-6-5 1-14 4-23 0Z"
+            fill={coat.tail}
+            stroke={rimStroke}
+            strokeWidth={rimWidth}
+            paintOrder={isCollage ? "stroke" : undefined}
+          />
+          <path
+            d="M-19-8c-2-15 14-18 22-14 7 3 11 11 7 16-3 4-10 4-21 4-5 0-8-2-8-6Z"
+            fill={coat.body}
+            stroke={rimStroke}
+            strokeWidth={rimWidth}
+            paintOrder={isCollage ? "stroke" : undefined}
+          />
+          <path d="M-8-22c7-3 14 0 16 4-4 5-12 5-17 0Z" fill={coat.patch} stroke="none" opacity=".62" />
+          <ellipse
+            cx="-11"
+            cy="-16"
+            rx="11.5"
+            ry="10"
+            fill={coat.body}
+            stroke={rimStroke}
+            strokeWidth={rimWidth}
+            paintOrder={isCollage ? "stroke" : undefined}
+          />
+          <path d="M-20-22l-2-9 8 4Z" fill={coat.ear} />
+          <path d="M-4-23l5-8 2 9Z" fill={coat.ear} />
+          {coat.crown ? (
+            <path d="M-16-25l-1-6 4 3 3-4 3 4 4-3-1 6Z" fill="#fbbf24" stroke="#92400e" strokeWidth={0.95} />
+          ) : null}
           <path d="M-17-16q2.3 2 4.5 0m2.2 0q2.3 2 4.5 0" fill="none" stroke="#46392e" strokeWidth={1.35} />
           <ellipse cx="-18" cy="-13" rx="2.1" ry="1.2" fill="#eab5a8" stroke="none" opacity=".68" />
           <ellipse cx="-5.5" cy="-13" rx="2.1" ry="1.2" fill="#eab5a8" stroke="none" opacity=".68" />
@@ -197,27 +262,54 @@ export function NookCatGraphic({
   if (pose === "sit" || pose === "play") {
     const hop = pose === "play" ? "translate(0 -4) rotate(-4)" : undefined;
     return (
-      <g transform={`scale(${facing} 1)`} stroke={collageRim} strokeWidth={collageStrokeW}>
+      <g style={collageStyle} transform={`scale(${facing} 1)`}>
         <ellipse cx="0" cy="1" rx="18" ry="4.5" fill="#6f5841" opacity=".16" stroke="none" />
         <g className={animClass}>
           <g transform={hop}>
-            <path d="M-12-8c-11-3-16-14-12-23 1-3 6-2 5 3-2 6 0 12 8 15Z" fill="#c8996e" className={artStyles.catTail} />
-            <path d="M-13-22c-4 11-1 22 4 23h18c5-1 8-12 4-23Z" fill="#faf3e6" />
-            <path d="M-5-17c0 6-1 13-1 18m11-18c0 6 1 13 1 18" fill="none" stroke="#ddd0bc" strokeWidth={1.1} />
+            <path
+              d="M-12-8c-11-3-16-14-12-23 1-3 6-2 5 3-2 6 0 12 8 15Z"
+              fill={coat.tail}
+              stroke={rimStroke}
+              strokeWidth={rimWidth}
+              paintOrder={isCollage ? "stroke" : undefined}
+              className={artStyles.catTail}
+            />
+            <path
+              d="M-13-22c-4 11-1 22 4 23h18c5-1 8-12 4-23Z"
+              fill={coat.body}
+              stroke={rimStroke}
+              strokeWidth={rimWidth}
+              paintOrder={isCollage ? "stroke" : undefined}
+            />
+            <ellipse cx="0" cy="-11" rx="6" ry="5" fill={coat.patch} stroke="none" opacity=".62" />
             <ellipse cx="-8" cy="1" rx="3.8" ry="2.1" fill="#fff" />
             <ellipse cx="7" cy="1" rx="3.8" ry="2.1" fill="#fff" />
-            <ellipse cx="0" cy="-34" rx="14.5" ry="12" fill="#faf3e6" />
-            <path d="M-12-42l-4-11 10 4.5Z" fill="#b68158" />
-            <path d="M12-42l4-11-10 4.5Z" fill="#b68158" />
-            <ellipse cx="0" cy="-32" rx="8.8" ry="6.2" fill="#dfc09b" stroke="none" opacity=".48" />
+            <ellipse
+              cx="0"
+              cy="-34"
+              rx="14.5"
+              ry="12"
+              fill={coat.body}
+              stroke={rimStroke}
+              strokeWidth={rimWidth}
+              paintOrder={isCollage ? "stroke" : undefined}
+            />
+            <path d="M-12-42l-4-11 10 4.5Z" fill={coat.ear} />
+            <path d="M12-42l4-11-10 4.5Z" fill={coat.ear} />
+            {coat.stripes ? (
+              <path d="M-4-43v4 M0-44v5 M4-43v4" stroke={coat.ear} strokeWidth={1.4} fill="none" />
+            ) : null}
+            {coat.crown ? (
+              <path d="M-7-44l-2-8 5 4 4-6 4 6 5-4-2 8Z" fill="#fbbf24" stroke="#92400e" strokeWidth={1} />
+            ) : null}
             {eyeState === "happy" ? (
               <path d="M-8-35q2.2-2.6 4.4 0m6.6 0q2.2-2.6 4.4 0" fill="none" stroke="#46392e" strokeWidth={1.45} />
             ) : eyeState === "blink" ? (
               <path d="M-8-35h4.2m6.6 0h4.2" fill="none" stroke="#46392e" strokeWidth={1.4} />
             ) : (
               <>
-                <circle cx="-5.5" cy="-35.5" r="2" fill="#46392e" stroke="none" />
-                <circle cx="5.5" cy="-35.5" r="2" fill="#46392e" stroke="none" />
+                <circle cx="-5.5" cy="-35.5" r="2" fill={coat.eye} stroke="none" />
+                <circle cx="5.5" cy="-35.5" r="2" fill={coat.eye} stroke="none" />
                 <circle cx="-6.1" cy="-36.2" r=".7" fill="#fff" stroke="none" />
                 <circle cx="4.9" cy="-36.2" r=".7" fill="#fff" stroke="none" />
               </>
@@ -245,26 +337,47 @@ export function NookCatGraphic({
 
   const headShift = pose === "eat" ? "translate(4 9) rotate(16)" : undefined;
   return (
-    <g transform={`scale(${facing} 1)`} stroke={collageRim} strokeWidth={collageStrokeW}>
+    <g style={collageStyle} transform={`scale(${facing} 1)`}>
       <ellipse cx="0" cy="0" rx="18" ry="4.5" fill="#6f5841" opacity=".16" stroke="none" />
       <g className={animClass}>
-        <path d="M-13-16c-11-3-12-13-8-18 2-2 6 0 4 4-2 4-1 9 6 11Z" fill="#c8996e" className={artStyles.catTail} />
+        <path
+          d="M-13-16c-11-3-12-13-8-18 2-2 6 0 4 4-2 4-1 9 6 11Z"
+          fill={coat.tail}
+          stroke={rimStroke}
+          strokeWidth={rimWidth}
+          paintOrder={isCollage ? "stroke" : undefined}
+          className={artStyles.catTail}
+        />
         <path
           d="M-14-14c-1-10 8-12 18-11 9 1 13 6 12 13v12h-4.5v-7h-4.5v7h-4v-6h-6.5v6h-4.5v-7h-3.5v7H-14Z"
-          fill="#faf3e6"
+          fill={coat.body}
+          stroke={rimStroke}
+          strokeWidth={rimWidth}
+          paintOrder={isCollage ? "stroke" : undefined}
         />
-        <ellipse cx="-1" cy="-21" rx="8.5" ry="4.5" fill="#d3a67b" stroke="none" opacity=".52" />
+        <ellipse cx="-1" cy="-21" rx="8.5" ry="4.5" fill={coat.patch} stroke="none" opacity=".62" />
         <g transform={headShift}>
-          <ellipse cx="11" cy="-28" rx="12.5" ry="10.5" fill="#faf3e6" />
-          <path d="M2-36l-3-10 9 4.5Z" fill="#b68158" />
-          <path d="M19-36l4-10-9 4.5Z" fill="#b68158" />
-          <ellipse cx="12.5" cy="-26" rx="7.5" ry="5.5" fill="#dfc09b" stroke="none" opacity=".45" />
+          <ellipse
+            cx="11"
+            cy="-28"
+            rx="12.5"
+            ry="10.5"
+            fill={coat.body}
+            stroke={rimStroke}
+            strokeWidth={rimWidth}
+            paintOrder={isCollage ? "stroke" : undefined}
+          />
+          <path d="M2-36l-3-10 9 4.5Z" fill={coat.ear} />
+          <path d="M19-36l4-10-9 4.5Z" fill={coat.ear} />
+          {coat.crown ? (
+            <path d="M5-37l-1-7 4 3 3-5 3 5 4-3-1 7Z" fill="#fbbf24" stroke="#92400e" strokeWidth={0.95} />
+          ) : null}
           {pose === "eat" ? (
             <path d="M7-28.5q2 1.8 4 0m4 0q2 1.8 4 0" fill="none" stroke="#46392e" strokeWidth={1.35} />
           ) : (
             <>
-              <circle cx="8.5" cy="-28.5" r="1.85" fill="#46392e" stroke="none" />
-              <circle cx="16.8" cy="-28.5" r="1.85" fill="#46392e" stroke="none" />
+              <circle cx="8.5" cy="-28.5" r="1.85" fill={coat.eye} stroke="none" />
+              <circle cx="16.8" cy="-28.5" r="1.85" fill={coat.eye} stroke="none" />
               <circle cx="8" cy="-29.1" r=".6" fill="#fff" stroke="none" />
               <circle cx="16.3" cy="-29.1" r=".6" fill="#fff" stroke="none" />
             </>
@@ -276,22 +389,30 @@ export function NookCatGraphic({
   );
 }
 
-export function NookCatPortraitSvg({ size = 56 }: { size?: number }) {
+export function NookCatPortraitSvg({
+  size = 56,
+  coat = DEFAULT_COAT,
+}: {
+  size?: number;
+  coat?: CatCoatPalette;
+}) {
   return (
     <svg width={size} height={Math.round(size * 0.95)} viewBox="-40 -72 80 78" aria-hidden="true">
       <g stroke="#46392e" strokeWidth={1.35} strokeLinejoin="round" strokeLinecap="round">
         <ellipse cx="0" cy="2" rx="22" ry="5" fill="#6f5841" opacity=".15" stroke="none" />
-        <path d="M13-12c14-2 19-16 14-25-2-4-7-2-6 3 2 6-1 13-9 16Z" fill="#c8996e" />
-        <path d="M-15-24c-4 13 0 24 6 25h19c6-1 9-12 5-25Z" fill="#faf3e6" />
-        <path d="M-6-18c0 6-1 14-1 19m12-19c0 6 1 14 1 19" fill="none" stroke="#dccfb8" strokeWidth={1.15} />
+        <path d="M13-12c14-2 19-16 14-25-2-4-7-2-6 3 2 6-1 13-9 16Z" fill={coat.tail} />
+        <path d="M-15-24c-4 13 0 24 6 25h19c6-1 9-12 5-25Z" fill={coat.body} />
         <ellipse cx="-10" cy="1" rx="4.2" ry="2.3" fill="#ffffff" />
         <ellipse cx="9" cy="1" rx="4.2" ry="2.3" fill="#ffffff" />
-        <ellipse cx="0" cy="-36" rx="16.5" ry="13.5" fill="#faf3e6" />
-        <path d="M-14-44l-4-13 11 5Z" fill="#b68158" />
-        <path d="M14-44l4-13-11 5Z" fill="#b68158" />
-        <ellipse cx="0" cy="-34" rx="10" ry="7.2" fill="#dfc09b" stroke="none" opacity=".52" />
-        <circle cx="-5.8" cy="-37" r="2.1" fill="#46392e" stroke="none" />
-        <circle cx="5.8" cy="-37" r="2.1" fill="#46392e" stroke="none" />
+        <ellipse cx="0" cy="-36" rx="16.5" ry="13.5" fill={coat.body} />
+        <path d="M-14-44l-4-13 11 5Z" fill={coat.ear} />
+        <path d="M14-44l4-13-11 5Z" fill={coat.ear} />
+        {coat.crown ? (
+          <path d="M-8-47l-2-9 5 4 5-7 5 7 5-4-2 9Z" fill="#fbbf24" stroke="#92400e" strokeWidth={1.1} />
+        ) : null}
+        <ellipse cx="0" cy="-34" rx="10" ry="7.2" fill={coat.patch} stroke="none" opacity=".52" />
+        <circle cx="-5.8" cy="-37" r="2.1" fill={coat.eye} stroke="none" />
+        <circle cx="5.8" cy="-37" r="2.1" fill={coat.eye} stroke="none" />
         <circle cx="-6.4" cy="-37.7" r=".7" fill="#fff" stroke="none" />
         <circle cx="5.2" cy="-37.7" r=".7" fill="#fff" stroke="none" />
         <ellipse cx="-10" cy="-33" rx="2.4" ry="1.3" fill="#eab5a8" stroke="none" opacity=".7" />
