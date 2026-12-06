@@ -154,3 +154,100 @@
   .primary { border: 1px solid ButtonText; }
   .modes button[aria-pressed="true"], .options input:checked + span { border-color: Highlight; }
 }
+
+/* Flip Coin Memory Recall */
+.coinCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+  margin-block: 14px 16px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--m-inset, #f3f0e9);
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+}
+
+.coinStage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  perspective: 560px;
+  flex: none;
+}
+
+.coinBtn {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  transform-style: preserve-3d;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.coinFace {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid color-mix(in srgb, #c78b36 65%, var(--m-ink, #1c1c1a));
+  box-shadow:
+    inset 0 2px 5px rgb(255 255 255 / 45%),
+    inset 0 -3px 6px rgb(0 0 0 / 16%);
+}
+
+.coinFront {
+  background: radial-gradient(circle at 30% 28%, #f8df9f, #d79d42);
+  color: #462b08;
+}
+
+.coinBack {
+  transform: rotateY(180deg);
+  background: radial-gradient(circle at 30% 28%, #faf0ed, #db9889);
+  color: #561d14;
+}
+
+.coinMainChar {
+  font: 600 1rem/1.1 var(--m-serif, Georgia, serif);
+}
+
+.coinSubChar {
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.coinShadow {
+  width: 48px;
+  height: 7px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 18%);
+  filter: blur(2px);
+}
+
+.coinInfo {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.coinTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--m-ink, #1c1c1a);
+}
+
+.coinDesc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--m-ink-3, #7a776e);
+}

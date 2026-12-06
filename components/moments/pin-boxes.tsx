@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import moments from "./moments.module.css";
+import moments from "./pin-boxes.module.css";
 import { isMotionEnabled } from "./spring";
 
 type PinBoxesProps = {

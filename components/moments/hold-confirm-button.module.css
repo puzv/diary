@@ -1,0 +1,96 @@
+/* HoldConfirmButton */
+.holdBtn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgb(200 75 56 / 34%);
+  border-radius: 999px;
+  background: var(--m-mark-soft, #faf0ed);
+  color: var(--m-mark, #c84b38);
+  font: 500 12.5px/1.2 var(--m-sans, system-ui, sans-serif);
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  cursor: pointer;
+  transition: transform 240ms cubic-bezier(.3, 1.45, .5, 1), border-color 180ms ease, background-color 200ms ease, color 200ms ease;
+}
+
+.holdBtn:hover:not(:disabled) {
+  border-color: rgb(200 75 56 / 58%);
+}
+
+.holdBtn[data-holding],
+.holdBtn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.holdBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.holdFill {
+  position: absolute;
+  inset: 0;
+  background: var(--m-mark, #c84b38);
+  opacity: 0.22;
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+
+.holdBtn[data-holding] .holdFill {
+  opacity: 0.3;
+}
+
+.holdLabel {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.holdCheck {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  animation: hachimiHoldCheck 320ms cubic-bezier(.16, 1, .3, 1) forwards;
+}
+
+@keyframes hachimiHoldCheck {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.holdDone {
+  border-color: var(--m-sage, #3d7a5a);
+  background: var(--m-sage, #3d7a5a);
+  color: var(--m-accent-ink, #faf8f4);
+}
+
+.holdDone .holdFill {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holdBtn {
+    transition: none;
+  }
+
+  .holdCheck {
+    animation: none;
+  }
+}

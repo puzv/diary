@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { composeBodyWithChecklist, splitBodyAndChecklist } from "../lib/checklist-body.ts";
+import {
+  buildReadCornerPreset,
+  buildStudyCornerPreset,
+  floorToSvg,
+  normalizeInventory,
+  svgToFloor,
+  validatePlacementCandidate,
+  validateRoomStateStructure,
+} from "../lib/nook-catalog.ts";
+import { matchesImageMagicBytes } from "../lib/photo-guard.ts";
+import { MAX_TAGS, normalizeTag, parseTagsInput } from "../lib/tags.ts";
+
+describe("photo magic bytes guard", () => {
+  it("accepts valid JPEG, PNG, and WebP signatures", () => {
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+    const webp = new Uint8Array([
+      0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
+    ]);
+
+    assert.equal(matchesImageMagicBytes(jpeg, "image/jpeg"), true);
+    assert.equal(matchesImageMagicBytes(png, "image/png"), true);
+    assert.equal(matchesImageMagicBytes(webp, "image/webp"), true);
+  });
+
+  it("rejects mismatched MIME types, truncated headers, and plain text", () => {
+    const html = new TextEncoder().encode("<html><script>alert(1)</script></html>");
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const shortWebp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x00, 0x00]);
+
+    assert.equal(matchesImageMagicBytes(html, "image/jpeg"), false);
+    assert.equal(matchesImageMagicBytes(png, "image/jpeg"), false);
+    assert.equal(matchesImageMagicBytes(shortWebp, "image/webp"), false);
+    assert.equal(matchesImageMagicBytes(png, "image/svg+xml"), false);
+  });
+});
+
+describe("checklist body parser & composer", () => {
+  it("round-trips prose and trailing checklist items cleanly", () => {
+    const items = [
+      { text: "买一束桂花", done: false },
+      { text: "整理书桌", done: true },
+    ];
+    const composed = composeBodyWithChecklist("今天下雨，窗外很安静。", items);
+    assert.equal(composed, "今天下雨，窗外很安静。\n\n- [ ] 买一束桂花\n- [x] 整理书桌");
+
+    const parsed = splitBodyAndChecklist(composed);
+    assert.equal(parsed.prose, "今天下雨，窗外很安静。");
+    assert.deepEqual(parsed.items, items);
+  });
+
+  it("normalizes CRLF, uppercase [X], and checklist-only entries", () => {
+    const parsed = splitBodyAndChecklist("- [X] 晨跑\r\n- [ ] 喝温水");
+    assert.equal(parsed.prose, "");
+    assert.deepEqual(parsed.items, [
+      { text: "晨跑", done: true },
+      { text: "喝温水", done: false },
+    ]);
+
+    assert.equal(composeBodyWithChecklist("   ", parsed.items), "- [x] 晨跑\n- [ ] 喝温水");
+  });
+});
+
+describe("tag normalization & parsing", () => {
+  it("deduplicates, strips hashes/nulls, and caps at MAX_TAGS", () => {
+    assert.equal(normalizeTag("### 桂花\u0000  茶 "), "桂花 茶");
+    assert.equal(normalizeTag("   "), null);
+
+    const many = Array.from({ length: MAX_TAGS + 4 }, (_, i) => `#标签${i + 1}`).join("，");
+    const parsed = parseTagsInput(`${many}, 标签1, 标签2`);
+    assert.equal(parsed.length, MAX_TAGS);
+    assert.equal(parsed[0], "标签1");
+    assert.equal(parsed[MAX_TAGS - 1], `标签${MAX_TAGS}`);
+  });
+});
+
+describe("nook oblique geometry & room validation", () => {
+  it("round-trips oblique floor <-> SVG coordinates accurately", () => {
+    for (const [u, v] of [
+      [0, 0],
+      [2.5, 1.5],
+      [7.5, 4.5],
+    ]) {
+      const svg = floorToSvg(u, v);
+      const back = svgToFloor(svg.x, svg.y);
+      assert.ok(Math.abs(back.u - u) < 1e-6);
+      assert.ok(Math.abs(back.v - v) < 1e-6);
+    }
+  });
+
+  it("validates default presets and rejects unowned or overlapping furniture", () => {
+    const starter = normalizeInventory({});
+    const readPreset = buildReadCornerPreset(starter);
+    const studyPreset = buildStudyCornerPreset(starter);
+
+    assert.equal(validateRoomStateStructure(readPreset, starter).ok, true);
+    assert.equal(validateRoomStateStructure(studyPreset, starter).ok, true);
+
+    // Unowned wallpaper must fail
+    const badWall = validateRoomStateStructure({ ...readPreset, wallpaperId: "wall_sage" }, starter);
+    assert.equal(badWall.ok, false);
+
+    // Overlapping floor items must fail
+    const overlapping = validateRoomStateStructure(
+      {
+        version: 1,
+        activePreset: "custom",
+        wallpaperId: "wall_plaster",
+        flooringId: "floor_oak",
+        placed: [
+          { id: "a_chair", kind: "armchair", layer: "floor", flipX: false, gx: 1, gy: 1 },
+          { id: "b_table", kind: "side_table", layer: "floor", flipX: false, gx: 1, gy: 1 },
+        ],
+      },
+      starter,
+    );
+    assert.equal(overlapping.ok, false);
+  });
+
+  it("rejects floor placement collision and supports surface stacking on side_table", () => {
+    const placed = [
+      { id: "t1", kind: "side_table" as const, layer: "floor" as const, flipX: false, gx: 3, gy: 1 },
+    ];
+    const tableCenter = floorToSvg(3.5, 1.5);
+    const collision = validatePlacementCandidate(placed, "armchair", tableCenter.x, tableCenter.y, null);
+    assert.equal(collision.ok, false);
+
+    // Stacking diary onto side_table top surface
+    const tableAnchor = floorToSvg(3.5, 1 + 0.72);
+    const stacked = validatePlacementCandidate(placed, "vermilion_diary", tableAnchor.x, tableAnchor.y - 26, null);
+    assert.equal(stacked.ok, true);
+    assert.equal(stacked.layer, "surface");
+  });
+});

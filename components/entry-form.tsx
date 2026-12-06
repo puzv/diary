@@ -1,6 +1,6 @@
 "use client";
 
-import { HeadlessMantineProvider, Textarea } from "@mantine/core";
+import { AutosizeTextarea } from "@/components/ui/autosize-textarea";
 import { Input } from "@/components/ui/input";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,7 +11,7 @@ import mediaStyles from "@/components/entry-media.module.css";
 import { compressImageFile, usePhotoAttachmentState } from "@/components/entry-media";
 import { PaperPlaneSubmitButton } from "@/components/moments/action-feedback";
 import { DiaryDatePicker } from "@/components/moments/date-picker";
-import momentsStyles from "@/components/moments/moments.module.css";
+import momentsStyles from "@/components/moments/stroke-checklist.module.css";
 import { PaperFoldLoader } from "@/components/moments/paper-fold-loader";
 import {
   composeBodyWithChecklist,
@@ -100,7 +100,6 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
   const router = useRouter();
   const desktopWidth = useDesktopWidth();
   const minimal = true;
-  const shanjianDesktop = false;
   const isDesktop = desktopWidth;
   const isEdit = mode === "edit";
   const current = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
@@ -113,7 +112,7 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
   const seasonPrompt = season && season.date === date ? season.prompt : undefined;
   // Compare calendar dates at UTC midnight, not local instants that can straddle DST.
   const seasonNote = season && season.date !== date
-    ? `${shanjianDesktop ? "· " : "时令 · "}${season.name}后第 ${(Date.parse(date) - Date.parse(season.date)) / 86_400_000} 天`
+    ? `时令 · ${season.name}后第 ${(Date.parse(date) - Date.parse(season.date)) / 86_400_000} 天`
     : null;
   const photoInput = useRef<HTMLInputElement>(null);
   const [tagDraft, setTagDraft] = useState("");
@@ -188,7 +187,7 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
       if (!(link instanceof HTMLAnchorElement) || link.origin !== location.origin ||
         link.pathname.startsWith("//") || link.hasAttribute("download")) return;
       const activeEdition = document.documentElement.dataset.edition;
-      const desktop = isDesktopWidth() && (activeEdition === "shanjian" || activeEdition === "minimal");
+      const desktop = isDesktopWidth() && activeEdition === "minimal";
       if (desktop) {
         if ((link.target && link.target.toLowerCase() !== "_self") ||
           (link.pathname === location.pathname && link.search === location.search)) return;
@@ -281,16 +280,13 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
   const textDisabled = unavailable || (pending && !readOnly);
   const fieldErrors = state.fieldErrors ?? {};
   const dateHintId = fieldErrors.date ? "entry-date-error" : "entry-date-hint";
-  const cleanIdleStatus = shanjianDesktop && current.status === "saved" && current.savedAt === null
-    ? (isEdit && entry ? `第 ${entry.version} 版` : "")
-    : undefined;
-  const draftStatus = cleanIdleStatus ?? (isDesktop || minimal ? draftLabels[current.status] : undefined) ?? current.message;
+  const draftStatus = (isDesktop || minimal ? draftLabels[current.status] : undefined) ?? current.message;
   const submitLabel = pending
     ? "正在保存…"
     : isEdit
       ? "保存修改"
       : minimal ? "保存" : "保存这篇";
-  const cancelHref = (minimal || shanjianDesktop) && isEdit && entry ? `/entries/${entry.id}` : "/timeline";
+  const cancelHref = minimal && isEdit && entry ? `/entries/${entry.id}` : "/timeline";
   const characterCount = (
     <span className="character-count" aria-hidden="true">
       {body.length} / 50000
@@ -526,40 +522,28 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
       </div>
 
       <div className="field">
-        {minimal || (shanjianDesktop && body.length < 45_000) ? (
-          <label className="sr-only" htmlFor="entry-body">正文</label>
-        ) : (
-          <div className="field-meta">
-            <label className={shanjianDesktop ? "sr-only" : "field-label"} htmlFor="entry-body">
-              正文
-            </label>
-            {characterCount}
-          </div>
-        )}
-        <HeadlessMantineProvider>
-          <Textarea
-            autosize
-            minRows={8}
-            maxRows={isDesktop ? undefined : 24}
-            id="entry-body"
-            name="body"
-            value={prose}
-            disabled={textDisabled}
-            readOnly={readOnly}
-            onChange={(event) =>
-              editor.change(
-                "body",
-                composeBodyWithChecklist(event.target.value, checklistItems),
-              )
-            }
-            maxLength={50_000}
-            placeholder={seasonPrompt ?? "今天发生了什么？哪怕只写一句。"}
-            classNames={{ input: "field-control" }}
-            aria-invalid={Boolean(fieldErrors.body)}
-            aria-describedby={fieldErrors.body ? "entry-body-error" : undefined}
-            required={checklistItems.length === 0}
-          />
-        </HeadlessMantineProvider>
+        <label className="sr-only" htmlFor="entry-body">正文</label>
+        <AutosizeTextarea
+          minRows={8}
+          maxRows={isDesktop ? undefined : 24}
+          id="entry-body"
+          name="body"
+          value={prose}
+          disabled={textDisabled}
+          readOnly={readOnly}
+          onChange={(event) =>
+            editor.change(
+              "body",
+              composeBodyWithChecklist(event.target.value, checklistItems),
+            )
+          }
+          maxLength={50_000}
+          placeholder={seasonPrompt ?? "今天发生了什么？哪怕只写一句。"}
+          className="field-control"
+          aria-invalid={Boolean(fieldErrors.body)}
+          aria-describedby={fieldErrors.body ? "entry-body-error" : undefined}
+          required={checklistItems.length === 0}
+        />
         {fieldErrors.body ? (
           <p className="field-error" id="entry-body-error">
             {fieldErrors.body}
@@ -616,7 +600,7 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
                 transitionTypes={cancelHref === "/timeline" ? ["return-journal"] : undefined}
                 className="text-link entry-cancel-link"
               >
-                {shanjianDesktop && isEdit ? "取消" : "返回目录"}
+                返回目录
               </Link>
             </>
           )}

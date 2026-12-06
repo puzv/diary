@@ -222,23 +222,48 @@ async function publish(formData: FormData, editing: boolean): Promise<EntryState
         if (!draft && revision > 0) return false;
         await tx.entry.create({ data: { ...data, id, ownerId: user.id } });
       }
-      if (parsed.photos !== null && (hasPhotos || parsed.photos.length > 0)) {
-        const keptIds = parsed.photos.map(photo => photo.id);
-        await tx.entryPhoto.deleteMany({
-          where: {
-            ownerId: user.id,
-            itemId: id,
-            ...(keptIds.length ? { id: { notIn: keptIds } } : {}),
-          },
-        });
-        for (const [index, photo] of parsed.photos.entries()) {
-          await tx.entryPhoto.updateMany({
-            where: { id: photo.id, ownerId: user.id, itemId: id },
-            data: { caption: photo.caption, sortOrder: index },
-          });
-        }
-      }
-      if (draft) await tx.entryDraft.delete({ where: { id } });
+      const photosPayload = parsed.photos !== null && (hasPhotos || parsed.photos.length > 0)
+        ? JSON.stringify(parsed.photos.map((photo, index) => ({
+            id: photo.id,
+            caption: photo.caption,
+            sortOrder: index,
+          })))
+        : null;
+
+      await tx.$executeRaw`
+        WITH sync_entry_ts AS (
+          UPDATE entries
+          SET updated_at = GREATEST(updated_at, clock_timestamp())
+          WHERE id = ${id}::uuid AND owner_id = ${user.id}::uuid
+        ),
+        kept AS (
+          SELECT
+            (elem->>'id')::uuid AS id,
+            (elem->>'caption')::varchar(200) AS caption,
+            (elem->>'sortOrder')::smallint AS sort_order
+          FROM jsonb_array_elements(COALESCE(${photosPayload}::jsonb, '[]'::jsonb)) AS elem
+        ),
+        pruned_photos AS (
+          DELETE FROM entry_photos p
+          WHERE ${photosPayload !== null}::boolean
+            AND p.owner_id = ${user.id}::uuid
+            AND p.item_id = ${id}::uuid
+            AND NOT EXISTS (SELECT 1 FROM kept k WHERE k.id = p.id)
+        ),
+        updated_photos AS (
+          UPDATE entry_photos p
+          SET caption = k.caption, sort_order = k.sort_order
+          FROM kept k
+          WHERE ${photosPayload !== null}::boolean
+            AND p.id = k.id
+            AND p.owner_id = ${user.id}::uuid
+            AND p.item_id = ${id}::uuid
+        )
+        DELETE FROM entry_drafts
+        WHERE ${Boolean(draft)}::boolean
+          AND id = ${id}::uuid
+          AND owner_id = ${user.id}::uuid
+      `;
       return true;
     });
     if (!saved) return stale;

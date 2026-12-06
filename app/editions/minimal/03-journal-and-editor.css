@@ -1,0 +1,656 @@
+/* 目录与阅读：移动端子页仍保留精简封面栏。 */
+html[data-edition="minimal"] .app-shell .journal-paper {
+  background: var(--m-bg);
+}
+
+html[data-edition="minimal"] .app-shell .journal-paper::before,
+html[data-edition="minimal"] .app-shell .journal-paper:not([data-minimal-reading])::after,
+html[data-edition="minimal"] .app-shell [data-empty-scope] > [aria-hidden="true"] {
+  display: none;
+}
+
+html[data-edition="minimal"] .app-shell [data-journal-cover] {
+  color: var(--m-ink);
+  background: var(--m-bg);
+  text-shadow: none;
+}
+
+html[data-edition="minimal"] .app-shell [data-journal-cover] .journal-cover-title {
+  margin: 0;
+  color: inherit;
+  font-family: var(--journal-title-font, var(--m-serif));
+  font-weight: 400;
+  letter-spacing: 0;
+  writing-mode: horizontal-tb;
+  text-shadow: none;
+}
+
+html[data-edition="minimal"] .app-shell [data-journal-cover] .journal-cover-link {
+  min-height: 44px;
+  align-self: center;
+  padding: var(--m-space-8) 0;
+  color: var(--m-ink-2);
+  border-color: var(--m-line-strong);
+  white-space: nowrap;
+  text-shadow: none;
+}
+
+html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry] {
+  position: relative;
+  border: var(--m-stroke) solid transparent;
+  border-radius: var(--m-radius-sm);
+  transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease), transform 60ms var(--m-press-ease);
+}
+
+html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry]:hover {
+  border-color: var(--m-line);
+  background-color: var(--m-surface);
+  box-shadow: var(--m-card-shadow);
+}
+
+html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry][aria-current="page"] {
+  border-color: var(--m-line-strong);
+  background-color: var(--m-surface);
+  box-shadow: var(--m-card-shadow);
+}
+
+html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry][aria-current="page"]::before {
+  position: absolute;
+  inset: 8px auto 8px 0;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--m-mark);
+  content: "";
+}
+
+html[data-edition="minimal"] [data-minimal-resume] {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  margin-bottom: var(--m-space-12);
+  padding: 12px 14px;
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--m-surface);
+  box-shadow: var(--m-card-shadow);
+  transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease), transform 60ms var(--m-press-ease);
+}
+
+html[data-edition="minimal"] [data-minimal-resume]:hover {
+  border-color: var(--m-line-strong);
+  box-shadow: var(--m-card-shadow-hover);
+}
+
+html[data-edition="minimal"] [data-minimal-resume] small {
+  display: flex;
+  justify-content: space-between;
+  color: var(--m-mark);
+  font: 500 var(--m-text-12)/1.4 var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-minimal-resume] strong {
+  color: var(--m-ink);
+  font: 500 var(--m-text-14)/1.45 var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-minimal-resume] > span {
+  color: var(--m-ink-3);
+  font: 400 var(--m-text-12)/1.4 var(--m-sans);
+}
+
+html[data-edition="minimal"] .app-shell [data-journal-reader] .journal-paper {
+  position: relative;
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--m-surface);
+  box-shadow: var(--m-card-shadow);
+  transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease);
+}
+
+html[data-edition="minimal"] .app-shell [data-journal-reader] .journal-paper h2 {
+  font-size: clamp(var(--m-text-28), 3.2vw, var(--m-text-40));
+  line-height: 1.3;
+}
+
+/* 写作：工具行在桌面纸面的滚动区之外。 */
+html[data-edition="minimal"] .app-shell .page-shell:has([data-minimal-writing]) {
+  max-width: none;
+  padding: 0;
+}
+
+html[data-edition="minimal"] [data-minimal-writing] {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--m-bar-size));
+}
+
+html[data-edition="minimal"] .app-shell:has([data-minimal-writing]) > [data-minimal-nav][data-edition-toolbar] {
+  position: sticky;
+  top: 0;
+}
+
+html[data-edition="minimal"] [data-minimal-writing-tools] {
+  position: sticky;
+  top: var(--m-bar-size);
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--m-space-16);
+  width: min(var(--m-writing-width), calc(100% - 2 * var(--m-writing-gutter)));
+  flex: none;
+  margin-inline: auto;
+  background: var(--m-bg);
+}
+
+html[data-edition="minimal"] [data-minimal-writing-tools] :is(a, button) {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  color: var(--m-ink-3);
+  font-size: var(--m-text-14);
+}
+
+html[data-edition="minimal"] [data-minimal-writing-tools] :is(a, button):is(:hover, :focus-visible) {
+  color: var(--m-ink);
+}
+
+html[data-edition="minimal"] [data-minimal-writing] [data-writing-sheet] {
+  flex: 1;
+  padding-inline: max(var(--m-writing-gutter), env(safe-area-inset-left)) max(var(--m-writing-gutter), env(safe-area-inset-right));
+}
+
+html[data-edition="minimal"] [data-minimal-writing] :is([data-writing-sheet], [data-writing-leaf], [data-minimal-paper], .entry-form) {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-edition="minimal"] [data-minimal-writing] [data-writing-leaf] {
+  width: min(100%, var(--m-writing-width));
+  flex: 1;
+  margin-inline: auto;
+  padding-top: var(--m-space-24);
+}
+
+html[data-edition="minimal"] [data-minimal-writing] :is([data-minimal-paper], .entry-form) {
+  flex: 1;
+}
+
+html[data-edition="minimal"] [data-minimal-writing] .entry-form {
+  gap: var(--m-space-24);
+}
+
+html[data-edition="minimal"] [data-minimal-writing] .form-row {
+  align-items: start;
+  gap: var(--m-space-8) var(--m-space-24);
+  font-size: var(--m-text-13);
+}
+
+html[data-edition="minimal"] [data-minimal-writing] .field-control {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  color: var(--m-ink);
+  background-color: transparent;
+}
+
+html[data-edition="minimal"] [data-minimal-writing] .field-control::placeholder {
+  color: var(--m-ink-3);
+}
+
+/* The mood picker owns its own layout inside mood-picker.module.css. */
+html[data-edition="minimal"] [data-minimal-writing] #entry-mood {
+  flex: 1 1 18rem;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-edition="minimal"] [data-minimal-writing] [data-minimal-season] {
+  align-self: center;
+  margin-inline-start: auto;
+  color: var(--m-ink-3);
+  font-size: var(--m-text-12);
+}
+
+html[data-edition="minimal"] [data-minimal-writing] input[name="title"] {
+  font: 400 2rem/1.35 var(--journal-title-font, var(--m-serif));
+  letter-spacing: 0;
+}
+
+html[data-edition="minimal"] .app-shell [data-minimal-writing] textarea[name="body"] {
+  display: block;
+  min-height: 40vh;
+  background: none;
+  resize: none;
+}
+
+/* Writing surfaces show the caret, not a focus frame; the title gets a hairline instead. */
+html[data-edition="minimal"] .app-shell [data-minimal-writing] :is(textarea[name="body"], input[name="title"]):focus-visible {
+  outline: none;
+}
+
+html[data-edition="minimal"] .app-shell [data-minimal-writing] input[name="title"] {
+  border-bottom: var(--m-stroke) solid transparent;
+  transition: border-color var(--m-fast) var(--m-ease);
+}
+
+html[data-edition="minimal"] .app-shell [data-minimal-writing] input[name="title"]:focus-visible {
+  border-bottom-color: var(--m-line);
+}
+
+html[data-edition="minimal"] [data-minimal-writing] .form-alert {
+  border-color: var(--m-line);
+  background: var(--m-hover);
+}
+
+html[data-edition="minimal"] [data-minimal-save-bar] {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-space-8) var(--m-space-16);
+  margin-top: auto;
+  padding-block: var(--m-space-12) max(var(--m-space-12), env(safe-area-inset-bottom));
+  border-top: var(--m-stroke) solid var(--m-line);
+  background: var(--m-bg);
+}
+
+html[data-edition="minimal"] [data-minimal-save-meta] {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  min-width: 0;
+  gap: var(--m-space-4) var(--m-space-12);
+  color: var(--m-ink-3);
+  font-size: var(--m-text-12);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-edition="minimal"] [data-minimal-save-meta] .character-count {
+  color: inherit;
+}
+
+html[data-edition="minimal"] [data-minimal-draft-slip] {
+  overflow-wrap: anywhere;
+}
+
+html[data-edition="minimal"] [data-minimal-save-bar] .form-actions {
+  flex: none;
+  margin: 0 0 0 auto;
+}
+
+html[data-edition="minimal"] [data-minimal-writing] .button-primary {
+  min-height: 40px;
+  padding: 0 var(--m-space-16);
+  border-color: var(--m-accent);
+  color: var(--m-accent-ink);
+  background-color: var(--m-accent);
+  font: 400 var(--m-text-14)/1.2 var(--m-sans);
+  letter-spacing: 0;
+}
+
+html[data-edition="minimal"] [data-minimal-writing] .button-primary:hover:not(:disabled) {
+  color: var(--m-accent);
+  background-color: var(--m-accent-ink);
+}
+
+html[data-edition="minimal"] [data-minimal-writing] .entry-cancel-link,
+html[data-edition="minimal"] [data-minimal-writing] [data-minimal-leave-dialog] .button-secondary {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  padding: 0 var(--m-space-4);
+  border: 0;
+  color: var(--m-ink-3);
+  background: transparent;
+  font: 400 var(--m-text-14)/1.2 var(--m-sans);
+  letter-spacing: 0;
+  text-decoration: none;
+}
+
+html[data-edition="minimal"] .app-shell [data-minimal-writing] [data-minimal-leave-dialog] .button-secondary:hover:not(:disabled) {
+  color: var(--m-ink);
+  background: transparent;
+}
+
+html[data-edition="minimal"] [data-minimal-leave-dialog] {
+  position: fixed;
+  inset: 0;
+  width: min(26rem, calc(100% - 2 * var(--m-space-16)));
+  max-height: calc(100dvh - 2 * var(--m-space-16));
+  overflow: auto;
+  margin: auto;
+  padding: var(--m-space-24);
+  color: var(--m-ink);
+}
+
+html[data-edition="minimal"] [data-minimal-leave-dialog]::backdrop {
+  background: var(--m-scrim);
+}
+
+html[data-edition="minimal"] .app-shell [data-minimal-leave-dialog] h2 {
+  margin: 0 0 var(--m-space-8);
+  font: 500 var(--m-text-14)/1.5 var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-minimal-leave-dialog] p {
+  color: var(--m-ink-2);
+}
+
+html[data-edition="minimal"] [data-minimal-leave-dialog] p:not(:first-of-type, :empty) {
+  margin-top: var(--m-space-8);
+}
+
+html[data-edition="minimal"] [data-minimal-leave-dialog] > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--m-space-8);
+  margin-top: var(--m-space-16);
+}
+
+/* 浮层：目录日历使用原生对话框及现有焦点管理。 */
+html[data-edition="minimal"] .app-shell [data-minimal-calendar] {
+  padding: var(--m-space-12) var(--m-space-16) var(--m-space-16);
+  color: var(--m-ink);
+  background: var(--m-surface);
+  font-family: var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-minimal-calendar]::backdrop {
+  background: var(--m-scrim);
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] > header {
+  min-height: 22px;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] > header h2 {
+  color: var(--m-ink);
+  font: 400 var(--m-text-14)/1.4 var(--m-sans);
+  letter-spacing: 0;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--m-space-8);
+  padding: 4px 0;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] h3 {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  margin: 0;
+  color: var(--m-ink);
+  font: 400 var(--m-text-20)/28px var(--journal-title-font, var(--m-serif));
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] > div > div {
+  display: contents;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] > div > div button {
+  grid-row: 1;
+  width: auto;
+  min-height: 36px;
+  height: auto;
+  padding: 0;
+  color: var(--m-ink-3);
+  font: 400 var(--m-text-13)/19px var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] > div > div button:first-child {
+  grid-column: 1;
+  justify-self: start;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] > div > div button:last-child {
+  grid-column: 3;
+  justify-self: end;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] > div > div button::before {
+  content: none;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] :is(th, td) {
+  color: var(--m-ink-3);
+  font: 400 var(--m-text-13)/1.25 var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] thead {
+  border-block: 0;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] tbody tr {
+  border-bottom: var(--m-stroke) solid var(--m-line);
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] td > :is(a, time) {
+  display: grid;
+  min-height: 44px;
+  grid-template-rows: 26px;
+  align-content: center;
+  justify-items: center;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] [data-solar-terms] td > :is(a, time) {
+  grid-template-rows: 26px 14px;
+  row-gap: 3px;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] [data-day] > [data-minimal-calendar-term] {
+  margin-top: 2px;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] :is([data-day] > span:first-child, [data-minimal-calendar-number]) {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  place-items: center;
+  border-radius: 999px;
+  font-weight: 400;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] [data-day] > span:first-child {
+  color: var(--m-ink);
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] [data-day] > span:first-child::before {
+  inset: calc(100% + 3px) auto auto 50%;
+  width: 4px;
+  height: 4px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--m-ink);
+  transform: translateX(-50%);
+}
+
+html[data-edition="minimal"] [data-minimal-calendar-foot] > span {
+  inset: auto auto 2px 50%;
+  width: 4px;
+  height: 4px;
+  border: 0;
+  border-radius: 50%;
+  background: currentColor;
+  color: var(--m-ink);
+  transform: none;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] [data-day]:hover > span:first-child {
+  background: var(--m-hover);
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] [aria-current="date"] > span:first-child {
+  color: var(--m-surface);
+  background: var(--m-ink);
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] [data-day][aria-current="date"]:hover > span:first-child {
+  background: var(--m-ink);
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] [data-minimal-calendar-term] {
+  color: var(--m-ink-3);
+  font-size: var(--m-text-12);
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+html[data-edition="minimal"] [data-minimal-calendar] [data-minimal-calendar-term][data-minimal-term-mark] {
+  color: var(--m-mark);
+}
+
+html[data-edition="minimal"] [data-minimal-meta],
+html[data-edition="minimal"] [data-minimal-meta] time {
+  color: var(--m-ink-3);
+  font-size: var(--m-text-13);
+  letter-spacing: .04em;
+}
+
+html[data-edition="minimal"] [data-minimal-meta] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--m-space-12);
+}
+
+html[data-edition="minimal"] [data-minimal-meta]:not(:has([data-minimal-meta-actions])) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-edition="minimal"] [data-minimal-meta-text] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  row-gap: 4px;
+  word-break: keep-all;
+}
+
+html[data-edition="minimal"] [data-minimal-draft-badge] {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  margin-inline-end: 6px;
+  padding: 0 8px;
+  border: var(--m-stroke) solid rgb(200 75 56 / 28%);
+  border-radius: var(--m-radius-pill);
+  background: var(--m-mark-soft);
+  color: var(--m-mark);
+  font: 500 11px/18px var(--m-sans);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+html[data-edition="minimal"] [data-minimal-meta-actions] {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+html[data-edition="minimal"] [data-minimal-meta] [data-notebook-bookmark] {
+  flex: none;
+  color: var(--m-ink-2);
+  font-size: var(--m-text-13);
+}
+
+html[data-edition="minimal"] [data-minimal-meta] [aria-pressed="true"] {
+  --m-link-ink: var(--m-mark);
+  color: var(--m-mark);
+}
+
+html[data-edition="minimal"] .app-shell [data-journal-reader] [data-minimal-reading] {
+  max-width: 700px;
+  min-height: 0;
+  margin: 0;
+  padding: clamp(24px, 3.5vw, 40px);
+  color: var(--m-ink);
+}
+
+html[data-edition="minimal"] .app-shell [data-minimal-reading]:not([data-revisit-leaf]) [data-notebook-reading-title] {
+  margin: var(--m-space-16) 0 var(--m-space-24);
+  font: 400 clamp(1.75rem, 3.2vw, var(--m-text-40))/1.3 var(--journal-title-font, var(--m-serif));
+}
+
+html[data-edition="minimal"] [data-minimal-paragraph-break] {
+  display: none;
+}
+
+html[data-edition="minimal"] [data-minimal-reading] .journal-prose > p:not(:first-child) {
+  margin-block-start: 1em;
+}
+
+html[data-edition="minimal"] [data-minimal-reading-note] {
+  display: block;
+  margin-block-start: var(--m-space-24);
+  color: var(--m-ink-3);
+  font-size: var(--m-text-12);
+}
+
+html[data-edition="minimal"] [data-minimal-reading-actions] {
+  gap: 0 var(--m-space-12);
+  margin-top: var(--m-space-16);
+  padding-top: var(--m-space-4);
+  border-top: var(--m-stroke) solid var(--m-line);
+  font-size: var(--m-text-14);
+}
+
+html[data-edition="minimal"] [data-minimal-reading-actions] :is(a, button) + :is(a, button)::before {
+  margin-inline-end: var(--m-space-12);
+  color: var(--m-ink-3);
+  content: "·" / "";
+}
+
+html[data-edition="minimal"] [data-minimal-page-turns] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--m-space-16);
+  margin-block-start: var(--m-space-24);
+}
+
+html[data-edition="minimal"] [data-minimal-page-turns] a {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--m-space-4);
+  padding: 12px 16px;
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--m-surface);
+  color: var(--m-ink-2);
+  box-shadow: var(--m-card-shadow);
+  transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease), transform 60ms var(--m-press-ease);
+}
+
+html[data-edition="minimal"] [data-minimal-page-turns] a:hover {
+  border-color: var(--m-line-strong);
+  box-shadow: var(--m-card-shadow-hover);
+}
+
+html[data-edition="minimal"] [data-minimal-page-turns] [rel="next"] {
+  grid-column: 2;
+  text-align: end;
+}
+
+html[data-edition="minimal"] [data-minimal-page-turns] span {
+  color: var(--m-ink-3);
+  font-size: var(--m-text-12);
+}
+
+html[data-edition="minimal"] [data-minimal-page-turns] strong {
+  font-weight: 400;
+}
+

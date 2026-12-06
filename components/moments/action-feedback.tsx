@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import moments from "./moments.module.css";
+import moments from "./action-feedback.module.css";
 import { isMotionEnabled } from "./spring";
 
 const RING_CIRCUMFERENCE = 69.12;
@@ -119,10 +119,12 @@ export function CopyMorphButton({
   getText,
   label = "复制全文",
   copiedLabel = "已复制",
+  variant = "pill",
 }: {
   getText: () => string;
   label?: string;
   copiedLabel?: string;
+  variant?: "pill" | "inline";
 }) {
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -158,6 +160,27 @@ export function CopyMorphButton({
       setCopied(true);
       timerRef.current = window.setTimeout(() => setCopied(false), 1700);
     }
+  }
+
+  if (variant === "inline") {
+    return (
+      <button
+        type="button"
+        data-done={copied ? "" : undefined}
+        className={moments.copyInlineBtn}
+        onClick={() => void handleCopy()}
+      >
+        <span className={moments.copyInlineInner}>
+          <span className={moments.labelSwap}>
+            <span>{label}</span>
+            <span aria-hidden="true">✓ {copiedLabel}</span>
+          </span>
+        </span>
+        <span className="sr-only" aria-live="polite">
+          {copied ? copiedLabel : ""}
+        </span>
+      </button>
+    );
   }
 
   return (

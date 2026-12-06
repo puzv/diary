@@ -9,7 +9,8 @@
     "postinstall": "prisma generate",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "check:solar-terms": "node --experimental-strip-types scripts/check-solar-terms.ts",
+    "check:solar-terms": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-solar-terms.mts",
+    "test": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/domain.test.mts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
@@ -17,10 +18,7 @@
     "db:studio": "prisma studio"
   },
   "dependencies": {
-    "@mantine/core": "^9.8.1",
-    "@mantine/hooks": "^9.8.1",
     "@prisma/client": "6.19.3",
-    "daisyui": "^5.8.1",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1"

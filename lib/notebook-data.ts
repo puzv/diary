@@ -87,9 +87,12 @@ export async function getNotebook(ownerId: string, tab: NotebookTab, selectedId:
       FROM entry_drafts WHERE owner_id = ${owner}
     ),
     photo_counts AS (
-      SELECT item_id, count(*)::int AS total
-      FROM entry_photos WHERE owner_id = ${owner}
-      GROUP BY item_id
+      SELECT p.item_id, count(*)::int AS total
+      FROM entry_photos p
+      LEFT JOIN all_entries ae ON ae.id = p.item_id
+      WHERE p.owner_id = ${owner}
+        AND (ae.id IS NULL OR p.created_at <= ae.updated_at)
+      GROUP BY p.item_id
     ),
     visible AS (${source}),
     ordered AS (
@@ -110,8 +113,10 @@ export async function getNotebook(ownerId: string, tab: NotebookTab, selectedId:
     selected_photos AS (
       SELECT p.id, p.width, p.height, p.caption, p.sort_order AS "sortOrder", p.created_at
       FROM entry_photos p
+      JOIN ordered o ON o.sel_rn = 1 AND p.item_id = o.id
+      LEFT JOIN all_entries ae ON o.kind = 'entry' AND ae.id = o.id
       WHERE p.owner_id = ${owner}
-        AND p.item_id = (SELECT id FROM ordered WHERE sel_rn = 1 LIMIT 1)
+        AND (o.kind = 'draft' OR p.created_at <= ae.updated_at)
     ),
     day_counts AS (
       SELECT to_char(entry_date, 'YYYY-MM-DD') AS day, count(*)::int AS total,
@@ -244,8 +249,8 @@ export async function getEntryDetailBundle(ownerId: string, id: string): Promise
     ),
     photos AS (
       SELECT p.id, p.width, p.height, p.caption, p.sort_order AS "sortOrder", p.created_at
-      FROM entry_photos p
-      WHERE p.owner_id = ${owner} AND p.item_id = ${targetId}
+      FROM entry_photos p, target t
+      WHERE p.owner_id = ${owner} AND p.item_id = t.id AND p.created_at <= t.updated_at
     )
     SELECT
       (SELECT json_build_object(

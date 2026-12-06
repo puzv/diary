@@ -1,0 +1,679 @@
+/* 目录与阅读：桌面双栏。 */
+@media (min-width: 760px) {
+  html[data-edition="minimal"] [data-minimal-nav][data-edition-toolbar] {
+    position: sticky;
+    top: 0;
+  }
+
+  html[data-edition="minimal"] [data-minimal-nav-links] {
+    gap: var(--m-space-24);
+  }
+
+  html[data-edition="minimal"] .app-shell:has([data-desktop-journal]:not([data-minimal-entry-detail])) {
+    display: grid;
+    height: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: clip;
+  }
+
+  html[data-edition="minimal"] .app-shell .page-shell:has([data-desktop-journal]:not([data-minimal-entry-detail])) {
+    padding-block: 0;
+  }
+
+  html[data-edition="minimal"] .app-shell .page-shell:has([data-minimal-entry-detail]) {
+    padding-block-start: 0;
+    padding-inline: max(var(--m-writing-gutter), env(safe-area-inset-left)) max(var(--m-writing-gutter), env(safe-area-inset-right));
+  }
+
+  html[data-edition="minimal"] [data-desktop-journal]:not([data-minimal-entry-detail]),
+  html[data-edition="minimal"] [data-desktop-journal]:not([data-minimal-entry-detail]) > [data-mobile-view] {
+    height: 100%;
+    min-height: 0;
+  }
+
+  html[data-edition="minimal"] [data-desktop-journal]:not([data-minimal-entry-detail]) > [data-mobile-view] {
+    grid-template-columns: 336px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    font-family: var(--m-sans);
+  }
+
+  html[data-edition="minimal"] [data-minimal-entry-detail] > [data-mobile-view] {
+    display: block;
+    height: auto;
+  }
+
+  html[data-edition="minimal"] [data-minimal-entry-detail] [data-journal-reader] {
+    max-width: var(--m-writing-width);
+    margin-inline: auto;
+    padding: var(--m-space-24) 0 var(--m-space-48);
+    background: var(--m-bg);
+  }
+
+  html[data-edition="minimal"] [data-minimal-entry-detail] [data-journal-reader] > div:first-child {
+    min-height: 22px;
+    padding: 0 0 var(--m-space-16);
+    border-bottom: 0;
+    justify-content: flex-start;
+  }
+
+  html[data-edition="minimal"] [data-minimal-entry-detail] [data-notebook-back] {
+    display: inline-flex;
+    min-height: 28px;
+    color: var(--m-ink-3);
+    font: 400 var(--m-text-14)/22px var(--m-sans);
+  }
+
+  html[data-edition="minimal"] [data-minimal-entry-detail] [data-journal-reader] > div:first-child > span {
+    display: none;
+  }
+
+  html[data-edition="minimal"] :is([data-desktop-journal] [data-journal-cover], [data-minimal-mobile-only]),
+  html[data-edition="minimal"] [data-desktop-journal]:not([data-minimal-entry-detail]) [data-journal-reader] > :has(> [data-notebook-back]) {
+    display: none;
+  }
+
+  html[data-edition="minimal"] .app-shell [data-desktop-journal] :is([data-journal-directory], [data-journal-reader]) {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scroll-padding-block: var(--m-focus-offset);
+  }
+
+  html[data-edition="minimal"] [data-desktop-journal] [data-journal-directory] {
+    padding: var(--m-space-24) var(--m-space-16) var(--m-space-8) var(--m-space-4);
+    border-inline-end: var(--m-stroke) solid var(--m-line);
+  }
+
+  html[data-edition="minimal"] :is([data-minimal-index-head], [data-minimal-tabs], [data-minimal-directory-tools], [data-minimal-index-foot]) {
+    padding-inline: var(--m-space-8);
+  }
+
+  html[data-edition="minimal"] [data-minimal-index-head] {
+    justify-content: flex-start;
+    min-height: auto;
+    padding-block: var(--m-space-8);
+    border: 0;
+  }
+
+  html[data-edition="minimal"] .app-shell [data-minimal-index-head] h2 {
+    font: 500 var(--m-text-14)/1.4 var(--m-sans);
+  }
+
+  html[data-edition="minimal"] [data-minimal-index-head] > span,
+  html[data-edition="minimal"] [data-minimal-index-foot] {
+    color: var(--m-ink-3);
+    font-size: var(--m-text-12);
+  }
+
+  html[data-edition="minimal"] [data-minimal-tabs] {
+    gap: var(--m-space-24);
+    padding-block: 0 var(--m-space-8);
+  }
+
+  html[data-edition="minimal"] [data-minimal-tabs] a {
+    min-height: 36px;
+    padding-inline: 0;
+    color: var(--m-ink-3);
+    font-size: var(--m-text-14);
+  }
+
+  html[data-edition="minimal"] [data-minimal-tabs] small {
+    display: none;
+  }
+
+  html[data-edition="minimal"] [data-minimal-tabs] a[aria-current="page"] {
+    color: var(--m-ink);
+    box-shadow: none;
+  }
+
+  html[data-edition="minimal"] [data-minimal-tabs] a:hover {
+    color: var(--m-ink);
+  }
+
+  html[data-edition="minimal"] [data-minimal-directory-tools] {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 0 var(--m-space-12);
+    color: var(--m-ink-3);
+    font-size: var(--m-text-12);
+  }
+
+  html[data-edition="minimal"] [data-minimal-directory-tools] :is(a, button) {
+    min-height: 36px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-directory-tools] a {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  html[data-edition="minimal"] [data-minimal-index-content] {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+
+  html[data-edition="minimal"] [data-minimal-index-content] [data-day-control] {
+    margin-inline-end: var(--m-space-8);
+  }
+
+  html[data-edition="minimal"] .app-shell [data-minimal-month] {
+    position: sticky;
+    z-index: 2;
+    inset-block-start: 0;
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    margin-block: var(--m-space-12) var(--m-space-4);
+    padding-inline: var(--m-space-8);
+    color: var(--m-ink-3);
+    background: var(--m-bg);
+    font: 400 var(--m-text-12)/1.4 var(--m-sans);
+    letter-spacing: .08em;
+  }
+
+  html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry] {
+    grid-template-columns: 2ch minmax(0, 1fr) auto;
+    gap: var(--m-space-8);
+    min-height: 44px;
+    margin-block: 2px;
+    padding: 4px 10px;
+    border: var(--m-stroke) solid transparent;
+    border-radius: var(--m-radius-sm);
+    scroll-margin-block-start: 36px;
+  }
+
+  html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry]:hover,
+  html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry][aria-current="page"] {
+    border-color: var(--m-line);
+    background-color: var(--m-surface);
+  }
+
+  html[data-edition="minimal"] [data-journal-directory] [data-entry] > :is(time, [aria-label="日期待填"]),
+  html[data-edition="minimal"] [data-minimal-row-copy] > small {
+    color: var(--m-ink-3);
+    font: 400 var(--m-text-12)/1.4 var(--m-sans);
+    font-variant-numeric: tabular-nums;
+  }
+
+  html[data-edition="minimal"] [data-minimal-row-copy] {
+    display: contents;
+  }
+
+  html[data-edition="minimal"] [data-minimal-row-copy] > span {
+    overflow: hidden;
+    font: 400 var(--m-text-15)/1.4 var(--m-sans);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  html[data-edition="minimal"] [data-minimal-index-foot] {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--m-space-12);
+    border-top-color: var(--m-line);
+  }
+
+  /* 阅读区 */
+  html[data-edition="minimal"] [data-desktop-journal] [data-journal-reader] {
+    padding: clamp(var(--m-space-24), 6dvh, var(--m-space-48)) var(--m-space-16) var(--m-space-48)
+      clamp(var(--m-space-64), 6.5vw, var(--m-space-96));
+  }
+
+  html[data-edition="minimal"] .app-shell [data-minimal-reading]:not([data-revisit-leaf]) [data-notebook-reading-title] {
+    margin: var(--m-space-16) 0 var(--m-space-32);
+    font: 400 clamp(2rem, 3.2vw, var(--m-text-40))/1.3 var(--journal-title-font, var(--m-serif));
+  }
+
+  html[data-edition="minimal"] [data-minimal-reading-note] {
+    margin-block-start: var(--m-space-32);
+  }
+
+  html[data-edition="minimal"] [data-minimal-reading-actions] {
+    gap: 0 var(--m-space-8);
+  }
+
+  html[data-edition="minimal"] [data-minimal-reading-actions] :is(a, button) + :is(a, button)::before {
+    margin-inline-end: var(--m-space-8);
+  }
+
+  html[data-edition="minimal"] .app-shell [data-journal-reader] [data-empty-scope] {
+    min-height: 100%;
+    padding: var(--m-space-24) 0;
+  }
+
+  html[data-edition="minimal"] [data-journal-reader]:has([data-empty-scope]) {
+    padding-inline: var(--m-space-24);
+  }
+
+  html[data-edition="minimal"] .app-shell [data-journal-reader] [data-empty-scope] h2 {
+    margin: 0;
+    color: var(--m-ink);
+    font-size: var(--m-text-20);
+  }
+
+  html[data-edition="minimal"] [data-journal-reader] [data-empty-scope] > p {
+    display: none;
+  }
+
+  html[data-edition="minimal"] .app-shell:has([data-minimal-writing]) {
+    display: grid;
+    height: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: clip;
+  }
+
+  html[data-edition="minimal"] [data-minimal-writing] {
+    height: 100%;
+    min-height: 0;
+  }
+
+  html[data-edition="minimal"] [data-minimal-writing] [data-writing-sheet] {
+    /* Only the writing surface scrolls; the footer sticks to its bottom edge. */
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable both-edges;
+    scroll-padding-block: var(--m-space-8) calc(2 * var(--m-space-48));
+  }
+
+  html[data-edition="minimal"] [data-minimal-writing] .form-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  html[data-edition="minimal"] [data-minimal-writing] textarea[name="body"] {
+    overflow: hidden;
+  }
+}
+
+/* 手机端 */
+@media (width < 760px) {
+  html[data-edition="minimal"] :is([data-minimal-desktop-only], [data-desktop-journal] [data-journal-cover]) {
+    display: none;
+  }
+
+  html[data-edition="minimal"] [data-auth-edition="minimal"] {
+    align-items: start;
+    padding-block-start: calc(7.25rem + env(safe-area-inset-top));
+  }
+
+  html[data-edition="minimal"] [data-minimal-nav-inner] {
+    padding-inline: 20px;
+    gap: 10px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-wordmark] {
+    min-width: 36px;
+    gap: 0;
+    background-image: none;
+  }
+
+  html[data-edition="minimal"] [data-minimal-wordmark] svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-nav] a[data-minimal-desktop-link] {
+    display: none;
+  }
+
+  html[data-edition="minimal"] [data-minimal-nav-links] {
+    gap: 10px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-switch-group] {
+    gap: 6px;
+  }
+
+  html[data-edition="minimal"] .app-shell .page-shell:has([data-desktop-journal]) {
+    padding: 0;
+  }
+
+  /* 02 · 首页与月历目录 */
+  html[data-edition="minimal"] [data-desktop-journal] > [data-mobile-view="index"] [data-journal-directory] {
+    min-height: calc(100dvh - var(--m-bar-size));
+    padding: var(--m-space-12) var(--m-space-24) var(--m-space-24);
+    border-right: 0;
+    background: var(--m-bg);
+    gap: var(--m-space-8);
+  }
+
+  html[data-edition="minimal"] [data-minimal-mobile-overview] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--m-space-12);
+    margin: 4px 0 8px;
+    padding: 20px var(--m-space-24);
+    border: var(--m-stroke) solid var(--m-line);
+    border-radius: var(--m-radius);
+    background: var(--m-surface);
+    box-shadow: var(--m-card-shadow);
+  }
+
+  html[data-edition="minimal"] [data-minimal-mobile-overview] header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  html[data-edition="minimal"] [data-minimal-mobile-overview] header h1 {
+    margin: 0;
+    color: var(--m-ink);
+    font: 400 var(--m-text-28)/37px var(--journal-title-font, var(--m-serif));
+    letter-spacing: 0;
+  }
+
+  html[data-edition="minimal"] [data-minimal-overview-stats] {
+    margin: 0;
+    color: var(--m-ink-2);
+    font: 400 var(--m-text-13)/18px var(--m-sans);
+    font-variant-numeric: tabular-nums;
+  }
+
+  html[data-edition="minimal"] [data-minimal-overview-cta] {
+    padding-top: var(--m-space-12);
+  }
+
+  html[data-edition="minimal"] [data-minimal-overview-cta] a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 46px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: var(--m-radius-pill);
+    background: var(--m-accent);
+    color: var(--m-accent-ink);
+    font: 500 var(--m-text-14)/22px var(--m-sans);
+    text-decoration: none;
+  }
+
+  html[data-edition="minimal"] [data-minimal-overview-links] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 44px;
+    color: var(--m-ink-2);
+    font: 400 var(--m-text-14)/22px var(--m-sans);
+  }
+
+  html[data-edition="minimal"] [data-minimal-overview-links] :is(button, a) {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--m-ink-2);
+  }
+
+  html[data-edition="minimal"] [data-minimal-overview-links] svg {
+    flex: none;
+    color: var(--m-ink-3);
+    transition: color var(--m-fast) ease;
+  }
+
+  html[data-edition="minimal"] [data-minimal-overview-links] :is(button, a):is(:hover, :focus-visible) svg {
+    color: var(--m-ink);
+  }
+
+  html[data-edition="minimal"] [data-minimal-index-head] {
+    display: none;
+  }
+
+  html[data-edition="minimal"] [data-minimal-tabs] {
+    gap: 28px;
+    padding: 0;
+  }
+
+  html[data-edition="minimal"] [data-minimal-tabs] a {
+    min-height: 36px;
+    padding: 0;
+    color: var(--m-ink-3);
+    font: 400 var(--m-text-14)/22px var(--m-sans);
+  }
+
+  html[data-edition="minimal"] [data-minimal-tabs] small {
+    display: none;
+  }
+
+  html[data-edition="minimal"] [data-minimal-tabs] a[aria-current="page"] {
+    color: var(--m-ink);
+    box-shadow: none;
+  }
+
+  html[data-edition="minimal"] [data-minimal-resume] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    margin: 4px 0;
+    padding: 10px 14px;
+    border: var(--m-stroke) solid var(--m-line);
+    border-radius: var(--m-radius);
+    background: var(--m-surface);
+    box-shadow: var(--m-card-shadow);
+  }
+
+  html[data-edition="minimal"] [data-minimal-resume] > span {
+    display: none;
+  }
+
+  html[data-edition="minimal"] [data-minimal-resume] small {
+    color: var(--m-mark);
+    font: 400 var(--m-text-13)/18px var(--m-sans);
+  }
+
+  html[data-edition="minimal"] [data-minimal-resume] strong {
+    color: var(--m-ink);
+    font: 400 var(--m-text-15)/22px var(--m-sans);
+  }
+
+  html[data-edition="minimal"] .app-shell [data-minimal-month] {
+    margin: 6px 0 2px;
+    color: var(--m-ink-3);
+    font: 400 var(--m-text-12)/18px var(--m-sans);
+    letter-spacing: 0;
+  }
+
+  html[data-edition="minimal"] .app-shell [data-minimal-month] button {
+    padding: 0;
+  }
+
+  html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry] {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    gap: var(--m-space-8);
+    min-height: 54px;
+    margin-block: 4px;
+    padding: 6px 12px;
+    border: var(--m-stroke) solid var(--m-line);
+    border-radius: 14px;
+    background: var(--m-surface);
+    box-shadow: var(--m-card-shadow);
+  }
+
+  html[data-edition="minimal"] [data-journal-directory] [data-entry] > :is(time, [aria-label="日期待填"]),
+  html[data-edition="minimal"] [data-minimal-row-copy] > small {
+    color: var(--m-ink-3);
+    font: 400 var(--m-text-12)/18px var(--m-sans);
+    font-variant-numeric: tabular-nums;
+  }
+
+  html[data-edition="minimal"] [data-minimal-row-copy] {
+    display: contents;
+  }
+
+  html[data-edition="minimal"] [data-minimal-row-copy] > span {
+    overflow: hidden;
+    color: var(--m-ink);
+    font: 400 var(--m-text-15)/22px var(--m-sans);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  html[data-edition="minimal"] [data-minimal-index-foot] {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: auto;
+    padding-top: 20px;
+    border-top: 0;
+    color: var(--m-ink-3);
+    font: 400 var(--m-text-13)/18px var(--m-sans);
+  }
+
+  html[data-edition="minimal"] [data-minimal-index-foot] a {
+    min-height: 36px;
+  }
+
+  /* 03 & 07 · 手机阅读页 */
+  html[data-edition="minimal"] [data-desktop-journal] > [data-mobile-view="leaf"] [data-journal-reader] {
+    min-height: calc(100dvh - var(--m-bar-size));
+    padding: var(--m-space-16) var(--m-space-24) var(--m-space-32);
+    background: var(--m-bg);
+  }
+
+  html[data-edition="minimal"] [data-desktop-journal] > [data-mobile-view="leaf"] [data-journal-reader] > div:first-child {
+    min-height: 22px;
+    padding: 0 0 18px;
+    border-bottom: 0;
+    justify-content: flex-start;
+  }
+
+  html[data-edition="minimal"] [data-desktop-journal] > [data-mobile-view="leaf"] [data-notebook-back] {
+    min-height: 28px;
+    color: var(--m-ink-3);
+    font: 400 var(--m-text-14)/22px var(--m-sans);
+  }
+
+  html[data-edition="minimal"] [data-desktop-journal] > [data-mobile-view="leaf"] [data-journal-reader] > div:first-child > span {
+    display: none;
+  }
+
+  html[data-edition="minimal"] [data-minimal-meta] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-meta]:not(:has([data-minimal-meta-actions])) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html[data-edition="minimal"] [data-minimal-reading] [data-notebook-reading-title] {
+    margin: 20px 0;
+    font: 400 var(--m-text-28)/37px var(--journal-title-font, var(--m-serif));
+  }
+
+  html[data-edition="minimal"] [data-minimal-reading-actions] {
+    padding-block: var(--m-space-12);
+    border-bottom: var(--m-stroke) solid var(--m-line);
+  }
+
+  /* 04 · 手机写作页 */
+  html[data-edition="minimal"] [data-minimal-writing-tools] {
+    position: static;
+    width: calc(100% - 2 * var(--m-space-24));
+    min-height: 44px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-writing] [data-writing-leaf] {
+    padding-top: var(--m-space-12);
+  }
+
+  html[data-edition="minimal"] [data-minimal-writing] .entry-form {
+    gap: 18px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-writing] .form-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px var(--m-space-12);
+  }
+
+  html[data-edition="minimal"] [data-minimal-writing] .form-row > .field {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  html[data-edition="minimal"] [data-minimal-writing] #entry-mood {
+    flex: 1 1 100%;
+    margin-top: 4px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-writing] [data-minimal-season] {
+    margin: 0;
+  }
+
+  html[data-edition="minimal"] [data-minimal-writing] input[name="title"] {
+    font-size: var(--m-text-28);
+    line-height: 37px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-save-bar] {
+    width: calc(100% + 2 * var(--m-space-24));
+    margin-inline: calc(-1 * var(--m-space-24));
+    padding: var(--m-space-12) var(--m-space-24) max(var(--m-space-16), env(safe-area-inset-bottom));
+    flex-wrap: nowrap;
+  }
+
+  html[data-edition="minimal"] [data-minimal-save-meta] {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  html[data-edition="minimal"] .app-shell [data-journal-directory] [data-empty-scope]:not([data-empty-scope="trash"]) {
+    min-height: 0;
+    margin: 0;
+    padding: 48px 16px 36px;
+    border: 0;
+    background: transparent;
+  }
+
+  html[data-edition="minimal"] .app-shell [data-journal-directory] [data-empty-scope] h2 {
+    margin: 0;
+    color: var(--m-ink);
+    font: 400 var(--m-text-20)/1.4 var(--journal-title-font, var(--m-serif));
+    letter-spacing: 0;
+  }
+
+  html[data-edition="minimal"] .app-shell [data-journal-directory] [data-empty-scope] p {
+    margin-top: 8px;
+    color: var(--m-ink-3);
+    font: 400 var(--m-text-14)/1.7 var(--m-sans);
+  }
+
+  html[data-edition="minimal"] [data-journal-directory]:has([data-minimal-mobile-overview]) [data-empty-scope] > div:last-child {
+    display: none;
+  }
+
+  /* 05 · 寻笺与回望 */
+  html[data-edition="minimal"] [data-revisit-query] {
+    gap: var(--m-space-12);
+  }
+
+  html[data-edition="minimal"] [data-revisit-read] {
+    visibility: visible;
+    color: var(--m-ink-3);
+  }
+
+  /* 06 · 手机按月翻阅浮层 */
+  html[data-edition="minimal"] .app-shell [data-minimal-calendar] {
+    width: min(342px, calc(100vw - 48px));
+    padding: 14px 16px 18px;
+  }
+
+  html[data-edition="minimal"] [data-minimal-calendar] table td > :is(a, time) {
+    min-height: 46px;
+  }
+}
+

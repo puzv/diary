@@ -1,0 +1,240 @@
+/* TagComposer (inline capsule + spring pills + quick suggestions) */
+.tagComposerBlock {
+  display: grid;
+  gap: 8px;
+}
+
+.tagComposerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tagAddTrigger {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  border-radius: 999px;
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-ink-2, #55544f);
+  font: 400 12px/18px var(--m-sans, system-ui, sans-serif);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, transform 220ms cubic-bezier(.3, 1.45, .5, 1);
+}
+
+.tagAddTrigger:hover:not(:disabled),
+.tagAddTrigger:focus-visible:not(:disabled) {
+  border-color: var(--m-line-strong, rgb(28 28 26 / 18%));
+  background: var(--m-hover, #efece4);
+  color: var(--m-ink, #1c1c1a);
+}
+
+.tagAddTrigger:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.tagAddTrigger:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+
+.tagPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 30px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  border-radius: 999px;
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-ink, #1c1c1a);
+  font: 400 12px/18px var(--m-sans, system-ui, sans-serif);
+  animation: hachimiTagPop 240ms cubic-bezier(.3, 1.45, .5, 1) both;
+}
+
+.tagPillHash {
+  color: var(--m-mark, #c84b38);
+  font-weight: 500;
+}
+
+.tagPillLabel {
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tagPillRemove {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--m-ink-3, #7a776e);
+  font: 400 14px/1 var(--m-sans, system-ui, sans-serif);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.tagPillRemove:hover:not(:disabled) {
+  background: var(--m-hover, #efece4);
+  color: var(--m-ink, #1c1c1a);
+}
+
+.tagCapsule {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 2px 4px 2px 11px;
+  border: 1px solid var(--m-line-strong, rgb(28 28 26 / 18%));
+  border-radius: 999px;
+  background: var(--m-surface, #ffffff);
+  box-shadow: var(--m-card-shadow, 0 2px 10px -4px rgb(36 30 22 / 6%));
+  animation: hachimiTagPop 220ms cubic-bezier(.3, 1.35, .5, 1) both;
+  transition: border-color 160ms ease, box-shadow 180ms ease;
+}
+
+.tagCapsule:focus-within {
+  border-color: var(--m-ink, #1c1c1a);
+  box-shadow: var(--m-card-shadow, 0 2px 10px -4px rgb(36 30 22 / 6%)), 0 0 0 3px color-mix(in srgb, var(--m-ink, #1c1c1a) 10%, transparent);
+}
+
+.tagCapsuleHash {
+  flex: none;
+  color: var(--m-mark, #c84b38);
+  font: 500 13px/1 var(--m-sans, system-ui, sans-serif);
+}
+
+.tagCapsuleInput {
+  width: 108px;
+  min-width: 72px;
+  max-width: 44vw;
+  min-height: 26px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--m-ink, #1c1c1a);
+  font: 400 13px/20px var(--m-sans, system-ui, sans-serif);
+}
+
+.tagCapsuleInput::placeholder {
+  color: var(--m-ink-3, #7a776e);
+}
+
+.tagCapsuleInput:is(:focus, :focus-visible) {
+  outline: none;
+}
+
+.tagConfirmBtn {
+  flex: none;
+  min-height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--m-accent, #1c1c1a);
+  color: var(--m-accent-ink, #faf8f4);
+  font: 500 11.5px/24px var(--m-sans, system-ui, sans-serif);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 140ms ease, transform 180ms cubic-bezier(.3, 1.45, .5, 1);
+}
+
+.tagConfirmBtn:active {
+  transform: scale(0.94);
+}
+
+.tagDismissBtn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--m-ink-3, #7a776e);
+  font: 400 15px/1 var(--m-sans, system-ui, sans-serif);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.tagDismissBtn:hover {
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-ink, #1c1c1a);
+}
+
+.tagSuggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tagSuggestionsLabel {
+  color: var(--m-ink-3, #7a776e);
+  font: 400 11.5px/20px var(--m-sans, system-ui, sans-serif);
+}
+
+.tagSuggestionChip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 9px;
+  border: 1px dashed var(--m-line-strong, rgb(28 28 26 / 18%));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--m-ink-2, #55544f);
+  font: 400 11.5px/22px var(--m-sans, system-ui, sans-serif);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, transform 180ms cubic-bezier(.3, 1.45, .5, 1);
+}
+
+.tagSuggestionChip:hover:not(:disabled) {
+  border-style: solid;
+  border-color: var(--m-line-strong, rgb(28 28 26 / 18%));
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-ink, #1c1c1a);
+}
+
+.tagSuggestionChip:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+@media (width < 760px) {
+  .tagCapsuleInput {
+    width: 118px;
+    font-size: 16px;
+  }
+}
+
+@keyframes hachimiTagPop {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tagAddTrigger,
+  .tagPillRemove,
+  .tagCapsule,
+  .tagConfirmBtn,
+  .tagDismissBtn,
+  .tagSuggestionChip {
+    transition: none;
+  }
+
+  .tagPill,
+  .tagCapsule {
+    animation: none;
+  }
+}

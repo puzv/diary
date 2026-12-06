@@ -5,8 +5,8 @@ Next.js 16 App Router · React 19 · Prisma 6.19.3 · PostgreSQL personal web di
 ## 1. Project Identity & Dual-Mode Baseline
 
 - **App Name**: **今日哈基米** (with a peeking white cat + hardcover diary + vermilion bookmark motif across `app/icon.svg`, `public/icon.svg`, `app/apple-icon.tsx`, `app/manifest.ts`, and `components/brand-icon.tsx`).
-- **Dual-Mode & Day/Night Switch (`lib/edition.ts`)**: `极简 ("minimal") | 哈基米 ("hachimi")` mode switcher (`editionCookie = "hachimi_mode"`, rendered as a 3D `EditionPicker` rocker switch) plus a `ThemeInkSwitch` Day/Night ink-drop switch (`themeCookie = "hachimi_theme"`, `light | dark`).
-- **DOM & Storage Attributes**: `<html lang="zh-CN" data-edition="minimal" data-mode={mode} data-theme={theme}>` keeps `minimal.css` active as the shared clean visual baseline across both modes (`极简` provides pure distraction-free journaling; `哈基米` mode's visual differentiation and companion/pet system are pending dedicated design plans — do NOT add unrequested visual redesigns or pet widgets before planning them).
+- **Dual-Mode & Day/Night Switch (`lib/edition.ts`)**: `今日 ("minimal") | 哈基米 ("hachimi")` mode switcher (`editionCookie = "hachimi_mode"`, rendered as a 3D `EditionPicker` rocker switch routing between distraction-free journaling and `/hachimi`), plus a `ThemeInkSwitch` Day/Night ink-drop switch (`themeCookie = "hachimi_theme"`, `light | dark`).
+- **DOM & Companion Status**: `<html lang="zh-CN" data-edition="minimal" data-mode={mode} data-theme={theme}>` keeps `minimal.css` active as the shared baseline across both spaces. Phase 2 **Step 1** (PR #28: companion ledger, idle `+1 🐾 / +10 🐟` daily supply, `1 🐾 → 10 🐟` conversion, pebble mood meter, stroke checklist, paper-plane save animation, 3D coin recall) and **Step 2** (PR #29: `/hachimi` `8×5` oblique cutaway study nook, `0.5`-tile floor/wall snapping, tabletop/shelf stacking, Day/Night window beams & lamp halos, editable wall note, fish shop, decoupled `spriteUrl` slots) are live; **Step 3+** (roaming layered cat companion, `🎁 初遇猫包` unboxing, fish feeding into `ceramic_bowl`) remains next to design before implementing.
 - **Cookie & Storage Prefix**: Use `hachimi` prefixes (`hachimi_session`, `hachimi_mode`, `hachimi_theme`, `hachimi:*`).
 - **Visual Preservation**: Do not alter desktop (`>= 760px`), mobile (`< 760px`), or `<ViewTransition>` / `transitionTypes` animations unless explicitly requested.
 
@@ -20,10 +20,10 @@ Next.js 16 App Router · React 19 · Prisma 6.19.3 · PostgreSQL personal web di
 ## 3. Performance & Caching Invariants
 
 - Remote DB has `~350–400ms` network RTT and `~1.8s` cold TLS handshake latency. `instrumentation.ts` pre-warms Prisma on Node server startup.
-- Keep reads consolidated into **single PostgreSQL CTE queries** (`lib/notebook-data.ts`, `app/(app)/revisit/actions.ts`). Avoid parallel multi-query `Promise.all` bursts that open extra cold TLS connections.
+- Keep reads and companion state transitions consolidated into **single PostgreSQL CTE / single-statement queries** (`lib/notebook-data.ts`, `app/(app)/revisit/actions.ts`, `lib/companion-data.ts`, `lib/actions/companion.ts`). Avoid parallel multi-query `Promise.all` bursts that open extra cold TLS connections.
 - `lib/auth.ts` combines `React.cache()` per-request deduplication with a `globalThis` bounded 30s LRU session cache (populated only *after* `$transaction` commits; evicted on `revokeSession` and `changePasswordAction`).
 - `next.config.ts` sets `experimental.staleTimes` (`dynamic: 30, static: 180`):
-  - Every write Server Action or Route Handler MUST call `revalidatePath` for affected routes (`/timeline`, `/entries/new`, `/revisit`, `/account`, `/entries/[id]`, `/entries/[id]/edit`).
+  - Every write Server Action or Route Handler MUST call `revalidatePath` for affected routes (`/timeline`, `/entries/new`, `/revisit`, `/account`, `/entries/[id]`, `/entries/[id]/edit`, `/hachimi`).
   - Auth actions (`loginAction`, `registerAction`, `logoutAction`) MUST call `revalidatePath("/", "layout")`.
   - Directory/nav links use `lib/client-prefetch.ts` (`45ms` hover debounce + `550ms` staggered idle `full` prefetch) instead of `IntersectionObserver` prefetching; clear client dedupe on mutations via `clearClientPrefetchCache()`.
 
@@ -35,6 +35,6 @@ Next.js 16 App Router · React 19 · Prisma 6.19.3 · PostgreSQL personal web di
 
 ## 5. On-Demand Project Memory (Read When Relevant)
 
-- Dual-mode UI, responsive breakpoints, CSS isolation, `<BrandIcon />`, Figma design → [`docs/editions-and-ui.md`](docs/editions-and-ui.md)
-- Schema, single-CTE queries, optimistic concurrency, photos, exports, privacy lock → [`docs/architecture-and-data.md`](docs/architecture-and-data.md)
+- Dual-mode UI, `/hachimi` oblique nook architecture, CSS isolation, `<BrandIcon />`, Figma design → [`docs/editions-and-ui.md`](docs/editions-and-ui.md)
+- Schema, single-CTE queries, companion ledger, optimistic concurrency, photos, exports, privacy lock → [`docs/architecture-and-data.md`](docs/architecture-and-data.md)
 - Opening, reviewing, checking Vercel, and merging PRs → [`.agents/skills/pr-release/SKILL.md`](.agents/skills/pr-release/SKILL.md)

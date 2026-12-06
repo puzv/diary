@@ -1,8 +1,4 @@
 @import "tailwindcss";
-@plugin "daisyui" {
-  themes: false;
-  include: badge, card;
-}
 
 @theme {
   --color-paper: #f4eee1;
@@ -32,7 +28,7 @@
   --brand-ink: #18392f;
   --brand-secondary: #5c6c63;
   --journal-landscape: linear-gradient(180deg, #14382f9e, #173b3610 19%,
-    #173b3614 31%, #183b354d 50%, #102e2de8), url("/mountain-journal.webp");
+    #173b3614 31%, #183b354d 50%, #102e2de8);
 }
 
 @layer base {
@@ -359,7 +355,7 @@
   gap: 0.85rem;
   padding: clamp(1.35rem, 4vw, 3rem);
   min-height: 9rem;
-  background: #d3c8ab url("/mountain-journal.webp") center 48% / cover;
+  background: linear-gradient(160deg, #d8ceb7, #c6baa0);
 }
 
 .auth-brand .brand-copy {
@@ -640,8 +636,7 @@ textarea.field-control {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(90deg, #17382ff5, #17382fb5 38%, transparent 78%),
-    url("/mountain-journal.webp") center 56% / cover;
+  background: linear-gradient(90deg, #17382ff5, #17382fb5 38%, #102e2d80 78%);
 }
 
 .timeline-hero .journal-cover-link {

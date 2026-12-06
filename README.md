@@ -6,7 +6,7 @@
 
 ## 双模式切换
 
-登录页和站内顶部导航都可以切换 **「极简」** 与 **「哈基米」**（Cookie `hachimi_mode` 会记住当前选择）。两种模式共用同一份安全可靠的日记数据；「极简」模式提供纯粹无打扰的读写体验，「哈基米」模式后续将承接宠物与陪伴扩展功能。手机端与桌面端（`≥ 760px`）自动切换单栏翻阅或左目录右正文双栏布局。
+登录页和站内顶部导航都可以切换 **「今日」** 与 **「哈基米」**（Cookie `hachimi_mode` 会记住当前选择），并支持日/夜墨滴开关（Cookie `hachimi_theme`）。两种模式共用同一份安全可靠的日记数据；「今日」模式提供纯粹无打扰的读写体验，「哈基米」模式提供 `/hachimi` 手账风斜轴测书房小屋、每日伴读补给（`+1 🐾 / +10 🐟`）、印章兑换与小鱼干家具铺。手机端与桌面端（`≥ 760px`）自动切换单栏翻阅或左目录右正文双栏布局。
 
 ## 本地运行
 
@@ -16,9 +16,11 @@
 Copy-Item .env.example .env
 # 编辑 .env，把 DATABASE_URL 换成你自己的数据库连接串
 npm ci
-npm run db:migrate
+npm run db:deploy
 npm run dev
 ```
+
+> 注意：请勿对共享或远程生产 PostgreSQL 数据库执行 `npm run db:migrate`（`prisma migrate dev`）或 `prisma migrate reset`，仅使用增量迁移 `npm run db:deploy`。
 
 浏览器打开 [本地日记](http://127.0.0.1:3000)。`npm ci` 的 `postinstall` 会运行 `prisma generate`；`npm run build` 也会先生成 Prisma Client，因此干净安装和构建不依赖已有生成物。
 
@@ -26,7 +28,7 @@ npm run dev
 
 ## 本地账号与登录
 
-- `/login` 和 `/register` 互相链接，支持在页面内直接切换登录与注册，以及「极简 / 哈基米」模式切换。系统要求减少动态效果时不播放入场动画。
+- `/login` 和 `/register` 互相链接，支持在页面内直接切换登录与注册，以及「今日 / 哈基米」模式与日夜主题切换。系统要求减少动态效果时不播放入场动画。
 - 已登录时访问 `/login` 或 `/register` 会转到 `/timeline`。未登录时打开受保护页面，会转到带 `next` 的登录页，保留原路径和查询参数；登录或注册成功后返回该页面。提交时服务端会重新验证 `next`：只接受站内路径，拒绝外部地址、反斜杠及登录、注册路径；缺失或无效时转到 `/timeline`。
 - 用户名在服务端先去除首尾空白，再转成小写，只接受 ASCII `[a-z0-9_]`，长度为 3–32。数据库对 `users.username` 建立唯一索引；并发注册的 `P2002` 唯一键冲突会按类型识别，并显示友好的“用户名已被使用”。
 - 密码不做 trim，长度必须在 8–128 个字符之间，并额外限制 UTF-8 不超过 512 字节。登录和注册使用同一套校验，确认密码缺失或不一致时返回 `confirmPassword` 字段错误；确认密码不会被保存或记录。
@@ -46,10 +48,10 @@ npm run dev
 ## 数据库迁移
 
 ```powershell
-npm run db:migrate     # 本地开发：prisma migrate dev
-npm run db:deploy      # 已提交迁移：prisma migrate deploy
+npm run db:deploy      # 推荐：应用已提交的增量迁移（prisma migrate deploy）
 npm run db:status      # 查看迁移状态
 npm run db:studio      # 打开 Prisma Studio
+# npm run db:migrate   # 仅限本地独立空库开发新迁移，切勿对远程/生产库执行
 ```
 
 账号与会话迁移位于 `prisma/migrations/20260102000000_username_auth_sessions/`，是初始迁移之后的增量迁移。它只新增 `users.username`、`users.password_hash`、唯一索引、凭据成对约束和 `sessions` 表；不修改初始迁移，也不删除既有用户、日记或 Docker 数据。旧用户迁移后两个凭据字段都为 `NULL`，因此数据库中的成对 `CHECK` 约束仍然成立。

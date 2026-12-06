@@ -16,23 +16,26 @@ const notices: Record<NotebookOperation, string> = {
 async function changeItem(tx: Prisma.TransactionClient, ownerId: string, { id, kind, operation }: NotebookMutation) {
   const where = { id, ownerId };
   if (operation === "empty") {
-    const trashedEntries = await tx.entry.findMany({
-      where: { ownerId, deletedAt: { not: null } },
-      select: { id: true },
-    });
-    const trashedDrafts = await tx.entryDraft.findMany({
-      where: { ownerId, entryId: null, deletedAt: { not: null } },
-      select: { id: true },
-    });
-    const trashedIds = [
-      ...trashedEntries.map(item => item.id),
-      ...trashedDrafts.map(item => item.id),
-    ];
-    if (trashedIds.length) {
-      await tx.entryPhoto.deleteMany({ where: { ownerId, itemId: { in: trashedIds } } });
-    }
-    await tx.entryDraft.deleteMany({ where: { ownerId, entryId: null, deletedAt: { not: null } } });
-    await tx.entry.deleteMany({ where: { ownerId, deletedAt: { not: null } } });
+    await tx.$executeRaw`
+      WITH deleted_entries AS (
+        DELETE FROM entries
+        WHERE owner_id = ${ownerId}::uuid AND deleted_at IS NOT NULL
+        RETURNING id
+      ),
+      deleted_drafts AS (
+        DELETE FROM entry_drafts
+        WHERE owner_id = ${ownerId}::uuid AND entry_id IS NULL AND deleted_at IS NOT NULL
+        RETURNING id
+      ),
+      trashed_ids AS (
+        SELECT id FROM deleted_entries
+        UNION ALL
+        SELECT id FROM deleted_drafts
+      )
+      DELETE FROM entry_photos
+      WHERE owner_id = ${ownerId}::uuid
+        AND item_id IN (SELECT id FROM trashed_ids)
+    `;
     return true;
   }
   await lockNotebookItem(tx, id);
@@ -44,9 +47,31 @@ async function changeItem(tx: Prisma.TransactionClient, ownerId: string, { id, k
   }
   if (operation === "discard") {
     if (kind !== "draft") return false;
-    return (await tx.entryDraft.deleteMany({
-      where: { ...where, entryId: id, deletedAt: null, entry: { ownerId, deletedAt: null } },
-    })).count === 1;
+    const [res] = await tx.$queryRaw<{ discarded: boolean }[]>`
+      WITH target_entry AS (
+        SELECT id, updated_at
+        FROM entries
+        WHERE id = ${id}::uuid AND owner_id = ${ownerId}::uuid AND deleted_at IS NULL
+      ),
+      deleted_draft AS (
+        DELETE FROM entry_drafts d
+        USING target_entry te
+        WHERE d.id = ${id}::uuid
+          AND d.owner_id = ${ownerId}::uuid
+          AND d.entry_id = te.id
+          AND d.deleted_at IS NULL
+        RETURNING te.id, te.updated_at
+      ),
+      purged_staged_photos AS (
+        DELETE FROM entry_photos p
+        USING deleted_draft dd
+        WHERE p.owner_id = ${ownerId}::uuid
+          AND p.item_id = dd.id
+          AND p.created_at > dd.updated_at
+      )
+      SELECT EXISTS (SELECT 1 FROM deleted_draft) AS discarded
+    `;
+    return Boolean(res?.discarded);
   }
   if (kind === "entry") {
     if (operation === "purge") {

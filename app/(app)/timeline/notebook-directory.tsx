@@ -54,7 +54,6 @@ function rowLink(panel: HTMLElement | null, id: string) {
 
 export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, days, selectedId, mobileReading }: DirectoryProps) {
   const minimal = true;
-  const shanjian = false;
   const visibleCount = day ? rows.length : counts[tab];
   const [month, setMonth] = useState("");
   const panel = useRef<HTMLElement>(null);
@@ -157,30 +156,11 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
         <MobileJournalMonth initialDay={initialDay} days={days} hasEntries={counts.all > 0} onOpenMonth={openMonth} />
       )}
       <header className={styles.indexHead} id="notebook-index-title" tabIndex={-1} data-minimal-index-head={minimal ? "" : undefined}>
-        {shanjian ? (
-          <>
-            <h2>目录</h2>
-            <span className={styles.mobileCount}>{visibleCount} 篇</span>
-            <div className={styles.shanjianTools}>
-              <Link href="/revisit">搜索</Link>
-              {tab === "all" && !day && (
-                <button data-day-control="" type="button" aria-haspopup="dialog" onClick={event => openMonth(event.currentTarget)}>
-                  按月
-                </button>
-              )}
-            </div>
-          </>
-        ) : minimal ? (
-          <>
-            <h2>
-              <span data-minimal-desktop-only="">目录</span>
-              <span data-minimal-mobile-only="">日记</span>
-            </h2>
-            <span data-minimal-desktop-only="">{visibleCount} 篇</span>
-          </>
-        ) : (
-          <><h2>日记目录</h2><span>{visibleCount} 篇</span></>
-        )}
+        <h2>
+          <span data-minimal-desktop-only="">目录</span>
+          <span data-minimal-mobile-only="">日记</span>
+        </h2>
+        <span data-minimal-desktop-only="">{visibleCount} 篇</span>
       </header>
       <SlidingTabs as="nav" activeSelector="[aria-current='page']" dependency={tab} className={styles.tabs} aria-label="浏览范围" data-minimal-tabs={minimal ? "" : undefined}>
         {tabs.map(key => {
@@ -191,7 +171,7 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
               transitionTypes={minimal ? ["minimal-read"] : undefined}
               aria-current={key === tab ? "page" : undefined}>
               {labels[key]}
-              {(!shanjian || (key === "drafts" && counts.drafts > 0)) && <small>{counts[key]}</small>}
+              <small>{counts[key]}</small>
             </Link>
           );
         })}
@@ -208,8 +188,7 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
       {(!minimal || tab === "trash" || Boolean(day)) && (
         <Link className={styles.revisit} href="/revisit"
           {...linkPrefetchProps("/revisit")}
-          data-minimal-mobile-only={minimal ? "" : undefined}
-          data-shanjian-mobile-only={shanjian ? "" : undefined}>搜索与回顾 <span aria-hidden="true">↗</span></Link>
+          data-minimal-mobile-only={minimal ? "" : undefined}>搜索与回顾 <span aria-hidden="true">↗</span></Link>
       )}
       {tab === "all" && !day && resume && (
         <Link className={styles.resume} href={`/entries/new?draft=${resume.id}`} prefetch transitionTypes={["write-journal"]}
@@ -225,8 +204,7 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
       <div className={styles.indexContent} data-minimal-index-content={minimal ? "" : undefined}>
         {(tab === "all" || rows.length > 0) && (
           <div className={styles.listTools}
-            data-minimal-mobile-only={minimal && tab !== "trash" && !day ? "" : undefined}
-            data-shanjian-quiet-tools={shanjian && tab !== "trash" && !day ? "" : undefined}>
+            data-minimal-mobile-only={minimal && tab !== "trash" && !day ? "" : undefined}>
             <span>{tab === "all" ? (day ? formatDiaryDate(day) : "最近在前") : tab === "drafts" ? "最近修改在前" : tab === "favorites" ? `共 ${rows.length} 篇收藏` : labels[tab]}</span>
             {tab === "all" && (day ? <Link data-day-control="" href="/timeline" scroll={false}
               transitionTypes={minimal ? ["minimal-read"] : undefined}>看全部</Link> :
@@ -259,7 +237,7 @@ export function NotebookDirectory({ tab, day, initialDay, rows, counts, resume, 
           {...linkPrefetchProps(timelineHref("trash"))}
           transitionTypes={minimal ? ["minimal-read"] : undefined}
           aria-current={tab === "trash" ? "page" : undefined}>
-          {shanjian ? (counts.trash > 0 ? `回收站 · ${counts.trash}` : "回收站") : `回收站 · ${counts.trash}`}
+          {`回收站 · ${counts.trash}`}
         </Link>
         {minimal && <Link href="/account" {...linkPrefetchProps("/account")}>账号与备份</Link>}
       </footer>

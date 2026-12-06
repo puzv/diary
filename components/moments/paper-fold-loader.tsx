@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import moments from "./moments.module.css";
+import moments from "./paper-fold-loader.module.css";
 
 export function PaperFoldLoader({
   size = 16,

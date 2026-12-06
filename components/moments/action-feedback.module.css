@@ -1,0 +1,342 @@
+/* Shared vertical roll label */
+.labelSwap {
+  display: grid;
+  overflow: hidden;
+  line-height: 1.25;
+}
+
+.labelSwap > span {
+  grid-area: 1 / 1;
+  transition: translate 380ms cubic-bezier(.3, 1.45, .5, 1), opacity 220ms ease;
+}
+
+.labelSwap > span:last-child {
+  translate: 0 115%;
+  opacity: 0;
+}
+
+[data-done] .labelSwap > span:first-child {
+  translate: 0 -115%;
+  opacity: 0;
+}
+
+[data-done] .labelSwap > span:last-child {
+  translate: 0 0;
+  opacity: 1;
+}
+
+/* CopyMorphButton */
+.copyBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  border-radius: 999px;
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-ink-2, #55544f);
+  font: 500 12.5px/1.2 var(--m-sans, system-ui, sans-serif);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    scale 260ms cubic-bezier(.3, 1.45, .5, 1),
+    border-color 180ms ease,
+    background-color 200ms ease,
+    color 200ms ease;
+}
+
+.copyBtn:hover {
+  border-color: var(--m-line-strong, rgb(28 28 26 / 18%));
+  background: var(--m-hover, #efece4);
+  color: var(--m-ink, #1c1c1a);
+}
+
+.copyBtn:active {
+  scale: 0.95;
+  transition-duration: 80ms;
+}
+
+.copyBtn[data-done] {
+  border-color: color-mix(in srgb, var(--m-sage, #3d7a5a) 42%, transparent);
+  background: var(--m-sage-soft, #eef5f1);
+  color: var(--m-sage, #3d7a5a);
+}
+
+.copyIcon {
+  display: grid;
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.copyClip,
+.copyCheck {
+  grid-area: 1 / 1;
+  width: 14px;
+  height: 14px;
+}
+
+.copyClip {
+  transition: scale 320ms cubic-bezier(.3, 1.45, .5, 1), opacity 180ms ease;
+}
+
+.copyCheck {
+  stroke-width: 2.2;
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  transition: stroke-dashoffset 340ms cubic-bezier(.16, 1, .3, 1) 80ms;
+}
+
+.copyBtn[data-done] .copyClip {
+  scale: 0.4;
+  opacity: 0;
+}
+
+.copyBtn[data-done] .copyCheck {
+  stroke-dashoffset: 0;
+}
+
+.copyInlineBtn {
+  cursor: pointer;
+}
+
+.copyInlineInner {
+  display: inline-flex;
+  align-items: center;
+  transition: color 180ms ease;
+}
+
+.copyInlineBtn[data-done] .copyInlineInner {
+  color: var(--m-sage, #3d7a5a);
+}
+
+/* DownloadRingLink (morphs pill width -> progress ring -> checkmark) */
+.dlPill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  border-radius: 999px;
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-ink-2, #55544f);
+  font: 500 12.5px/1.2 var(--m-sans, system-ui, sans-serif);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    width 440ms cubic-bezier(.3, 1.45, .5, 1),
+    scale 260ms cubic-bezier(.3, 1.45, .5, 1),
+    border-color 200ms ease,
+    background-color 240ms ease,
+    color 240ms ease;
+}
+
+.dlPill:hover {
+  border-color: var(--m-line-strong, rgb(28 28 26 / 18%));
+  background: var(--m-hover, #efece4);
+  color: var(--m-ink, #1c1c1a);
+}
+
+.dlPill:active {
+  scale: 0.95;
+  transition-duration: 80ms;
+}
+
+.dlPill[data-state="loading"],
+.dlPill[data-state="done"] {
+  width: 34px;
+  padding: 0;
+}
+
+.dlLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: opacity 180ms ease;
+}
+
+.dlPill:not([data-state="idle"]) .dlLabel {
+  opacity: 0;
+}
+
+.dlRing,
+.dlCheck {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dlRing {
+  width: 24px;
+  height: 24px;
+  rotate: -90deg;
+  transition: opacity 220ms ease 100ms;
+}
+
+.dlTrack {
+  fill: none;
+  stroke: var(--m-line-strong, rgb(28 28 26 / 18%));
+  stroke-width: 2.5;
+}
+
+.dlBar {
+  fill: none;
+  stroke: var(--m-ink, #1c1c1a);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 69.12;
+  stroke-dashoffset: 69.12;
+}
+
+.dlPill[data-state="loading"] .dlRing {
+  opacity: 1;
+}
+
+.dlCheck {
+  width: 16px;
+  height: 16px;
+}
+
+.dlCheck path {
+  stroke-dasharray: 18;
+  stroke-dashoffset: 18;
+  transition: stroke-dashoffset 320ms cubic-bezier(.16, 1, .3, 1) 80ms;
+}
+
+.dlPill[data-state="done"] {
+  border-color: var(--m-sage, #3d7a5a);
+  background: var(--m-sage, #3d7a5a);
+  color: var(--m-accent-ink, #faf8f4);
+}
+
+.dlPill[data-state="done"] .dlCheck {
+  opacity: 1;
+}
+
+.dlPill[data-state="done"] .dlCheck path {
+  stroke-dashoffset: 0;
+}
+
+/* BookmarkBurstButton */
+.burstBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--m-ink-2, #55544f);
+  font: 500 12.5px/1.2 var(--m-sans, system-ui, sans-serif);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 200ms ease;
+}
+
+.burstBtn:hover:not(:disabled) {
+  background: transparent;
+  color: var(--m-ink, #1c1c1a);
+}
+
+.burstBtn[aria-pressed="true"] {
+  color: var(--m-mark, #c84b38);
+}
+
+.burstGlyph {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.burstSvg {
+  width: 14px;
+  height: 14px;
+  fill: transparent;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linejoin: round;
+  transition: fill 220ms ease;
+}
+
+.burstBtn[aria-pressed="true"] .burstSvg {
+  fill: currentColor;
+}
+
+.burstRing {
+  position: absolute;
+  inset: -3px;
+  border: 1.5px solid var(--m-mark, #c84b38);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.burstSparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.burstSparks i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px;
+  border-radius: 50%;
+  background: var(--m-mark, #c84b38);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.burstSparks i:nth-child(even) {
+  background: var(--m-ink, #1c1c1a);
+  width: 3px;
+  height: 3px;
+  margin: -1.5px;
+}
+
+/* Paper Plane Submit Button */
+.planeSubmitBtn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.planeSvg {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .labelSwap > span,
+  .copyBtn,
+  .copyClip,
+  .copyCheck,
+  .copyInlineInner,
+  .dlPill,
+  .dlLabel,
+  .dlRing,
+  .dlCheck path,
+  .burstBtn,
+  .burstSvg {
+    transition: none;
+  }
+}
