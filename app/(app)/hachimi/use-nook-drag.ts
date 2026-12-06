@@ -53,10 +53,13 @@ type UseNookDragOptions = {
   arranging: boolean;
   ownedItems: readonly NookItemKind[];
   roomStateRef: React.MutableRefObject<NookRoomState>;
+  stageRef?: React.RefObject<HTMLDivElement | null>;
   setRoomState: React.Dispatch<React.SetStateAction<NookRoomState>>;
   commitRoomState: (nextState: NookRoomState, persist?: boolean) => void;
   onSelectPlacedItem: (item: NookPlacedItem) => void;
   onToggleLampLit: (id: string) => void;
+  onTapBowl?: () => void;
+  onEdgePan?: (dx: number) => void;
   showToast: (msg: string, tone?: "neutral" | "ok" | "error") => void;
 };
 
@@ -64,10 +67,13 @@ export function useNookDrag({
   arranging,
   ownedItems,
   roomStateRef,
+  stageRef,
   setRoomState,
   commitRoomState,
   onSelectPlacedItem,
   onToggleLampLit,
+  onTapBowl,
+  onEdgePan,
   showToast,
 }: UseNookDragOptions) {
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -78,14 +84,17 @@ export function useNookDrag({
   function startMoveDrag(e: React.PointerEvent<SVGGElement>, item: NookPlacedItem) {
     const spec = NookCatalog[item.kind];
     if (!arranging) {
+      e.stopPropagation();
       if (spec.isLamp) {
         onToggleLampLit(item.id);
+      } else if (item.kind === "ceramic_bowl" && onTapBowl) {
+        onTapBowl();
       } else if (spec.isNote) {
         showToast(`📝 「${item.noteText || DEFAULT_NOTE_TEXT}」`, "ok");
       } else if (item.kind === "vermilion_diary") {
-        showToast("📖 「今日日记可从左上角切回书写 · 点布置房间可挪位置」");
+        showToast("📖 今日日记已记录，点左上角「← 写日记」随时落笔");
       } else {
-        showToast(`「${spec.name}」 · 点「布置房间」可拖拽调整与叠放`);
+        showToast(`「${spec.name}」 · 点右上角「布置」可拖拽调整与叠放`);
       }
       return;
     }
@@ -136,6 +145,12 @@ export function useNookDrag({
       const ds = dragSessionRef.current;
       const svgEl = svgRef.current;
       if (!ds || !svgEl) return;
+
+      if (onEdgePan && stageRef?.current) {
+        const sRect = stageRef.current.getBoundingClientRect();
+        if (ev.clientX < sRect.left + 40) onEdgePan(6);
+        else if (ev.clientX > sRect.right - 40) onEdgePan(-6);
+      }
 
       const rect = svgEl.getBoundingClientRect();
       const insideSvg =
@@ -280,7 +295,7 @@ export function useNookDrag({
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
     };
-  }, [draggingActive, commitRoomState, onSelectPlacedItem, roomStateRef, setRoomState, showToast]);
+  }, [draggingActive, commitRoomState, onEdgePan, onSelectPlacedItem, roomStateRef, setRoomState, showToast, stageRef]);
 
   return { svgRef, dragUi, startMoveDrag, startTrayDrag };
 }

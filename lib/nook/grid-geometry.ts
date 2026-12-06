@@ -106,7 +106,8 @@ export function getItemRenderTransform(
     const gw = spec.gw ?? 1;
     const gh = spec.gh ?? 1;
     const pt = floorToSvg(item.gx + gw / 2, item.gy + gh * 0.72);
-    return { x: pt.x, y: pt.y, z: 200 + (item.gy + gh) * 20 };
+    const z = spec.isFlatMat ? 200 + (item.gy + gh * 0.45) * 20 : 200 + (item.gy + gh) * 20;
+    return { x: pt.x, y: pt.y, z };
   }
 
   if (item.layer === "surface" && item.parentId && typeof item.slotIdx === "number") {
@@ -209,8 +210,8 @@ export function validatePlacementCandidate(
     const wCols = spec.wCols ?? 1;
     const rawCol = (svgX - OBLIQUE_GRID.x0) / OBLIQUE_GRID.colW - wCols / 2;
     const col = Math.max(0, Math.min(OBLIQUE_GRID.cols - wCols, snapHalf(rawCol)));
-    const wallY = Math.max(145, Math.min(198, Math.round(svgY)));
-    let ok = svgY <= 228;
+    const wallY = Math.max(142, Math.min(196, Math.round(svgY)));
+    let ok = svgY <= 222;
     let reason = ok ? "贴墙对齐" : "请放到上方后墙区域";
     if (ok) {
       for (const other of placed) {
@@ -245,7 +246,7 @@ export function validatePlacementCandidate(
   const gx = Math.max(0, Math.min(OBLIQUE_GRID.cols - gw, snapHalf(u - gw / 2)));
   const gy = Math.max(0, Math.min(OBLIQUE_GRID.rows - gh, snapHalf(v - gh / 2)));
 
-  let ok = svgY >= 198;
+  let ok = svgY >= 195;
   let reason = ok ? (spec.layer === "rug" ? "可铺在地板此处" : `斜角对齐 (${gx}, ${gy})`) : "请放到底部地板区域";
   if (ok) {
     for (const other of placed) {
@@ -327,4 +328,186 @@ export function findAutoSpot(
     }
   }
   return null;
+}
+
+/**
+ * Computes the render depth `z` for a cat at floor grid `(gx, gy)`, guaranteeing
+ * the cat always draws above any flat mat (`cat_cushion`) it overlaps while
+ * still properly sorting behind taller furniture in front of it.
+ */
+export function computeCatDepthZ(
+  placed: readonly NookPlacedItem[],
+  gx: number,
+  gy: number,
+): number {
+  let z = 200 + (gy + 0.32) * 20;
+  for (const item of placed) {
+    if (item.layer !== "floor" || typeof item.gx !== "number" || typeof item.gy !== "number") continue;
+    const spec = NookCatalog[item.kind];
+    if (!spec?.isFlatMat) continue;
+    const gw = spec.gw ?? 1;
+    const gh = spec.gh ?? 1;
+    if (
+      gx >= item.gx - 0.15 &&
+      gx <= item.gx + gw + 0.15 &&
+      gy >= item.gy - 0.15 &&
+      gy <= item.gy + gh + 0.15
+    ) {
+      const matZ = 200 + (item.gy + gh * 0.45) * 20;
+      z = Math.max(z, matZ + 6);
+    }
+  }
+  return z;
+}
+
+export function isFloorPointBlockedForCat(
+  placed: readonly NookPlacedItem[],
+  gx: number,
+  gy: number,
+): boolean {
+  if (gx < 0.45 || gx > OBLIQUE_GRID.cols - 0.45 || gy < 0.55 || gy > OBLIQUE_GRID.rows - 0.35) {
+    return true;
+  }
+  for (const item of placed) {
+    if (item.layer !== "floor" || typeof item.gx !== "number" || typeof item.gy !== "number") continue;
+    const spec = NookCatalog[item.kind];
+    if (!spec || spec.isFlatMat) continue;
+    const gw = spec.gw ?? 1;
+    const gh = spec.gh ?? 1;
+    if (
+      gx > item.gx - 0.18 &&
+      gx < item.gx + gw + 0.18 &&
+      gy > item.gy - 0.12 &&
+      gy < item.gy + gh + 0.16
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const CAT_GRID_US = Array.from({ length: 11 }, (_, i) => 0.5 + i * 0.5); // 0.5 .. 5.5
+const CAT_GRID_VS = Array.from({ length: 8 }, (_, i) => 0.5 + i * 0.5); // 0.5 .. 4.0
+
+export function pickNearestWalkableCatPoint(
+  placed: readonly NookPlacedItem[],
+  gx: number,
+  gy: number,
+): { gx: number; gy: number } {
+  let best: { gx: number; gy: number } | null = null;
+  let bestDist = Infinity;
+  for (const u of CAT_GRID_US) {
+    for (const v of CAT_GRID_VS) {
+      if (isFloorPointBlockedForCat(placed, u, v)) continue;
+      const d = Math.hypot(u - gx, v - gy);
+      if (d < bestDist) {
+        bestDist = d;
+        best = { gx: u, gy: v };
+      }
+    }
+  }
+  return best ?? { gx: 2.5, gy: 3.0 };
+}
+
+/**
+ * 8-neighbor BFS pathfinder on the 0.5-tile floor grid (with corner-cut guard)
+ * so cats smoothly route around solid furniture without clipping.
+ */
+export function findCatWalkPath(
+  placed: readonly NookPlacedItem[],
+  fromGx: number,
+  fromGy: number,
+  toGx: number,
+  toGy: number,
+): Array<{ gx: number; gy: number }> {
+  const start = pickNearestWalkableCatPoint(placed, fromGx, fromGy);
+  const goalSnap = pickNearestWalkableCatPoint(placed, toGx, toGy);
+  const exactGoalWalkable = !isFloorPointBlockedForCat(placed, toGx, toGy);
+
+  const cols = CAT_GRID_US.length;
+  const rows = CAT_GRID_VS.length;
+  const toIdx = (ci: number, ri: number) => ri * cols + ci;
+  const clampCol = (u: number) => Math.max(0, Math.min(cols - 1, Math.round((u - 0.5) * 2)));
+  const clampRow = (v: number) => Math.max(0, Math.min(rows - 1, Math.round((v - 0.5) * 2)));
+
+  const walkable = new Uint8Array(cols * rows);
+  for (let ri = 0; ri < rows; ri++) {
+    for (let ci = 0; ci < cols; ci++) {
+      if (!isFloorPointBlockedForCat(placed, CAT_GRID_US[ci], CAT_GRID_VS[ri])) {
+        walkable[toIdx(ci, ri)] = 1;
+      }
+    }
+  }
+
+  const startCi = clampCol(start.gx);
+  const startRi = clampRow(start.gy);
+  const goalCi = clampCol(goalSnap.gx);
+  const goalRi = clampRow(goalSnap.gy);
+  const startKey = toIdx(startCi, startRi);
+  const goalKey = toIdx(goalCi, goalRi);
+
+  const parent = new Int16Array(cols * rows).fill(-1);
+  const visited = new Uint8Array(cols * rows);
+  const queue: number[] = [startKey];
+  visited[startKey] = 1;
+
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+  ] as const;
+
+  let reached = startKey === goalKey;
+  for (let head = 0; head < queue.length && !reached; head++) {
+    const cur = queue[head];
+    const ci = cur % cols;
+    const ri = Math.floor(cur / cols);
+    for (const [dc, dr] of dirs) {
+      const nc = ci + dc;
+      const nr = ri + dr;
+      if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+      const nk = toIdx(nc, nr);
+      if (visited[nk] || !walkable[nk]) continue;
+      if (dc !== 0 && dr !== 0) {
+        if (!walkable[toIdx(ci + dc, ri)] || !walkable[toIdx(ci, ri + dr)]) continue;
+      }
+      visited[nk] = 1;
+      parent[nk] = cur;
+      if (nk === goalKey) {
+        reached = true;
+        break;
+      }
+      queue.push(nk);
+    }
+  }
+
+  if (!reached) {
+    return exactGoalWalkable ? [{ gx: toGx, gy: toGy }] : [goalSnap];
+  }
+
+  const gridPath: Array<{ gx: number; gy: number }> = [];
+  let cur = goalKey;
+  while (cur !== -1 && cur !== startKey) {
+    const ci = cur % cols;
+    const ri = Math.floor(cur / cols);
+    gridPath.push({ gx: CAT_GRID_US[ci], gy: CAT_GRID_VS[ri] });
+    cur = parent[cur];
+  }
+  gridPath.reverse();
+
+  if (exactGoalWalkable) {
+    const last = gridPath[gridPath.length - 1];
+    if (!last || Math.hypot(last.gx - toGx, last.gy - toGy) > 0.05) {
+      gridPath.push({ gx: toGx, gy: toGy });
+    }
+  } else if (gridPath.length === 0) {
+    gridPath.push(goalSnap);
+  }
+
+  return gridPath;
 }

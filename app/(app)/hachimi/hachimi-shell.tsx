@@ -1,5 +1,6 @@
 "use client";
 
+import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { NookThumbSvg } from "@/components/companion/nook-decor-art";
@@ -16,6 +17,7 @@ import {
   type NookItemKind,
   type NookPlacedItem,
   type NookRoomState,
+  PREVIEW_RESIDENT_CAT,
   type WallpaperId,
   buildReadCornerPreset,
   buildStudyCornerPreset,
@@ -24,7 +26,9 @@ import {
 import styles from "./hachimi.module.css";
 import { NookHudBar } from "./nook-hud-bar";
 import { NookStage } from "./nook-stage";
-import { NookTrayDrawer } from "./nook-tray-drawer";
+import { NookWorkbench, type WorkbenchTab } from "./nook-workbench";
+import { useCompanionCat } from "./use-companion-cat";
+import { useNookCamera } from "./use-nook-camera";
 import { newPlacedId, newRequestId, useNookDrag } from "./use-nook-drag";
 
 export function HachimiShell({
@@ -37,13 +41,14 @@ export function HachimiShell({
   const { theme } = useThemeMode();
   const isDark = theme === "dark";
 
-  // Currency & shared ledger state
+  // Currency & companion state
   const [stamps, setStamps] = useState(initial.stamps);
   const [fish, setFish] = useState(initial.fish);
   const [unopenedPacks, setUnopenedPacks] = useState(initial.unopenedPacks);
   const [bumpKey, setBumpKey] = useState(0);
 
-  // Room & Inventory state
+  // Workbench & Room state
+  const [activeTab, setActiveTab] = useState<WorkbenchTab>("packs");
   const [inventory, setInventory] = useState<NookInventory>(initial.inventory);
   const [roomState, setRoomState] = useState<NookRoomState>(initial.roomState);
   const roomStateRef = useRef<NookRoomState>(initial.roomState);
@@ -115,7 +120,13 @@ export function HachimiShell({
   );
 
   const selectPlacedItem = useCallback((item: NookPlacedItem) => {
+    setArranging(true);
+    setActiveTab("decor");
     setSelectedId(item.id);
+  }, []);
+
+  const clearSelection = useCallback(() => {
+    setSelectedId(null);
   }, []);
 
   const toggleLampLit = useCallback(
@@ -127,21 +138,73 @@ export function HachimiShell({
         return { ...item, lit: nextLit };
       });
       commitRoomState({ ...roomStateRef.current, placed: nextPlaced });
-      showToast(nextLit ? "💡 已点亮暖灯（切换黑夜查看暖光）" : "已关灯");
+      showToast(nextLit ? "💡 已点亮暖灯（切黑夜查看暖光）" : "已关灯");
     },
     [commitRoomState, showToast],
   );
+
+  const { catGroupRef, visual: catVisual, fxItems, petCat, triggerTeaser, feedPreviewBowl } = useCompanionCat({
+    catName: PREVIEW_RESIDENT_CAT.name,
+    placed: roomState.placed,
+    showToast,
+  });
+
+  const {
+    stageRef,
+    zoomMode,
+    selectZoomMode,
+    worldStyle,
+    animating: cameraAnimating,
+    canPan,
+    panThumbRatio,
+    onStagePointerDown,
+    panBy,
+  } = useNookCamera({
+    disabled: false,
+    onBackgroundTap: clearSelection,
+  });
 
   const { svgRef, dragUi, startMoveDrag, startTrayDrag } = useNookDrag({
     arranging,
     ownedItems: inventory.ownedItems,
     roomStateRef,
+    stageRef,
     setRoomState,
     commitRoomState,
     onSelectPlacedItem: selectPlacedItem,
     onToggleLampLit: toggleLampLit,
+    onTapBowl: feedPreviewBowl,
+    onEdgePan: panBy,
     showToast,
   });
+
+  function handleTabChange(nextTab: WorkbenchTab) {
+    setActiveTab(nextTab);
+    if (nextTab !== "decor") {
+      setArranging(false);
+      setSelectedId(null);
+    }
+  }
+
+  function handleToggleArrange() {
+    setArranging((prev) => {
+      const next = !prev;
+      if (next) {
+        setActiveTab("decor");
+      } else {
+        setSelectedId(null);
+      }
+      return next;
+    });
+  }
+
+  function handleStartTrayDrag(e: React.PointerEvent<HTMLDivElement>, kind: NookItemKind) {
+    if (!arranging) {
+      setArranging(true);
+      setActiveTab("decor");
+    }
+    startTrayDrag(e, kind);
+  }
 
   async function handleBuyEntry(
     targetType: "wall" | "floor" | "item",
@@ -211,7 +274,7 @@ export function HachimiShell({
       activePreset: "custom",
       placed: [],
     });
-    showToast("房间已清空，可以从下方挑选家具自由摆放");
+    showToast("房间已清空，可以从家具与小铺自由摆放");
   }
 
   function applyWallpaper(wallpaperId: WallpaperId, displayName: string) {
@@ -261,6 +324,9 @@ export function HachimiShell({
 
   function quickPlaceFromTray(kind: NookItemKind) {
     if (!inventory.ownedItems.includes(kind)) return;
+    setArranging(true);
+    setActiveTab("decor");
+
     if (roomStateRef.current.placed.some((p) => p.kind === kind)) {
       const existing = roomStateRef.current.placed.find((p) => p.kind === kind);
       if (existing) selectPlacedItem(existing);
@@ -314,6 +380,7 @@ export function HachimiShell({
         unopenedPacks={unopenedPacks}
         bumpKey={bumpKey}
         onBump={triggerBump}
+        onSelectPacksTab={() => handleTabChange("packs")}
         onConverted={(res) => {
           setStamps(res.stamps);
           setFish(res.fish);
@@ -323,96 +390,66 @@ export function HachimiShell({
         showToast={showToast}
       />
 
-      {/* Room Action Bar */}
-      <div className={styles.controlsBar}>
-        <div className={styles.controlsGroup}>
-          <button
-            type="button"
-            className={styles.arrangeBtn}
-            data-active={arranging ? "true" : "false"}
-            onClick={() => {
-              setArranging((prev) => !prev);
-              if (arranging) setSelectedId(null);
-            }}
-          >
-            {arranging ? "✓ 完成布置" : "✨ 布置房间"}
-          </button>
-
-          <button
-            type="button"
-            className={styles.presetBtn}
-            data-active={roomState.activePreset === "read_corner" ? "true" : "false"}
-            onClick={() => applyPreset("read_corner")}
-          >
-            窗边阅读角
-          </button>
-
-          <button
-            type="button"
-            className={styles.presetBtn}
-            data-active={roomState.activePreset === "study_corner" ? "true" : "false"}
-            onClick={() => applyPreset("study_corner")}
-          >
-            书桌写作角
-          </button>
-
-          {arranging ? (
-            <button type="button" className={styles.clearBtn} onClick={clearRoom}>
-              清空
-            </button>
-          ) : null}
-        </div>
-
-        <div className={styles.saveStatus} data-state={saveStatus}>
-          {saveStatus === "saving"
-            ? "云端同步中…"
-            : saveStatus === "saved"
-              ? "已保存布置"
-              : saveStatus === "error"
-                ? "同步异常"
-                : arranging
-                  ? "拖拽调整 · 桌面可叠放"
-                  : isDark
-                    ? "静夜 · 点击灯具开关暖光"
-                    : "晨光 · 切换顶部日夜看灯光"}
-        </div>
-      </div>
-
-      {/* Main Nook Workspace */}
-      <div className={styles.workspace} data-arranging={arranging ? "true" : "false"}>
+      <div className={styles.workspace}>
         <NookStage
+          stageRef={stageRef}
           svgRef={svgRef}
+          catGroupRef={catGroupRef}
           roomState={roomState}
+          residentCat={PREVIEW_RESIDENT_CAT}
+          catVisual={catVisual}
+          fxItems={fxItems}
           isDark={isDark}
           arranging={arranging}
+          saveStatus={saveStatus}
+          zoomMode={zoomMode}
+          worldStyle={worldStyle}
+          cameraAnimating={cameraAnimating}
+          canPan={canPan}
+          panThumbRatio={panThumbRatio}
           selectedItem={selectedItem}
           dragUi={dragUi}
           toast={toast}
-          onClearSelection={() => setSelectedId(null)}
+          onStagePointerDown={onStagePointerDown}
+          onSelectZoomMode={selectZoomMode}
+          onToggleArrange={handleToggleArrange}
           onStartMoveDrag={startMoveDrag}
           onToggleLampLit={toggleLampLit}
           onFlipItem={flipSelectedItem}
           onStashItem={stashItemById}
           onSaveWallNote={saveWallNoteText}
+          onPetCat={petCat}
+          onFeedPreview={feedPreviewBowl}
+          onTriggerTeaser={triggerTeaser}
         />
 
-        <NookTrayDrawer
-          visible={arranging}
+        <NookWorkbench
+          activeTab={activeTab}
+          onTabChange={handleTabChange}
+          today={initial.today}
+          stamps={stamps}
+          fish={fish}
+          unopenedPacks={unopenedPacks}
+          residentCat={PREVIEW_RESIDENT_CAT}
+          arranging={arranging}
+          saveStatus={saveStatus}
           inventory={inventory}
           roomState={roomState}
-          fish={fish}
           buyingKey={buyingKey}
+          onToggleArrange={handleToggleArrange}
+          onApplyPreset={applyPreset}
+          onClearRoom={clearRoom}
           onBuyEntry={handleBuyEntry}
           onApplyWallpaper={applyWallpaper}
           onApplyFlooring={applyFlooring}
           onSelectPlacedItem={selectPlacedItem}
           onStashItem={stashItemById}
           onQuickPlace={quickPlaceFromTray}
-          onStartTrayDrag={startTrayDrag}
+          onStartTrayDrag={handleStartTrayDrag}
+          onPetResidentCat={petCat}
         />
       </div>
 
-      {/* Floating Tray Drag Ghost */}
       {dragUi?.ghost ? (
         <div
           className={styles.dragGhost}

@@ -19,6 +19,7 @@ type NookHudBarProps = {
   unopenedPacks: number;
   bumpKey: number;
   onBump: () => void;
+  onSelectPacksTab: () => void;
   onConverted: (res: { stamps: number; fish: number; unopenedPacks: number }) => void;
   showToast: (msg: string, tone?: "neutral" | "ok" | "error") => void;
 };
@@ -32,6 +33,7 @@ export function NookHudBar({
   unopenedPacks,
   bumpKey,
   onBump,
+  onSelectPacksTab,
   onConverted,
   showToast,
 }: NookHudBarProps) {
@@ -141,7 +143,7 @@ export function NookHudBar({
           className={styles.writeLink}
           onClick={() => setEdition("minimal")}
         >
-          写日记
+          ← 写日记
         </Link>
 
         <div className={styles.currencyGroup}>
@@ -171,10 +173,15 @@ export function NookHudBar({
             </button>
           </div>
 
-          <div className={styles.currencyPill} title="初遇猫包（第3步小猫入驻开启）">
+          <button
+            type="button"
+            className={`${styles.currencyPill} ${styles.packPillBtn}`}
+            title="未拆猫咪卡包（前往猫包与猫册查看）"
+            onClick={onSelectPacksTab}
+          >
             <span>🎁</span>
             <span className={styles.packsVal}>{unopenedPacks}</span>
-          </div>
+          </button>
 
           {exchangeOpen ? (
             <div className={styles.exchangePopover} role="dialog" aria-label="印章兑换小鱼干">

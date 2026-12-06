@@ -27,6 +27,29 @@ export type NookPresetId = "read_corner" | "study_corner" | "custom";
 
 export const DEFAULT_NOTE_TEXT = "10.14 · 初闻桂花香";
 export const MAX_NOTE_LENGTH = 28;
+export const DEFAULT_CAT_NAME = "糯米";
+
+export type CatArtStyle = "journal" | "pixel" | "collage";
+export type CatRarity = "N" | "R" | "SR" | "SSR" | "UR";
+
+export type RoamingCatSpec = {
+  id: string;
+  name: string;
+  artStyle: CatArtStyle;
+  coatId: string;
+  rarity: CatRarity;
+  natureLabel: string;
+  spriteUrl?: string;
+};
+
+export const PREVIEW_RESIDENT_CAT: RoamingCatSpec = {
+  id: "preview_nuomi",
+  name: DEFAULT_CAT_NAME,
+  artStyle: "journal",
+  coatId: "caramel_cream",
+  rarity: "R",
+  natureLabel: "书房试住小猫",
+};
 
 export type NookPlacedItem = {
   id: string;
@@ -44,7 +67,7 @@ export type NookPlacedItem = {
 };
 
 export type NookRoomState = {
-  version: 1;
+  version: 1 | 2;
   activePreset: NookPresetId;
   wallpaperId: WallpaperId;
   flooringId: FlooringId;
@@ -84,20 +107,24 @@ export type NookItemSpec = {
   emitsLight?: boolean;
   isLamp?: boolean;
   isNote?: boolean;
+  /** Low-profile floor mat/cushion that cats can walk and sleep on top of. */
+  isFlatMat?: boolean;
   /** Optional custom image override for one-click artwork replacement. */
   spriteUrl?: string;
   spriteBox?: { x: number; y: number; width: number; height: number };
 };
 
 export const OBLIQUE_GRID = {
-  x0: 184,
-  y0: 217,
-  colW: 64,
-  rowH: 37.8,
-  shearX: -15.2,
-  cols: 8,
-  rows: 5,
-  skew: 0.4021,
+  x0: 176,
+  y0: 212,
+  colW: 68,
+  rowH: 40,
+  shearX: -16,
+  cols: 6,
+  rows: 4.5,
+  skew: 0.4,
+  worldW: 512,
+  worldH: 368,
 } as const;
 
 export const WALLPAPERS: Record<WallpaperId, SurfaceSpec<WallpaperId>> = {
@@ -232,12 +259,12 @@ export const NookCatalog: Record<NookItemKind, NookItemSpec> = {
     name: "原木双抽写作小桌",
     cat: "furniture",
     layer: "floor",
-    gw: 2.5,
+    gw: 2.0,
     gh: 1.5,
     price: 0,
     surfaceOffsetY: -54,
     maxSlots: 2,
-    spanX: 52,
+    spanX: 46,
     tag: "桌面支持同时叠放 2 件小物",
   },
   side_table: {
@@ -258,7 +285,7 @@ export const NookCatalog: Record<NookItemKind, NookItemSpec> = {
     name: "剑麻双层猫爬架",
     cat: "furniture",
     layer: "floor",
-    gw: 2.0,
+    gw: 1.5,
     gh: 1.5,
     price: 65,
     tag: "猫树瞭望台 + 小木屋",
@@ -271,6 +298,7 @@ export const NookCatalog: Record<NookItemKind, NookItemSpec> = {
     gw: 1.5,
     gh: 1.0,
     price: 0,
+    isFlatMat: true,
     tag: "摆在哪儿猫就在哪儿打盹",
   },
   cardboard_box: {
@@ -315,7 +343,7 @@ export const NookCatalog: Record<NookItemKind, NookItemSpec> = {
     gw: 1.0,
     gh: 1.0,
     price: 0,
-    tag: "后续第3步可直接喂小鱼饼",
+    tag: "点击即可添小鱼干喂小猫",
   },
   yarn_ball: {
     kind: "yarn_ball",
@@ -364,23 +392,24 @@ export function buildReadCornerPreset(inventory?: NookInventory): NookRoomState 
   const ownedFloors = new Set<FlooringId>(inventory?.ownedFloors ?? STARTER_OWNED_FLOORS);
 
   const candidates: NookPlacedItem[] = [
-    { id: "r_win", kind: "win_arch", layer: "wall", col: 1.5, wallY: 174, flipX: false },
-    { id: "r_note", kind: "wall_note", layer: "wall", col: 4.5, wallY: 148, flipX: false, noteText: DEFAULT_NOTE_TEXT },
+    { id: "r_win", kind: "win_arch", layer: "wall", col: 1.5, wallY: 172, flipX: false },
+    { id: "r_sconce", kind: "lamp_sconce", layer: "wall", col: 3.0, wallY: 156, flipX: false, lit: true },
+    { id: "r_note", kind: "wall_note", layer: "wall", col: 4.5, wallY: 152, flipX: false, noteText: DEFAULT_NOTE_TEXT },
     { id: "r_rug", kind: "rug_kilim", layer: "rug", gx: 1.0, gy: 1.0, flipX: false },
     { id: "r_shelf", kind: "bookcase", layer: "floor", gx: 0.0, gy: 0.0, flipX: false },
     { id: "r_chair", kind: "armchair", layer: "floor", gx: 1.5, gy: 1.0, flipX: false },
     { id: "r_table", kind: "side_table", layer: "floor", gx: 3.0, gy: 1.0, flipX: false },
     { id: "r_diary", kind: "vermilion_diary", layer: "surface", parentId: "r_table", slotIdx: 0, flipX: false },
-    { id: "r_cushion", kind: "cat_cushion", layer: "floor", gx: 2.0, gy: 2.5, flipX: false },
+    { id: "r_cushion", kind: "cat_cushion", layer: "floor", gx: 1.5, gy: 2.5, flipX: false },
     { id: "r_plant", kind: "potted_plant", layer: "floor", gx: 4.5, gy: 0.0, flipX: false },
-    { id: "r_bowl", kind: "ceramic_bowl", layer: "floor", gx: 5.5, gy: 1.5, flipX: false },
-    { id: "r_tower", kind: "cat_tower", layer: "floor", gx: 6.0, gy: 0.5, flipX: false },
-    { id: "r_yarn", kind: "yarn_ball", layer: "floor", gx: 5.5, gy: 2.5, flipX: false },
+    { id: "r_bowl", kind: "ceramic_bowl", layer: "floor", gx: 4.5, gy: 2.0, flipX: false },
+    { id: "r_tower", kind: "cat_tower", layer: "floor", gx: 0.0, gy: 2.5, flipX: false },
+    { id: "r_yarn", kind: "yarn_ball", layer: "floor", gx: 3.5, gy: 3.0, flipX: false },
   ];
 
   const placed = candidates.filter((item) => ownedItems.has(item.kind));
   return {
-    version: 1,
+    version: 2,
     activePreset: "read_corner",
     wallpaperId: ownedWalls.has("wall_plaster") ? "wall_plaster" : STARTER_OWNED_WALLS[0],
     flooringId: ownedFloors.has("floor_oak") ? "floor_oak" : STARTER_OWNED_FLOORS[0],
@@ -394,31 +423,31 @@ export function buildStudyCornerPreset(inventory?: NookInventory): NookRoomState
   const ownedFloors = new Set<FlooringId>(inventory?.ownedFloors ?? STARTER_OWNED_FLOORS);
 
   const candidates: NookPlacedItem[] = [
-    { id: "p_win", kind: "win_arch", layer: "wall", col: 1.5, wallY: 174, flipX: false },
-    { id: "p_wshelf", kind: "shelf_wall", layer: "wall", col: 4.0, wallY: 160, flipX: false },
-    { id: "p_sconce", kind: "lamp_sconce", layer: "wall", col: 6.5, wallY: 158, flipX: false, lit: true },
+    { id: "p_win", kind: "win_arch", layer: "wall", col: 1.0, wallY: 172, flipX: false },
+    { id: "p_wshelf", kind: "shelf_wall", layer: "wall", col: 3.0, wallY: 162, flipX: false },
+    { id: "p_sconce", kind: "lamp_sconce", layer: "wall", col: 5.0, wallY: 156, flipX: false, lit: true },
     {
       id: "p_rug",
       kind: ownedItems.has("rug_sage") ? "rug_sage" : "rug_kilim",
       layer: "rug",
-      gx: 1.5,
-      gy: 2.0,
+      gx: 0.5,
+      gy: 1.5,
       flipX: false,
     },
-    { id: "p_tower", kind: "cat_tower", layer: "floor", gx: 2.0, gy: 1.5, flipX: false },
+    { id: "p_tower", kind: "cat_tower", layer: "floor", gx: 1.5, gy: 0.5, flipX: false },
     { id: "p_plant", kind: "potted_plant", layer: "surface", parentId: "p_wshelf", slotIdx: 0, flipX: false },
-    { id: "p_desk", kind: "desk_oak", layer: "floor", gx: 4.5, gy: 0.5, flipX: false },
+    { id: "p_desk", kind: "desk_oak", layer: "floor", gx: 3.5, gy: 0.5, flipX: false },
     { id: "p_diary", kind: "vermilion_diary", layer: "surface", parentId: "p_desk", slotIdx: 0, flipX: false },
     { id: "p_dlamp", kind: "lamp_desk", layer: "surface", parentId: "p_desk", slotIdx: 1, flipX: false, lit: true },
-    { id: "p_chair", kind: "armchair", layer: "floor", gx: 5.5, gy: 2.5, flipX: true },
+    { id: "p_chair", kind: "armchair", layer: "floor", gx: 4.0, gy: 2.5, flipX: true },
     { id: "p_cushion", kind: "cat_cushion", layer: "floor", gx: 0.5, gy: 2.5, flipX: false },
-    { id: "p_bowl", kind: "ceramic_bowl", layer: "floor", gx: 0.5, gy: 1.0, flipX: false },
-    { id: "p_yarn", kind: "yarn_ball", layer: "floor", gx: 3.5, gy: 3.5, flipX: false },
+    { id: "p_bowl", kind: "ceramic_bowl", layer: "floor", gx: 2.5, gy: 2.5, flipX: false },
+    { id: "p_yarn", kind: "yarn_ball", layer: "floor", gx: 0.0, gy: 1.0, flipX: false },
   ];
 
   const placed = candidates.filter((item) => ownedItems.has(item.kind));
   return {
-    version: 1,
+    version: 2,
     activePreset: "study_corner",
     wallpaperId: ownedWalls.has("wall_sage") ? "wall_sage" : "wall_plaster",
     flooringId: ownedFloors.has("floor_walnut") ? "floor_walnut" : "floor_oak",

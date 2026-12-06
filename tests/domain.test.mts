@@ -5,8 +5,13 @@ import { composeBodyWithChecklist, splitBodyAndChecklist } from "../lib/checklis
 import {
   buildReadCornerPreset,
   buildStudyCornerPreset,
+  computeCatDepthZ,
+  findCatWalkPath,
   floorToSvg,
+  getItemRenderTransform,
+  isFloorPointBlockedForCat,
   normalizeInventory,
+  normalizeRoomState,
   svgToFloor,
   validatePlacementCandidate,
   validateRoomStateStructure,
@@ -83,7 +88,7 @@ describe("nook oblique geometry & room validation", () => {
     for (const [u, v] of [
       [0, 0],
       [2.5, 1.5],
-      [7.5, 4.5],
+      [5.5, 4.0],
     ]) {
       const svg = floorToSvg(u, v);
       const back = svgToFloor(svg.x, svg.y);
@@ -97,6 +102,8 @@ describe("nook oblique geometry & room validation", () => {
     const readPreset = buildReadCornerPreset(starter);
     const studyPreset = buildStudyCornerPreset(starter);
 
+    assert.equal(readPreset.version, 2);
+    assert.equal(studyPreset.version, 2);
     assert.equal(validateRoomStateStructure(readPreset, starter).ok, true);
     assert.equal(validateRoomStateStructure(studyPreset, starter).ok, true);
 
@@ -107,7 +114,7 @@ describe("nook oblique geometry & room validation", () => {
     // Overlapping floor items must fail
     const overlapping = validateRoomStateStructure(
       {
-        version: 1,
+        version: 2,
         activePreset: "custom",
         wallpaperId: "wall_plaster",
         flooringId: "floor_oak",
@@ -119,6 +126,63 @@ describe("nook oblique geometry & room validation", () => {
       starter,
     );
     assert.equal(overlapping.ok, false);
+  });
+
+  it("migrates legacy 8x5 (version 1) room states into valid 6x4.5 (version 2) layouts", () => {
+    const starter = normalizeInventory({});
+    const legacyV1 = {
+      version: 1,
+      activePreset: "custom",
+      wallpaperId: "wall_plaster",
+      flooringId: "floor_oak",
+      placed: [
+        { id: "w_win", kind: "win_arch", layer: "wall", flipX: false, col: 3.2, wallY: 168 },
+        { id: "w_note", kind: "wall_note", layer: "wall", flipX: false, col: 6.4, wallY: 158, text: "慢慢写" },
+        { id: "r_rug", kind: "rug_kilim", layer: "rug", flipX: false, gx: 2.0, gy: 1.5 },
+        { id: "r_chair", kind: "armchair", layer: "floor", flipX: false, gx: 2.0, gy: 1.0 },
+        { id: "r_bowl", kind: "ceramic_bowl", layer: "floor", flipX: false, gx: 6.5, gy: 3.5 },
+      ],
+    };
+
+    const migrated = normalizeRoomState(legacyV1, starter);
+    assert.equal(migrated.version, 2);
+    assert.equal(validateRoomStateStructure(migrated, starter).ok, true);
+    const bowl = migrated.placed.find((item) => item.id === "r_bowl");
+    assert.ok(bowl && (bowl.gx ?? 0) <= 5.5 && (bowl.gy ?? 0) <= 4.0);
+  });
+
+  it("layers sleeping/standing cats above cat_cushion while keeping cushion in front of furniture behind it", () => {
+    const placed = [
+      { id: "r_chair", kind: "armchair" as const, layer: "floor" as const, flipX: false, gx: 1.5, gy: 1.0 },
+      { id: "r_cushion", kind: "cat_cushion" as const, layer: "floor" as const, flipX: false, gx: 1.5, gy: 2.5 },
+    ];
+    const chairPos = getItemRenderTransform(placed[0], placed);
+    const cushionPos = getItemRenderTransform(placed[1], placed);
+    assert.ok(chairPos && cushionPos);
+    assert.ok(cushionPos.z > chairPos.z, "cat_cushion must draw in front of armchair behind it");
+
+    const catOnCushionZ = computeCatDepthZ(placed, 1.5 + 0.75, 2.5 + 0.72);
+    assert.ok(catOnCushionZ > cushionPos.z, "cat sleeping on cat_cushion must draw above the cushion");
+  });
+
+  it("blocks solid furniture for cat pathfinding while keeping rugs and cat_cushion walkable", () => {
+    const placed = [
+      { id: "r_rug", kind: "rug_kilim" as const, layer: "rug" as const, flipX: false, gx: 1.0, gy: 1.0 },
+      { id: "r_chair", kind: "armchair" as const, layer: "floor" as const, flipX: false, gx: 2.0, gy: 1.5 },
+      { id: "r_cushion", kind: "cat_cushion" as const, layer: "floor" as const, flipX: false, gx: 4.0, gy: 2.5 },
+    ];
+
+    assert.equal(isFloorPointBlockedForCat(placed, 2.5, 2.0), true);
+    assert.equal(isFloorPointBlockedForCat(placed, 1.0, 2.0), false);
+    assert.equal(isFloorPointBlockedForCat(placed, 4.75, 3.22), false);
+
+    const path = findCatWalkPath(placed, 1.0, 2.0, 4.75, 3.22);
+    assert.ok(path.length > 0);
+    for (const wp of path) {
+      assert.equal(isFloorPointBlockedForCat(placed, wp.gx, wp.gy), false);
+    }
+    const last = path[path.length - 1];
+    assert.ok(Math.abs(last.gx - 4.75) < 1e-6 && Math.abs(last.gy - 3.22) < 1e-6);
   });
 
   it("rejects floor placement collision and supports surface stacking on side_table", () => {
