@@ -3,12 +3,19 @@
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { GachaRevealModal } from "@/components/companion/holo-cat-card";
 import { NookThumbSvg } from "@/components/companion/nook-decor-art";
 import { useThemeMode } from "@/components/edition/edition";
-import { buyNookShopEntryAction, saveNookRoomStateAction } from "@/lib/actions/companion";
+import {
+  buyNookShopEntryAction,
+  equipRoamingCatAction,
+  pullCatBoosterPackAction,
+  saveNookRoomStateAction,
+} from "@/lib/actions/companion";
 import { clearClientPrefetchCache } from "@/lib/client-prefetch";
 import type { CompanionSummary } from "@/lib/companion-data";
 import {
+  CAT_STYLE_META,
   DEFAULT_NOTE_TEXT,
   type FlooringId,
   MAX_NOTE_LENGTH,
@@ -17,11 +24,14 @@ import {
   type NookItemKind,
   type NookPlacedItem,
   type NookRoomState,
+  type OwnedCompanionCat,
   PREVIEW_RESIDENT_CAT,
+  STAMP_PACK_COST,
   type WallpaperId,
   buildReadCornerPreset,
   buildStudyCornerPreset,
   findAutoSpot,
+  toRoamingCatSpec,
 } from "@/lib/nook-catalog";
 import styles from "./hachimi.module.css";
 import { NookHudBar } from "./nook-hud-bar";
@@ -30,6 +40,14 @@ import { NookWorkbench, type WorkbenchTab } from "./nook-workbench";
 import { useCompanionCat } from "./use-companion-cat";
 import { useNookCamera } from "./use-nook-camera";
 import { newPlacedId, newRequestId, useNookDrag } from "./use-nook-drag";
+
+type GachaModalState = {
+  key: number;
+  mode: "tear" | "inspect";
+  cat: OwnedCompanionCat;
+  isDuplicate: boolean;
+  fishBonus: number;
+};
 
 export function HachimiShell({
   userId,
@@ -41,11 +59,20 @@ export function HachimiShell({
   const { theme } = useThemeMode();
   const isDark = theme === "dark";
 
-  // Currency & companion state
+  // Currency & companion collection state
   const [stamps, setStamps] = useState(initial.stamps);
   const [fish, setFish] = useState(initial.fish);
   const [unopenedPacks, setUnopenedPacks] = useState(initial.unopenedPacks);
+  const [cats, setCats] = useState<OwnedCompanionCat[]>(initial.cats);
+  const [roamingCatId, setRoamingCatId] = useState<string | null>(initial.roamingCatId);
   const [bumpKey, setBumpKey] = useState(0);
+
+  // Gacha modal & mutation state
+  const [pullingPack, setPullingPack] = useState(false);
+  const [equippingCatId, setEquippingCatId] = useState<string | null>(null);
+  const [gachaModal, setGachaModal] = useState<GachaModalState | null>(null);
+  const pullReqIdRef = useRef<{ payMode: "pack" | "stamps"; id: string } | null>(null);
+  const modalSeqRef = useRef(0);
 
   // Workbench & Room state
   const [activeTab, setActiveTab] = useState<WorkbenchTab>("packs");
@@ -63,6 +90,20 @@ export function HachimiShell({
   // Stage toast state
   const [toast, setToast] = useState<{ msg: string; tone: "neutral" | "ok" | "error" } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+
+  const activeOwnedCat = useMemo(() => {
+    if (cats.length === 0) return null;
+    if (roamingCatId) {
+      const matched = cats.find((cat) => cat.id === roamingCatId);
+      if (matched) return matched;
+    }
+    return cats[0];
+  }, [cats, roamingCatId]);
+
+  const residentCat = useMemo(
+    () => (activeOwnedCat ? toRoamingCatSpec(activeOwnedCat) : PREVIEW_RESIDENT_CAT),
+    [activeOwnedCat],
+  );
 
   const showToast = useCallback((msg: string, tone: "neutral" | "ok" | "error" = "neutral") => {
     setToast({ msg, tone });
@@ -144,7 +185,7 @@ export function HachimiShell({
   );
 
   const { catGroupRef, visual: catVisual, fxItems, petCat, triggerTeaser, feedPreviewBowl } = useCompanionCat({
-    catName: PREVIEW_RESIDENT_CAT.name,
+    catName: residentCat.name,
     placed: roomState.placed,
     showToast,
   });
@@ -160,7 +201,7 @@ export function HachimiShell({
     onStagePointerDown,
     panBy,
   } = useNookCamera({
-    disabled: false,
+    disabled: Boolean(gachaModal),
     onBackgroundTap: clearSelection,
   });
 
@@ -204,6 +245,97 @@ export function HachimiShell({
       setActiveTab("decor");
     }
     startTrayDrag(e, kind);
+  }
+
+  async function handlePullPack(payMode: "pack" | "stamps") {
+    if (pullingPack) return;
+    if (payMode === "pack" && unopenedPacks < 1) {
+      showToast("暂无待拆免费猫包，攒满 7 枚 🐾 印章即可再抽一包", "error");
+      return;
+    }
+    if (payMode === "stamps" && stamps < STAMP_PACK_COST) {
+      showToast(`猫猫印章不足 ${STAMP_PACK_COST} 枚，还差 ${STAMP_PACK_COST - stamps} 🐾`, "error");
+      return;
+    }
+
+    const reqId =
+      pullReqIdRef.current && pullReqIdRef.current.payMode === payMode
+        ? pullReqIdRef.current.id
+        : newRequestId();
+    pullReqIdRef.current = { payMode, id: reqId };
+    setPullingPack(true);
+
+    try {
+      const res = await pullCatBoosterPackAction(reqId, payMode);
+      pullReqIdRef.current = null;
+      if (!res.ok) {
+        showToast(res.message, "error");
+        return;
+      }
+
+      clearClientPrefetchCache();
+      setStamps(res.stamps);
+      setFish(res.fish);
+      setUnopenedPacks(res.unopenedPacks);
+      setRoamingCatId(res.roamingCatId);
+      setCats((prev) => {
+        const exists = prev.some((c) => c.templateCode === res.cat.templateCode);
+        if (!exists) return [...prev, res.cat];
+        return prev.map((c) => (c.templateCode === res.cat.templateCode ? res.cat : c));
+      });
+      triggerBump();
+
+      setGachaModal({
+        key: ++modalSeqRef.current,
+        mode: "tear",
+        cat: res.cat,
+        isDuplicate: res.isDuplicate,
+        fishBonus: res.fishBonus,
+      });
+    } catch {
+      showToast("拆包连接超时，请重试（不会重复扣费）", "error");
+    } finally {
+      setPullingPack(false);
+    }
+  }
+
+  function handleInspectCat(cat: OwnedCompanionCat) {
+    setGachaModal({
+      key: ++modalSeqRef.current,
+      mode: "inspect",
+      cat,
+      isDuplicate: false,
+      fishBonus: 0,
+    });
+  }
+
+  async function handleEquipCat(catId: string) {
+    const target = cats.find((cat) => cat.id === catId);
+    if (!target || equippingCatId) return;
+
+    if (roamingCatId === catId) {
+      setGachaModal(null);
+      showToast(`「${target.name}」已经在书房里陪你啦`, "ok");
+      return;
+    }
+
+    setEquippingCatId(catId);
+    try {
+      const res = await equipRoamingCatAction(catId);
+      if (!res.ok) {
+        showToast(res.message, "error");
+        return;
+      }
+      clearClientPrefetchCache();
+      setRoamingCatId(res.roamingCatId);
+      setGachaModal(null);
+      const styleLabel = CAT_STYLE_META[target.artStyle]?.label ?? "手账淡彩";
+      showToast(`「${target.name}」（${styleLabel}）已住进手绘书房！`, "ok");
+    } catch {
+      showToast("切换伴读小猫失败，请稍后重试", "error");
+    } finally {
+      setEquippingCatId(null);
+    }
   }
 
   async function handleBuyEntry(
@@ -364,10 +496,30 @@ export function HachimiShell({
     );
   }
 
+  const handleCloseGachaModal = useCallback(() => {
+    setGachaModal(null);
+  }, []);
+
+  const handleCollectModalClose = useCallback(() => {
+    if (!gachaModal) return;
+    const { cat } = gachaModal;
+    const isCurrentlyRoaming = roamingCatId === cat.id;
+    setGachaModal(null);
+    showToast(
+      isCurrentlyRoaming
+        ? `已收下「${cat.name}」，正在书房陪你啦`
+        : `已将「${cat.name}」收纳进猫咪图鉴卡册`,
+      "ok",
+    );
+  }, [gachaModal, roamingCatId, showToast]);
+
   const selectedItem = useMemo(
     () => (selectedId ? roomState.placed.find((p) => p.id === selectedId) ?? null : null),
     [roomState.placed, selectedId],
   );
+
+  const canPullAnother = unopenedPacks > 0 || stamps >= STAMP_PACK_COST;
+  const nextPullLabel = unopenedPacks > 0 ? "🎁 再拆一包" : `🐾 ${STAMP_PACK_COST} 印章兑一包`;
 
   return (
     <main className={styles.shell} data-arranging={arranging ? "true" : "false"} data-lit-scope="">
@@ -396,7 +548,9 @@ export function HachimiShell({
           svgRef={svgRef}
           catGroupRef={catGroupRef}
           roomState={roomState}
-          residentCat={PREVIEW_RESIDENT_CAT}
+          residentCat={residentCat}
+          hasOwnedActiveCat={Boolean(activeOwnedCat)}
+          unopenedPacks={unopenedPacks}
           catVisual={catVisual}
           fxItems={fxItems}
           isDark={isDark}
@@ -421,6 +575,12 @@ export function HachimiShell({
           onPetCat={petCat}
           onFeedPreview={feedPreviewBowl}
           onTriggerTeaser={triggerTeaser}
+          onInspectActiveCat={() => {
+            if (activeOwnedCat) handleInspectCat(activeOwnedCat);
+          }}
+          onQuickOpenPack={() => {
+            void handlePullPack("pack");
+          }}
         />
 
         <NookWorkbench
@@ -430,12 +590,23 @@ export function HachimiShell({
           stamps={stamps}
           fish={fish}
           unopenedPacks={unopenedPacks}
-          residentCat={PREVIEW_RESIDENT_CAT}
+          cats={cats}
+          roamingCatId={roamingCatId}
+          residentCat={residentCat}
+          pullingPack={pullingPack}
+          equippingCatId={equippingCatId}
           arranging={arranging}
           saveStatus={saveStatus}
           inventory={inventory}
           roomState={roomState}
           buyingKey={buyingKey}
+          onPullPack={(payMode) => {
+            void handlePullPack(payMode);
+          }}
+          onInspectCat={handleInspectCat}
+          onEquipCat={(catId) => {
+            void handleEquipCat(catId);
+          }}
           onToggleArrange={handleToggleArrange}
           onApplyPreset={applyPreset}
           onClearRoom={clearRoom}
@@ -446,9 +617,35 @@ export function HachimiShell({
           onStashItem={stashItemById}
           onQuickPlace={quickPlaceFromTray}
           onStartTrayDrag={handleStartTrayDrag}
-          onPetResidentCat={petCat}
         />
       </div>
+
+      {gachaModal ? (
+        <GachaRevealModal
+          key={gachaModal.key}
+          mode={gachaModal.mode}
+          cat={gachaModal.cat}
+          isDuplicate={gachaModal.isDuplicate}
+          fishBonus={gachaModal.fishBonus}
+          isEquipped={roamingCatId === gachaModal.cat.id}
+          canPullAnother={canPullAnother}
+          nextPullLabel={nextPullLabel}
+          pullBusy={pullingPack}
+          equipBusy={equippingCatId === gachaModal.cat.id}
+          onClose={handleCloseGachaModal}
+          onCollectAndClose={handleCollectModalClose}
+          onEquip={(catId) => {
+            void handleEquipCat(catId);
+          }}
+          onPullAnother={() => {
+            if (unopenedPacks > 0) {
+              void handlePullPack("pack");
+            } else if (stamps >= STAMP_PACK_COST) {
+              void handlePullPack("stamps");
+            }
+          }}
+        />
+      ) : null}
 
       {dragUi?.ghost ? (
         <div

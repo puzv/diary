@@ -22,6 +22,7 @@ import {
   type RoamingCatSpec,
   computeCatDepthZ,
   floorToSvg,
+  getCatTemplate,
   getItemRenderTransform,
 } from "@/lib/nook-catalog";
 import styles from "./hachimi.module.css";
@@ -72,6 +73,8 @@ type NookStageProps = {
   catGroupRef: React.RefObject<SVGGElement | null>;
   roomState: NookRoomState;
   residentCat: RoamingCatSpec;
+  hasOwnedActiveCat: boolean;
+  unopenedPacks: number;
   catVisual: CatVisualState;
   fxItems: readonly FloatingFx[];
   isDark: boolean;
@@ -96,6 +99,8 @@ type NookStageProps = {
   onPetCat: () => void;
   onFeedPreview: () => void;
   onTriggerTeaser: () => void;
+  onInspectActiveCat: () => void;
+  onQuickOpenPack: () => void;
 };
 
 type RenderEntry =
@@ -110,6 +115,8 @@ export function NookStage({
   catGroupRef,
   roomState,
   residentCat,
+  hasOwnedActiveCat,
+  unopenedPacks,
   catVisual,
   fxItems,
   isDark,
@@ -134,7 +141,14 @@ export function NookStage({
   onPetCat,
   onFeedPreview,
   onTriggerTeaser,
+  onInspectActiveCat,
+  onQuickOpenPack,
 }: NookStageProps) {
+  const catTemplate = useMemo(
+    () => getCatTemplate(residentCat.templateCode),
+    [residentCat.templateCode],
+  );
+
   const sortedEntries = useMemo(() => {
     const list: RenderEntry[] = [];
     for (const item of roomState.placed) {
@@ -155,7 +169,11 @@ export function NookStage({
   const idleSelectionFootprint = useMemo(() => {
     if (!arranging || !selectedItem || dragUi?.preview) return null;
     const spec = NookCatalog[selectedItem.kind];
-    if (selectedItem.layer === "wall" && typeof selectedItem.col === "number" && typeof selectedItem.wallY === "number") {
+    if (
+      selectedItem.layer === "wall" &&
+      typeof selectedItem.col === "number" &&
+      typeof selectedItem.wallY === "number"
+    ) {
       return {
         type: "rect" as const,
         x: OBLIQUE_GRID.x0 + selectedItem.col * OBLIQUE_GRID.colW,
@@ -188,8 +206,9 @@ export function NookStage({
   }, [arranging, selectedItem, dragUi?.preview, roomState.placed]);
 
   const catStatusText = useMemo(() => {
+    const nameLabel = hasOwnedActiveCat ? residentCat.name : `${residentCat.name} · 试住`;
     if (catVisual.eyeState === "happy" && catVisual.pose !== "play") {
-      return `${residentCat.name} · 眯眼打呼噜中`;
+      return `${nameLabel} · 眯眼打呼噜中`;
     }
     const poseLabel =
       catVisual.pose === "sleep"
@@ -201,8 +220,8 @@ export function NookStage({
             : catVisual.pose === "walk"
               ? "巡视书房中"
               : "窗光陪伴中";
-    return `${residentCat.name} · ${poseLabel}`;
-  }, [catVisual.eyeState, catVisual.pose, residentCat.name]);
+    return `${nameLabel} · ${poseLabel}`;
+  }, [catVisual.eyeState, catVisual.pose, hasOwnedActiveCat, residentCat.name]);
 
   return (
     <section className={styles.stageCol} aria-label="手账风书房小窝画布区">
@@ -340,6 +359,8 @@ export function NookStage({
                           eyeState={catVisual.eyeState}
                           dir={catVisual.dir}
                           artStyle={residentCat.artStyle}
+                          coat={catTemplate.coat}
+                          craft={residentCat.craft ?? catTemplate.craft}
                           showTeaser={catVisual.teaserActive}
                           spriteUrl={residentCat.spriteUrl}
                         />
@@ -482,6 +503,15 @@ export function NookStage({
             <button type="button" className={styles.dockActionBtn} onClick={onTriggerTeaser}>
               🪶 逗猫
             </button>
+            {hasOwnedActiveCat ? (
+              <button type="button" className={styles.dockActionBtn} onClick={onInspectActiveCat}>
+                🃏 猫卡
+              </button>
+            ) : unopenedPacks > 0 ? (
+              <button type="button" className={styles.dockActionBtn} onClick={onQuickOpenPack}>
+                🎁 拆包
+              </button>
+            ) : null}
           </div>
         </figcaption>
       </figure>

@@ -28,6 +28,7 @@ model User {
   sessions         Session[]
   companionProfile CompanionProfile?
   companionOpKeys  CompanionOpKey[]
+  companionCats    CompanionCat[]
 
   @@map("users")
 }
@@ -134,4 +135,27 @@ model CompanionOpKey {
   @@id([ownerId, requestId])
   @@index([createdAt], map: "companion_op_keys_created_at_idx")
   @@map("companion_op_keys")
+}
+
+model CompanionCat {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId       String   @map("owner_id") @db.Uuid
+  templateCode  String   @map("template_code") @db.VarChar(48)
+  name          String   @db.VarChar(32)
+  artStyle      String   @map("art_style") @db.VarChar(24)
+  rarity        String   @db.VarChar(12)
+  craft         String   @db.VarChar(24)
+  natureLabel   String   @map("nature_label") @db.VarChar(48)
+  favoriteFood  String   @map("favorite_food") @db.VarChar(48)
+  solarTerm     String   @map("solar_term") @db.VarChar(16)
+  copies        Int      @default(1)
+  affection     Int      @default(0)
+  customPayload Json     @default("{}") @map("custom_payload") @db.JsonB
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  owner         User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, templateCode], map: "companion_cats_owner_template_key")
+  @@index([ownerId, createdAt], map: "companion_cats_owner_created_idx")
+  @@map("companion_cats")
 }

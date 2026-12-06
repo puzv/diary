@@ -1,24 +1,32 @@
 "use server";
 
+import { randomInt, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
 import { getCurrentSessionUser, requireUser } from "@/lib/auth";
 import { todayInDiaryZone } from "@/lib/entries";
 import {
+  DUPLICATE_CAT_FISH_BONUS,
   FLOORINGS,
   type FlooringId,
   NookCatalog,
   type NookInventory,
   type NookItemKind,
   type NookRoomState,
+  type OwnedCompanionCat,
+  STAMP_PACK_COST,
   WALLPAPERS,
   type WallpaperId,
   normalizeInventory,
+  normalizeOwnedCat,
+  rollCatCardTemplate,
   validateRoomStateStructure,
 } from "@/lib/nook-catalog";
 import { getPrisma } from "@/lib/prisma";
+import { currentSolarTerm } from "@/lib/solar-terms";
 
 const REQUEST_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type DailyCheckinResult =
   | { ok: false }
@@ -311,4 +319,251 @@ export async function saveNookRoomStateAction(rawState: unknown): Promise<SaveNo
 
   revalidatePath("/hachimi");
   return { ok: true, state };
+}
+
+export type PullCatPackResult =
+  | {
+      ok: true;
+      stamps: number;
+      fish: number;
+      unopenedPacks: number;
+      roamingCatId: string | null;
+      isDuplicate: boolean;
+      fishBonus: number;
+      cat: OwnedCompanionCat;
+    }
+  | { ok: false; message: string };
+
+type PullCatPackRow = {
+  payload: {
+    stamps?: number;
+    fish?: number;
+    unopenedPacks?: number;
+    roamingCatId?: string | null;
+    isDuplicate?: boolean;
+    fishBonus?: number;
+    cat?: unknown;
+  } | null;
+  current_stamps: number;
+  current_packs: number;
+};
+
+/**
+ * Atomically opens 1 foil booster pack (spending either 1 unopened pack or 7 cat stamps)
+ * and upserts the drawn cat into `companion_cats` in a single idempotent PostgreSQL CTE.
+ */
+export async function pullCatBoosterPackAction(
+  requestId: string,
+  payMode: "pack" | "stamps",
+): Promise<PullCatPackResult> {
+  const { user } = await requireUser();
+  if (!REQUEST_ID_RE.test(requestId)) {
+    return { ok: false, message: "请求凭据格式无效，请重试。" };
+  }
+  if (payMode !== "pack" && payMode !== "stamps") {
+    return { ok: false, message: "无效的拆包方式。" };
+  }
+
+  const packCost = payMode === "pack" ? 1 : 0;
+  const stampCost = payMode === "stamps" ? STAMP_PACK_COST : 0;
+  const drawn = rollCatCardTemplate(payMode, randomInt(0, 100));
+  const solarTerm = currentSolarTerm(todayInDiaryZone())?.name ?? "冬至";
+  const newCatId = randomUUID();
+
+  const [row] = await getPrisma().$queryRaw<PullCatPackRow[]>`
+    WITH cleanup AS (
+      DELETE FROM "companion_op_keys"
+      WHERE ("owner_id", "request_id") IN (
+        SELECT "owner_id", "request_id"
+        FROM "companion_op_keys"
+        WHERE "created_at" < CURRENT_TIMESTAMP - interval '7 days'
+        ORDER BY "created_at" ASC
+        LIMIT 30
+      )
+    ), existing_op AS (
+      SELECT "result_payload"
+      FROM "companion_op_keys"
+      WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
+    ), cur_profile AS (
+      SELECT "stamps", "fish", "unopened_packs"
+      FROM "companion_profiles"
+      WHERE "owner_id" = ${user.id}::uuid
+    ), prev_cat AS (
+      SELECT "id"
+      FROM "companion_cats"
+      WHERE "owner_id" = ${user.id}::uuid AND "template_code" = ${drawn.templateCode}
+    ), dup_flag AS (
+      SELECT
+        EXISTS(SELECT 1 FROM prev_cat) AS "is_dup",
+        (SELECT "id" FROM prev_cat LIMIT 1) AS "prev_id"
+    ), updated_profile AS (
+      UPDATE "companion_profiles"
+      SET
+        "unopened_packs" = "unopened_packs" - ${packCost},
+        "stamps" = "stamps" - ${stampCost},
+        "fish" = "fish" + CASE WHEN (SELECT "is_dup" FROM dup_flag) THEN ${DUPLICATE_CAT_FISH_BONUS} ELSE 0 END,
+        "roaming_cat_id" = COALESCE("roaming_cat_id", (SELECT "prev_id" FROM dup_flag), ${newCatId}::uuid),
+        "updated_at" = CURRENT_TIMESTAMP
+      WHERE "owner_id" = ${user.id}::uuid
+        AND "unopened_packs" >= ${packCost}
+        AND "stamps" >= ${stampCost}
+        AND NOT EXISTS (SELECT 1 FROM existing_op)
+      RETURNING "stamps", "fish", "unopened_packs", "roaming_cat_id"::text AS "roaming_cat_id"
+    ), upserted_cat AS (
+      INSERT INTO "companion_cats" (
+        "id",
+        "owner_id",
+        "template_code",
+        "name",
+        "art_style",
+        "rarity",
+        "craft",
+        "nature_label",
+        "favorite_food",
+        "solar_term",
+        "copies",
+        "affection"
+      )
+      SELECT
+        ${newCatId}::uuid,
+        ${user.id}::uuid,
+        ${drawn.templateCode},
+        ${drawn.defaultName},
+        ${drawn.artStyle},
+        ${drawn.rarity},
+        ${drawn.craft},
+        ${drawn.natureLabel},
+        ${drawn.favoriteFood},
+        ${solarTerm},
+        1,
+        0
+      FROM updated_profile
+      ON CONFLICT ("owner_id", "template_code") DO UPDATE
+      SET
+        "copies" = "companion_cats"."copies" + 1,
+        "affection" = "companion_cats"."affection" + 15,
+        "updated_at" = CURRENT_TIMESTAMP
+      RETURNING
+        "id"::text AS "id",
+        "template_code",
+        "name",
+        "art_style",
+        "rarity",
+        "craft",
+        "nature_label",
+        "favorite_food",
+        "solar_term",
+        "copies",
+        "affection",
+        to_char("created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "created_at"
+    ), saved_op AS (
+      INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+      SELECT
+        ${user.id}::uuid,
+        ${requestId},
+        'PULL_CAT_PACK',
+        jsonb_build_object(
+          'stamps', p."stamps",
+          'fish', p."fish",
+          'unopenedPacks', p."unopened_packs",
+          'roamingCatId', p."roaming_cat_id",
+          'isDuplicate', d."is_dup",
+          'fishBonus', CASE WHEN d."is_dup" THEN ${DUPLICATE_CAT_FISH_BONUS} ELSE 0 END,
+          'cat', jsonb_build_object(
+            'id', c."id",
+            'templateCode', c."template_code",
+            'name', c."name",
+            'artStyle', c."art_style",
+            'rarity', c."rarity",
+            'craft', c."craft",
+            'natureLabel', c."nature_label",
+            'favoriteFood', c."favorite_food",
+            'solarTerm', c."solar_term",
+            'copies', c."copies",
+            'affection', c."affection",
+            'createdAt', c."created_at"
+          )
+        )
+      FROM updated_profile p
+      CROSS JOIN upserted_cat c
+      CROSS JOIN dup_flag d
+      ON CONFLICT ("owner_id", "request_id") DO NOTHING
+      RETURNING "result_payload"
+    )
+    SELECT
+      COALESCE(
+        (SELECT "result_payload" FROM existing_op),
+        (SELECT "result_payload" FROM saved_op)
+      ) AS "payload",
+      COALESCE((SELECT "stamps" FROM cur_profile), 0) AS "current_stamps",
+      COALESCE((SELECT "unopened_packs" FROM cur_profile), 0) AS "current_packs"
+  `;
+
+  const payload = row?.payload;
+  const normalizedCat = payload ? normalizeOwnedCat(payload.cat) : null;
+  if (
+    payload &&
+    normalizedCat &&
+    typeof payload.stamps === "number" &&
+    typeof payload.fish === "number" &&
+    typeof payload.unopenedPacks === "number"
+  ) {
+    revalidatePath("/hachimi");
+    return {
+      ok: true,
+      stamps: payload.stamps,
+      fish: payload.fish,
+      unopenedPacks: payload.unopenedPacks,
+      roamingCatId: typeof payload.roamingCatId === "string" ? payload.roamingCatId : normalizedCat.id,
+      isDuplicate: Boolean(payload.isDuplicate),
+      fishBonus: typeof payload.fishBonus === "number" ? payload.fishBonus : 0,
+      cat: normalizedCat,
+    };
+  }
+
+  if (payMode === "pack") {
+    return { ok: false, message: "暂无待拆的免费猫包，攒满 7 枚 🐾 印章即可再抽一包。" };
+  }
+
+  const currentStamps = row?.current_stamps ?? 0;
+  return {
+    ok: false,
+    message: `猫猫印章不足 ${STAMP_PACK_COST} 枚，还差 ${Math.max(1, STAMP_PACK_COST - currentStamps)} 🐾。`,
+  };
+}
+
+export type EquipRoamingCatResult =
+  | { ok: true; roamingCatId: string }
+  | { ok: false; message: string };
+
+/**
+ * Sets one of the current user's owned cats as the active roaming cat in `/hachimi`.
+ */
+export async function equipRoamingCatAction(catId: string): Promise<EquipRoamingCatResult> {
+  const { user } = await requireUser();
+  if (!UUID_RE.test(catId)) {
+    return { ok: false, message: "未找到对应的小猫档案。" };
+  }
+
+  const [row] = await getPrisma().$queryRaw<{ roaming_cat_id: string }[]>`
+    WITH updated AS (
+      UPDATE "companion_profiles" p
+      SET
+        "roaming_cat_id" = c."id",
+        "updated_at" = CURRENT_TIMESTAMP
+      FROM "companion_cats" c
+      WHERE p."owner_id" = ${user.id}::uuid
+        AND c."owner_id" = ${user.id}::uuid
+        AND c."id" = ${catId}::uuid
+      RETURNING p."roaming_cat_id"::text AS "roaming_cat_id"
+    )
+    SELECT "roaming_cat_id" FROM updated
+  `;
+
+  if (!row?.roaming_cat_id) {
+    return { ok: false, message: "请先拆包结缘这只小猫，再请它进书房漫游。" };
+  }
+
+  revalidatePath("/hachimi");
+  return { ok: true, roamingCatId: row.roaming_cat_id };
 }

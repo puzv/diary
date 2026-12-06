@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import { composeBodyWithChecklist, splitBodyAndChecklist } from "../lib/checklist-body.ts";
 import {
+  CAT_CARD_POOL,
   buildReadCornerPreset,
   buildStudyCornerPreset,
   computeCatDepthZ,
@@ -11,8 +12,11 @@ import {
   getItemRenderTransform,
   isFloorPointBlockedForCat,
   normalizeInventory,
+  normalizeOwnedCats,
   normalizeRoomState,
+  rollCatCardTemplate,
   svgToFloor,
+  toRoamingCatSpec,
   validatePlacementCandidate,
   validateRoomStateStructure,
 } from "../lib/nook-catalog.ts";
@@ -198,5 +202,87 @@ describe("nook oblique geometry & room validation", () => {
     const stacked = validatePlacementCandidate(placed, "vermilion_diary", tableAnchor.x, tableAnchor.y - 26, null);
     assert.equal(stacked.ok, true);
     assert.equal(stacked.layer, "surface");
+  });
+});
+
+describe("cat gacha pool and collection helpers", () => {
+  it("keeps starter and stamp weights summed to 100 across all 10 Series 01 templates (N to UR)", () => {
+    assert.equal(CAT_CARD_POOL.length, 10);
+    const starterSum = CAT_CARD_POOL.reduce((acc, tpl) => acc + tpl.weight, 0);
+    const stampSum = CAT_CARD_POOL.reduce((acc, tpl) => acc + tpl.stampWeight, 0);
+    assert.equal(starterSum, 100);
+    assert.equal(stampSum, 100);
+
+    // Check deterministic boundaries across N (linen) -> R -> UR for both pay modes
+    assert.equal(rollCatCardTemplate("pack", 0).templateCode, "journal_mianmian");
+    assert.equal(rollCatCardTemplate("pack", 0).rarity, "N");
+    assert.equal(rollCatCardTemplate("pack", 0).craft, "linen");
+    assert.equal(rollCatCardTemplate("pack", 16).templateCode, "pixel_mantou");
+    assert.equal(rollCatCardTemplate("pack", 31).templateCode, "collage_zhituan");
+    assert.equal(rollCatCardTemplate("pack", 45).templateCode, "journal_nuomi");
+    assert.equal(rollCatCardTemplate("pack", 97).templateCode, "collage_hupo");
+    assert.equal(rollCatCardTemplate("pack", 99).templateCode, "collage_hupo");
+
+    assert.equal(rollCatCardTemplate("stamps", 0).templateCode, "journal_mianmian");
+    assert.equal(rollCatCardTemplate("stamps", 34).templateCode, "journal_nuomi");
+    assert.equal(rollCatCardTemplate("stamps", 95).templateCode, "collage_hupo");
+    assert.equal(rollCatCardTemplate("stamps", 99).templateCode, "collage_hupo");
+    // Out-of-bounds rolls clamp safely
+    assert.equal(rollCatCardTemplate("pack", -10).templateCode, "journal_mianmian");
+    assert.equal(rollCatCardTemplate("stamps", 999).templateCode, "collage_hupo");
+  });
+
+  it("normalizes owned cats including N linen cards, deduplicates templates, and maps to roaming specs", () => {
+    const cats = normalizeOwnedCats([
+      {
+        id: "00000000-0000-4000-8000-000000000001",
+        templateCode: "pixel_mantou",
+        name: "馒头",
+        artStyle: "pixel",
+        rarity: "N",
+        craft: "linen",
+        natureLabel: "暖桌小面团",
+        favoriteFood: "热腾腾奶黄包",
+        solarTerm: "大雪",
+        copies: 1,
+        affection: 0,
+        createdAt: "2026-12-07T00:00:00Z",
+      },
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        templateCode: "collage_hupo",
+        name: "金箔琥珀",
+        artStyle: "collage",
+        rarity: "UR",
+        craft: "gold",
+        natureLabel: "镇宅灵感猫仙",
+        favoriteFood: "特选三文鱼",
+        solarTerm: "立冬",
+        copies: 2,
+        affection: 15,
+        createdAt: "2026-12-07T00:00:00Z",
+      },
+      {
+        id: "22222222-2222-4222-8222-222222222222",
+        templateCode: "collage_hupo",
+        name: "重复模板应忽略",
+      },
+      { id: "bad", templateCode: "unknown_cat" },
+      null,
+    ]);
+
+    assert.equal(cats.length, 2);
+    assert.equal(cats[0].templateCode, "pixel_mantou");
+    assert.equal(cats[0].rarity, "N");
+    assert.equal(cats[0].craft, "linen");
+    assert.equal(cats[1].templateCode, "collage_hupo");
+    assert.equal(cats[1].copies, 2);
+    assert.equal(cats[1].craft, "gold");
+
+    const roaming = toRoamingCatSpec(cats[1]);
+    assert.equal(roaming.id, "11111111-1111-4111-8111-111111111111");
+    assert.equal(roaming.artStyle, "collage");
+    assert.equal(roaming.craft, "gold");
+    assert.equal(roaming.templateCode, "collage_hupo");
   });
 });

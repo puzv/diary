@@ -1,0 +1,1046 @@
+/* ==============================================================
+   IMMERSIVE 3D WEBGL VOLUMETRIC PACK TEAR & 180° FLIP OVERLAY
+   ============================================================== */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 54px 14px 24px;
+  background: radial-gradient(circle at 50% 42%, rgba(30, 26, 22, 0.88) 0%, rgba(10, 9, 8, 0.96) 100%);
+  backdrop-filter: blur(14px);
+}
+
+.topBar {
+  position: fixed;
+  top: 14px;
+  left: 16px;
+  right: 16px;
+  z-index: 82;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.topBar > * {
+  pointer-events: auto;
+}
+
+.overlayChip {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f6f1e7;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.overlayChip:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.overlayChip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.gachaHint {
+  color: rgba(250, 246, 238, 0.92);
+  font-size: 13px;
+  margin-bottom: 10px;
+  text-align: center;
+  letter-spacing: 0.02em;
+  max-width: 92vw;
+}
+
+/* 3D WebGL Pack Canvas Stage */
+.packStage {
+  position: relative;
+  width: min(420px, 94vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.packCanvasWrap {
+  position: relative;
+  width: 390px;
+  height: 455px;
+  max-width: 92vw;
+  max-height: 62vh;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.packCanvasWrap:active {
+  cursor: grabbing;
+}
+
+.packCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Floating Tear Front Indicator Handle */
+.tearHandle {
+  position: absolute;
+  left: 16%;
+  top: 21.5%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(200, 75, 56, 0.92);
+  color: #fffaf2;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow:
+    0 4px 16px rgba(200, 75, 56, 0.55),
+    0 0 0 2px rgba(255, 250, 242, 0.55);
+  white-space: nowrap;
+  transition: opacity 150ms ease;
+}
+
+.fallbackPackBox {
+  width: 260px;
+  height: 360px;
+  margin: 18px auto 12px;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #ede2cd, #d4ba91, #f2e7d2);
+  border: 2px solid rgba(255, 250, 240, 0.5);
+  box-shadow: 0 22px 44px rgba(0, 0, 0, 0.48);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px;
+  color: #3a2d21;
+  text-align: center;
+}
+
+.fallbackRange {
+  width: 220px;
+  accent-color: #c84b38;
+}
+
+.tearProgressBar {
+  margin-top: 2px;
+  width: 268px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.tearMetaRow {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: rgba(250, 246, 238, 0.72);
+  font-variant-numeric: tabular-nums;
+}
+
+.tearTrack {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.tearFill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e06d5b, #fbbf24);
+}
+
+.tearControlsRow {
+  display: flex;
+  gap: 8px;
+}
+
+/* ==============================================================
+   TWO-STAGE 3D CARD: BACK SUSPENSE -> 180° FLIP -> ETCHED METALLIC FRONT
+   ============================================================== */
+.cardRevealStage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+}
+
+.cardStageWrap {
+  position: relative;
+  width: 286px;
+  height: 406px;
+  perspective: 1200px;
+  touch-action: none;
+  user-select: none;
+}
+
+/* Rarity Breathing Edge Halo (Strong during Card-Back Suspense) */
+.cardEdgeAura {
+  position: absolute;
+  inset: -18px;
+  border-radius: 30px;
+  pointer-events: none;
+  filter: blur(22px);
+  opacity: 0.72;
+  animation: auraPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes auraPulse {
+  0%,
+  100% {
+    transform: scale(0.98);
+    opacity: 0.56;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 0.92;
+  }
+}
+
+.cardEdgeAura[data-craft="linen"] {
+  background: radial-gradient(circle, rgba(232, 222, 202, 0.48), transparent 68%);
+}
+
+.cardEdgeAura[data-craft="paper"] {
+  background: radial-gradient(circle, rgba(255, 240, 200, 0.7), transparent 70%);
+}
+
+.cardEdgeAura[data-craft="silver"] {
+  background: radial-gradient(circle, rgba(226, 240, 255, 0.9), rgba(148, 163, 184, 0.4) 48%, transparent 72%);
+}
+
+.cardEdgeAura[data-craft="holo"] {
+  background: conic-gradient(from 0deg, #ff7eb3, #ffd166, #7bf1a8, #70d6ff, #b388ff, #ff7eb3);
+}
+
+.cardEdgeAura[data-craft="gold"] {
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.98), rgba(217, 119, 6, 0.65) 48%, transparent 72%);
+}
+
+@keyframes cardRise {
+  0% {
+    transform: translateY(52px) scale(0.84);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.riseIn {
+  animation: cardRise 520ms cubic-bezier(0.2, 0.96, 0.3, 1.08) both;
+}
+
+/* Outer pointer tilt container */
+.cardTiltRig {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 100ms ease-out;
+}
+
+/* Inner 180° flip container */
+.cardFlipper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 680ms cubic-bezier(0.22, 1.06, 0.32, 1);
+}
+
+.cardFlipper[data-face="back"] {
+  transform: rotateY(180deg);
+  cursor: pointer;
+}
+
+/* Physical Card Thickness Rim: sandwiched strictly at z=0 between front (+2px) & back (-2px) */
+.cardThickness {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  transform: translateZ(0px);
+  background: linear-gradient(135deg, #523b24, #d6b685, #47321d);
+  box-shadow: 0 28px 56px -14px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+}
+
+.cardFace {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+
+/* === CARD BACK (Dark Walnut & Embossed 24K Gold Stamp) === */
+.cardFaceBack {
+  transform: rotateY(180deg) translateZ(2px);
+  background:
+    radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(254, 240, 138, 0.22), transparent 55%),
+    linear-gradient(155deg, #271f1a 0%, #17120f 55%, #241c16 100%);
+  border: 2px solid #b88b42;
+  box-shadow:
+    inset 0 0 0 6px #1a1410,
+    inset 0 0 0 7.5px rgba(234, 179, 8, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  color: #f4d898;
+}
+
+.backFiligree {
+  position: absolute;
+  inset: 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(234, 179, 8, 0.32);
+  background-image: repeating-radial-gradient(
+    circle at 50% 50%,
+    rgba(234, 179, 8, 0.08) 0 1px,
+    transparent 1px 11px
+  );
+  pointer-events: none;
+}
+
+.backCrest {
+  position: relative;
+  z-index: 2;
+  width: 112px;
+  height: 112px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(254, 240, 138, 0.65);
+  background: radial-gradient(circle, rgba(217, 119, 6, 0.24) 0%, rgba(28, 22, 18, 0.85) 74%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 28px rgba(234, 179, 8, 0.24);
+}
+
+.backTitle {
+  position: relative;
+  z-index: 2;
+  font: 700 18px/1.2 var(--m-serif);
+  letter-spacing: 0.18em;
+  background: linear-gradient(135deg, #b45309, #fef08a, #d97706, #fffbeb);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.backTapCue {
+  position: relative;
+  z-index: 2;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(254, 240, 138, 0.45);
+  background: rgba(254, 240, 138, 0.12);
+  color: #fef3c7;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* === CARD FRONT === */
+.cardFaceFront {
+  transform: translateZ(2px);
+}
+
+@keyframes flipFlash {
+  0% {
+    transform: translateX(-140%) skewX(-24deg);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateX(180%) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+.flipFlashBeam {
+  position: absolute;
+  inset: -10%;
+  z-index: 15;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.92) 50%, transparent 100%);
+}
+
+.flipFlashFire {
+  animation: flipFlash 620ms ease-out 180ms forwards;
+}
+
+.cardMask {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 5 CARD CRAFTS — OUTER BEVEL FRAMES */
+.holoCard[data-craft="linen"] .cardMask {
+  background: linear-gradient(165deg, #f3ede0 0%, #e5dcc8 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(110, 92, 70, 0.28);
+}
+
+.holoCard[data-craft="paper"] .cardMask {
+  background: linear-gradient(160deg, #fcf8f0 0%, #f1e6d2 100%);
+  box-shadow:
+    inset 0 0 0 1.5px #cfa97e,
+    inset 0 0 0 4.5px #fbf6ec,
+    inset 0 0 0 5.5px rgba(176, 128, 76, 0.4);
+}
+
+.holoCard[data-craft="silver"] .cardMask {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.14) 0 1px, rgba(15, 23, 42, 0.08) 1px 2px),
+    linear-gradient(
+      132deg,
+      #1e293b 0%,
+      #475569 14%,
+      #cbd5e1 28%,
+      #ffffff 42%,
+      #94a3b8 54%,
+      #334155 70%,
+      #e2e8f0 84%,
+      #1e293b 100%
+    );
+  background-size: 100% 100%, 240% 240%;
+  background-position: 0 0, var(--bx, 50%) var(--by, 50%);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.92),
+    inset 0 0 0 4.5px rgba(30, 41, 59, 0.55),
+    inset 0 0 0 6.5px rgba(226, 232, 240, 0.8);
+}
+
+.holoCard[data-craft="holo"] .cardMask {
+  background: linear-gradient(135deg, #f8f0ff 0%, #e1f4ff 35%, #fff0f7 70%, #eef2ff 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.92),
+    inset 0 0 0 5px rgba(129, 140, 248, 0.34);
+}
+
+.holoCard[data-craft="gold"] .cardMask {
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 251, 220, 0.1) 0 1px, rgba(66, 32, 6, 0.09) 1px 3px),
+    linear-gradient(
+      132deg,
+      #3b1f04 0%,
+      #784208 15%,
+      #d9981e 29%,
+      #fffef2 42%,
+      #f59e0b 54%,
+      #4a2705 70%,
+      #fde047 84%,
+      #3b1f04 100%
+    );
+  background-size: 100% 100%, 240% 240%;
+  background-position: 0 0, var(--bx, 50%) var(--by, 50%);
+  box-shadow:
+    inset 0 0 0 1.5px #fffbeb,
+    inset 0 0 0 4.5px #451a03,
+    inset 0 0 0 6.5px #fbbf24;
+}
+
+/* Art Window & Oversized Zero-Bleed Parallax Planes */
+.artWindow {
+  position: relative;
+  flex: 1;
+  border-radius: 13px;
+  overflow: hidden;
+  background: #f5efe0;
+  border: 1.5px solid rgba(70, 57, 46, 0.22);
+}
+
+.holoCard[data-craft="linen"] .artWindow {
+  background: #f2ece0;
+  border: 1.5px dashed rgba(108, 88, 66, 0.4);
+  border-radius: 10px;
+}
+
+.holoCard[data-craft="paper"] .artWindow {
+  border-color: rgba(176, 128, 76, 0.42);
+}
+
+.holoCard[data-craft="silver"] .artWindow {
+  border-color: rgba(226, 232, 240, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(30, 41, 59, 0.45);
+}
+
+.holoCard[data-craft="gold"] .artWindow {
+  border-color: rgba(254, 240, 138, 0.85);
+  box-shadow: inset 0 0 0 1.5px rgba(69, 26, 3, 0.7);
+}
+
+.parallaxPlane {
+  position: absolute;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.parallaxPlane svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+
+.planeBg {
+  inset: -16%;
+  width: 132%;
+  height: 132%;
+  max-width: none;
+  transform: translate3d(calc(var(--nx, 0) * -8px), calc(var(--ny, 0) * -8px), 0);
+}
+
+.planeMid {
+  inset: -10%;
+  width: 120%;
+  height: 120%;
+  max-width: none;
+  transform: translate3d(calc(var(--nx, 0) * -2.5px), calc(var(--ny, 0) * -2.5px), 0);
+}
+
+/* Etched Relief Groove Layer (Between Midground & Foreground Cat -> Cat stays crisp) */
+.planeEtch {
+  inset: -16%;
+  width: 132%;
+  height: 132%;
+  max-width: none;
+  transform: translate3d(calc(var(--nx, 0) * -4px), calc(var(--ny, 0) * -4px), 0);
+  opacity: 0;
+}
+
+.holoCard[data-craft="gold"] .planeEtch {
+  opacity: 1;
+  background-image:
+    repeating-radial-gradient(
+      circle at 50% 48%,
+      rgba(255, 250, 215, 0.62) 0 1.2px,
+      rgba(56, 28, 4, 0.42) 1.2px 3px,
+      transparent 3px 6.5px
+    ),
+    repeating-conic-gradient(
+      from 0deg at 50% 48%,
+      rgba(254, 240, 138, 0.28) 0deg 3.5deg,
+      rgba(66, 32, 6, 0.24) 3.5deg 7deg
+    ),
+    linear-gradient(
+      122deg,
+      rgba(45, 22, 3, 0.55) 0%,
+      rgba(255, 252, 224, 0.95) 38%,
+      rgba(217, 119, 6, 0.5) 54%,
+      rgba(38, 18, 2, 0.65) 78%,
+      rgba(254, 240, 138, 0.8) 100%
+    );
+  background-size: 100% 100%, 100% 100%, 260% 260%;
+  background-position: center, center, var(--bx, 50%) var(--by, 50%);
+  background-blend-mode: overlay, hard-light, normal;
+  mix-blend-mode: color-dodge;
+  filter: contrast(1.38) brightness(0.76);
+}
+
+.holoCard[data-craft="silver"] .planeEtch {
+  opacity: 1;
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.48) 0 1px,
+      rgba(30, 41, 59, 0.24) 1px 2.4px,
+      transparent 2.4px 8px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(226, 232, 240, 0.42) 0 1px,
+      rgba(15, 23, 42, 0.2) 1px 2.4px,
+      transparent 2.4px 8px
+    ),
+    linear-gradient(
+      118deg,
+      rgba(15, 23, 42, 0.5) 0%,
+      rgba(186, 230, 253, 0.55) 34%,
+      rgba(255, 255, 255, 0.96) 44%,
+      rgba(71, 85, 105, 0.45) 58%,
+      rgba(15, 23, 42, 0.55) 100%
+    );
+  background-size: 100% 100%, 100% 100%, 260% 260%;
+  background-position: center, center, var(--bx, 50%) var(--by, 50%);
+  background-blend-mode: overlay, overlay, normal;
+  mix-blend-mode: color-dodge;
+  filter: contrast(1.42) brightness(0.74);
+}
+
+.planeFg {
+  inset: -6%;
+  width: 112%;
+  height: 112%;
+  max-width: none;
+  transform: translate3d(calc(var(--nx, 0) * 6.5px), calc(var(--ny, 0) * 5.5px), 0);
+}
+
+.cornerFiligree {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  display: none;
+}
+
+.holoCard[data-craft="gold"] .cornerFiligree,
+.holoCard[data-craft="silver"] .cornerFiligree {
+  display: block;
+}
+
+/* Bottom Editorial Plaque */
+.cardPlaque {
+  position: relative;
+  z-index: 4;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: rgba(252, 249, 242, 0.94);
+  border: 1px solid rgba(70, 57, 46, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #211d18;
+}
+
+.holoCard[data-craft="linen"] .cardPlaque {
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 18px, rgba(120, 100, 76, 0.08) 18px 19px),
+    rgba(250, 246, 238, 0.94);
+  border-color: rgba(110, 92, 70, 0.2);
+  border-left: 2.5px solid rgba(200, 75, 56, 0.48);
+}
+
+.holoCard[data-craft="silver"] .cardPlaque {
+  background: linear-gradient(170deg, rgba(248, 250, 252, 0.96), rgba(226, 232, 240, 0.94));
+  border-color: rgba(71, 85, 105, 0.42);
+}
+
+.holoCard[data-craft="gold"] .cardPlaque {
+  background: linear-gradient(170deg, rgba(38, 24, 10, 0.94), rgba(24, 15, 6, 0.96));
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fef3c7;
+}
+
+.plaqueTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.plaqueName {
+  font: 700 15.5px/1.2 var(--m-serif);
+  color: #1c1915;
+}
+
+.holoCard[data-craft="gold"] .plaqueName {
+  background: linear-gradient(125deg, #fde047 0%, #fffbeb 38%, #f59e0b 62%, #fef08a 100%);
+  background-size: 200% 200%;
+  background-position: var(--bx, 50%) var(--by, 50%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.holoCard[data-craft="silver"] .plaqueName {
+  background: linear-gradient(125deg, #1e293b 0%, #64748b 34%, #0f172a 58%, #475569 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.plaqueBadges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rarityPill {
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.rarityPill[data-rarity="N"] {
+  background: #e5e0d5;
+  color: #57534e;
+  border: 1px solid rgba(87, 83, 78, 0.18);
+}
+
+.rarityPill[data-rarity="R"] {
+  background: linear-gradient(135deg, #f3e5cb, #e6cfa8);
+  color: #684927;
+}
+
+.rarityPill[data-rarity="SR"] {
+  background: linear-gradient(125deg, #cbd5e1, #f8fafc, #94a3b8);
+  color: #1e293b;
+}
+
+.rarityPill[data-rarity="SSR"] {
+  background: linear-gradient(120deg, #ffe0eb, #dff4ff, #e5dcff);
+  color: #5b3b8c;
+}
+
+.rarityPill[data-rarity="UR"] {
+  background: linear-gradient(125deg, #78350f, #f59e0b, #fef08a, #b45309);
+  color: #fffbeb;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.styleChip {
+  font-size: 10px;
+  color: #6b5d4c;
+}
+
+.plaqueTraits {
+  font-size: 10.5px;
+  color: #6b5d4c;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.plaqueQuote {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #3f3830;
+  font-style: italic;
+}
+
+.holoCard[data-craft="gold"] .plaqueTraits {
+  color: #e5c382;
+}
+
+.holoCard[data-craft="gold"] .plaqueQuote {
+  color: #fef3c7;
+}
+
+.holoCard[data-craft="gold"] .styleChip {
+  color: #fcd34d;
+}
+
+/* FOIL, DUAL COUNTER-SHIFTING GLITTER & SPECULAR GLARE SHADERS */
+.shaderFoil,
+.shaderGlitterA,
+.shaderGlitterB,
+.shaderGlare {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  pointer-events: none;
+}
+
+.holoCard[data-craft="linen"] .shaderFoil {
+  z-index: 6;
+  opacity: 0.45;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(110, 90, 65, 0.03) 0 2px,
+    transparent 2px 5px
+  );
+}
+
+.holoCard[data-craft="linen"] .shaderGlitterA,
+.holoCard[data-craft="linen"] .shaderGlitterB {
+  opacity: 0;
+}
+
+.holoCard[data-craft="linen"] .shaderGlare {
+  z-index: 9;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 252, 244, 0.26), transparent 65%);
+  mix-blend-mode: soft-light;
+}
+
+.holoCard[data-craft="paper"] .shaderFoil {
+  z-index: 6;
+  opacity: 0.34;
+  background-image:
+    radial-gradient(rgba(120, 96, 68, 0.14) 0.7px, transparent 0.7px),
+    radial-gradient(rgba(120, 96, 68, 0.09) 0.7px, transparent 0.7px);
+  background-size: 9px 9px;
+  background-position: 0 0, 4.5px 4.5px;
+}
+
+.holoCard[data-craft="paper"] .shaderGlitterA,
+.holoCard[data-craft="paper"] .shaderGlitterB {
+  opacity: 0;
+}
+
+.holoCard[data-craft="paper"] .shaderGlare {
+  z-index: 9;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 250, 238, 0.48), transparent 58%);
+  mix-blend-mode: soft-light;
+}
+
+.holoCard[data-craft="silver"] .shaderFoil {
+  z-index: 6;
+  background: linear-gradient(
+    118deg,
+    transparent 18%,
+    rgba(148, 163, 184, 0.18) 32%,
+    rgba(224, 242, 254, 0.55) 42%,
+    rgba(255, 255, 255, 0.94) 47%,
+    rgba(186, 230, 253, 0.45) 52%,
+    transparent 66%
+  );
+  background-size: 260% 260%;
+  background-position: var(--bx, 50%) var(--by, 50%);
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.32 + var(--active, 0) * 0.56);
+}
+
+.holoCard[data-craft="silver"] .shaderGlitterA {
+  z-index: 7;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='%23ffffff'%3E%3Cpath d='M22 14l1.6 5.4L29 21l-5.4 1.6L22 28l-1.6-5.4L15 21l5.4-1.6Z' opacity='.9'/%3E%3Cpath d='M86 38l1.2 4 4 1.2-4 1.2-1.2 4-1.2-4-4-1.2 4-1.2Z' opacity='.8'/%3E%3Cpath d='M48 84l1.5 5 5 1.5-5 1.5-1.5 5-1.5-5-5-1.5 5-1.5Z' opacity='.85'/%3E%3Ccircle cx='102' cy='96' r='1.3' opacity='.8'/%3E%3Ccircle cx='14' cy='68' r='1.1' opacity='.75'/%3E%3Ccircle cx='66' cy='18' r='1.2' opacity='.7'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 120px 120px;
+  background-position: calc(50% + var(--nx, 0) * 14px) calc(50% + var(--ny, 0) * 14px);
+  mix-blend-mode: screen;
+  opacity: calc(0.35 + var(--active, 0) * 0.6);
+}
+
+.holoCard[data-craft="silver"] .shaderGlitterB {
+  z-index: 8;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='%23dbeafe'%3E%3Ccircle cx='30' cy='46' r='1.4'/%3E%3Ccircle cx='96' cy='22' r='1.2'/%3E%3Ccircle cx='116' cy='78' r='1.5'/%3E%3Ccircle cx='54' cy='112' r='1.2'/%3E%3Cpath d='M78 74l1.1 3.6 3.6 1.1-3.6 1.1-1.1 3.6-1.1-3.6-3.6-1.1 3.6-1.1Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 140px 140px;
+  background-position: calc(50% - var(--nx, 0) * 18px) calc(50% - var(--ny, 0) * 18px);
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.28 + var(--active, 0) * 0.62);
+}
+
+.holoCard[data-craft="silver"] .shaderGlare {
+  z-index: 9;
+  background: radial-gradient(
+    circle at var(--gx, 50%) var(--gy, 50%),
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(186, 230, 253, 0.25) 28%,
+    transparent 62%
+  );
+  mix-blend-mode: overlay;
+}
+
+.holoCard[data-craft="holo"] .shaderFoil {
+  z-index: 6;
+  background: repeating-linear-gradient(
+    115deg,
+    #ff7eb3 0%,
+    #ffd166 13%,
+    #7bf1a8 26%,
+    #70d6ff 39%,
+    #b388ff 52%,
+    #ff7eb3 65%
+  );
+  background-size: 290% 290%;
+  background-position: var(--bx, 50%) var(--by, 50%);
+  mix-blend-mode: color-dodge;
+  filter: brightness(0.86) contrast(1.35);
+  opacity: calc(0.24 + var(--active, 0) * 0.56);
+}
+
+.holoCard[data-craft="holo"] .shaderGlitterA {
+  z-index: 7;
+  background: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.16) 0 1px, transparent 1px 4px);
+  mix-blend-mode: overlay;
+  opacity: calc(0.32 + var(--active, 0) * 0.45);
+}
+
+.holoCard[data-craft="holo"] .shaderGlitterB {
+  opacity: 0;
+}
+
+.holoCard[data-craft="holo"] .shaderGlare {
+  z-index: 9;
+  background: radial-gradient(
+    circle at var(--gx, 50%) var(--gy, 50%),
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(255, 255, 255, 0.34) 24%,
+    transparent 62%
+  );
+  mix-blend-mode: overlay;
+}
+
+.holoCard[data-craft="gold"] .shaderFoil {
+  z-index: 6;
+  background: linear-gradient(
+    124deg,
+    rgba(38, 18, 2, 0.42) 0%,
+    rgba(180, 83, 9, 0.18) 26%,
+    rgba(254, 240, 138, 0.72) 41%,
+    rgba(255, 255, 248, 0.96) 46%,
+    rgba(245, 158, 11, 0.62) 52%,
+    rgba(56, 26, 3, 0.38) 70%,
+    rgba(253, 224, 71, 0.36) 86%,
+    rgba(38, 18, 2, 0.45) 100%
+  );
+  background-size: 270% 270%;
+  background-position: var(--bx, 50%) var(--by, 50%);
+  mix-blend-mode: color-dodge;
+  filter: brightness(0.72) contrast(1.45) saturate(1.45);
+  opacity: calc(0.36 + var(--active, 0) * 0.56);
+}
+
+.holoCard[data-craft="gold"] .shaderGlitterA {
+  z-index: 7;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='110' height='110' viewBox='0 0 110 110'%3E%3Cg fill='%23fef08a'%3E%3Cpath d='M18 16l1.7 5.6 5.6 1.7-5.6 1.7-1.7 5.6-1.7-5.6-5.6-1.7 5.6-1.7Z'/%3E%3Cpath d='M82 32l1.3 4.2 4.2 1.3-4.2 1.3-1.3 4.2-1.3-4.2-4.2-1.3 4.2-1.3Z'/%3E%3Cpath d='M42 78l1.6 5.2 5.2 1.6-5.2 1.6-1.6 5.2-1.6-5.2-5.2-1.6 5.2-1.6Z'/%3E%3Ccircle cx='58' cy='22' r='1.5' fill='%23fffbeb'/%3E%3Ccircle cx='96' cy='76' r='1.6' fill='%23fbbf24'/%3E%3Ccircle cx='16' cy='62' r='1.3' fill='%23fffbeb'/%3E%3Ccircle cx='72' cy='96' r='1.4' fill='%23fde047'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 110px 110px;
+  background-position: calc(50% + var(--nx, 0) * 16px) calc(50% + var(--ny, 0) * 16px);
+  mix-blend-mode: screen;
+  opacity: calc(0.45 + var(--active, 0) * 0.55);
+}
+
+.holoCard[data-craft="gold"] .shaderGlitterB {
+  z-index: 8;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='136' height='136' viewBox='0 0 136 136'%3E%3Cg fill='%23fffbeb'%3E%3Ccircle cx='28' cy='40' r='1.5'/%3E%3Ccircle cx='94' cy='18' r='1.4' fill='%23fde047'/%3E%3Ccircle cx='118' cy='68' r='1.7'/%3E%3Ccircle cx='52' cy='112' r='1.5' fill='%23fbbf24'/%3E%3Ccircle cx='12' cy='102' r='1.2'/%3E%3Cpath d='M74 68l1.2 3.8 3.8 1.2-3.8 1.2-1.2 3.8-1.2-3.8-3.8-1.2 3.8-1.2Z' fill='%23fde047'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 136px 136px;
+  background-position: calc(50% - var(--nx, 0) * 20px) calc(50% - var(--ny, 0) * 20px);
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.38 + var(--active, 0) * 0.58);
+}
+
+.holoCard[data-craft="gold"] .shaderGlare {
+  z-index: 9;
+  background: radial-gradient(
+    circle at var(--gx, 50%) var(--gy, 50%),
+    rgba(255, 253, 236, 0.92) 0%,
+    rgba(251, 191, 36, 0.34) 24%,
+    rgba(69, 26, 3, 0.22) 72%,
+    transparent 100%
+  );
+  mix-blend-mode: overlay;
+}
+
+.dupBanner {
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+@keyframes actionsReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.revealActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.revealActionsDelay {
+  animation: actionsReveal 260ms ease-out 200ms both;
+}
+
+.revealPrimary {
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 0;
+  background: #faf6ee;
+  color: #1c1c1a;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.revealPrimary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.revealSecondary {
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f6f1e7;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.revealSecondary:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.revealSecondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (height < 720px) {
+  .overlay {
+    padding: 48px 12px 16px;
+  }
+
+  .gachaHint {
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+
+  .cardRevealStage {
+    gap: 10px;
+  }
+
+  .cardStageWrap {
+    width: 256px;
+    height: 364px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardEdgeAura,
+  .riseIn,
+  .flipFlashFire,
+  .revealActionsDelay {
+    animation: none !important;
+  }
+}
