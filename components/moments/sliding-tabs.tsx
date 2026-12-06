@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type HTMLAttributes, type ReactNode } from "react";
-import moments from "./moments.module.css";
+import moments from "./sliding-tabs.module.css";
 import { createSpring, isMotionEnabled, type SpringController } from "./spring";
 
 type SlidingTabsProps = HTMLAttributes<HTMLElement> & {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { CardLightTracker } from "@/components/moments/card-light-tracker";
-import moments from "@/components/moments/moments.module.css";
+import moments from "./edition-switches.module.css";
 import { isMotionEnabled } from "@/components/moments/spring";
 import { useIntentPrefetch } from "@/lib/client-prefetch";
 import {

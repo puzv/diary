@@ -7,7 +7,6 @@ import { PaperFoldLoader } from "@/components/moments/paper-fold-loader";
 import { SlidingTabs } from "@/components/moments/sliding-tabs";
 import { isMotionEnabled } from "@/components/moments/spring";
 import { RenderedProseWithChecklist } from "@/components/moments/stroke-checklist";
-import moments from "@/components/moments/moments.module.css";
 import { useIntentPrefetch } from "@/lib/client-prefetch";
 import { formatDiaryDate, MOOD_OPTIONS, moodLabel } from "@/lib/entries";
 import { solarTermOn } from "@/lib/solar-terms";
@@ -251,30 +250,30 @@ function MinimalMemoryPane({ owner }: { owner: string }) {
       <h2>翻一页旧日记</h2>
       <p>自动回望会依次查找往年今日、上月同日和最近一篇旧日记，也可以抛硬币随机拾遗。</p>
 
-      <div className={moments.coinCard}>
-        <div className={moments.coinStage}>
+      <div className={styles.coinCard}>
+        <div className={styles.coinStage}>
           <button
             ref={coinBtnRef}
             type="button"
-            className={moments.coinBtn}
+            className={styles.coinBtn}
             aria-label="抛硬币随机拾遗一页旧日记"
             disabled={pending}
             onClick={handleCoinToss}
           >
-            <span className={`${moments.coinFace} ${moments.coinFront}`}>
-              <span className={moments.coinMainChar}>拾</span>
-              <span className={moments.coinSubChar}>往日</span>
+            <span className={`${styles.coinFace} ${styles.coinFront}`}>
+              <span className={styles.coinMainChar}>拾</span>
+              <span className={styles.coinSubChar}>往日</span>
             </span>
-            <span className={`${moments.coinFace} ${moments.coinBack}`}>
-              <span className={moments.coinMainChar}>忆</span>
-              <span className={moments.coinSubChar}>岁时</span>
+            <span className={`${styles.coinFace} ${styles.coinBack}`}>
+              <span className={styles.coinMainChar}>忆</span>
+              <span className={styles.coinSubChar}>岁时</span>
             </span>
           </button>
-          <div ref={coinShadowRef} className={moments.coinShadow} />
+          <div ref={coinShadowRef} className={styles.coinShadow} />
         </div>
-        <div className={moments.coinInfo}>
-          <div className={moments.coinTitle}>抛一枚硬币 · 随机拾遗</div>
-          <p className={moments.coinDesc}>
+        <div className={styles.coinInfo}>
+          <div className={styles.coinTitle}>抛一枚硬币 · 随机拾遗</div>
+          <p className={styles.coinDesc}>
             轻点这枚纪念币，随机为你翻出过去写下的一页记忆。
           </p>
         </div>

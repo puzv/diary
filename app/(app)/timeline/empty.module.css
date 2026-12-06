@@ -30,7 +30,7 @@
   left: .35rem; top: .35rem;
   width: 7.5rem; height: 4.9rem;
   border: .24rem solid var(--surface);
-  background: #9caa92 url("/mountain-journal.webp") 35% 55% / cover;
+  background: #9caa92;
   transform: rotate(-10deg);
 }
 .note {

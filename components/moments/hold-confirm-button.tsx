@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import moments from "./moments.module.css";
+import moments from "./hold-confirm-button.module.css";
 import { createSpring, isMotionEnabled, type SpringController } from "./spring";
 
 type HoldConfirmButtonProps = {

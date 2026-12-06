@@ -1,0 +1,239 @@
+/* Stroke Checklist & Checklist Toggle Chip */
+.checklistTrigger {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.1rem;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-ink-2, #55544f);
+  font: 400 0.84rem/1 var(--m-sans, system-ui, sans-serif);
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+.checklistTrigger:hover:not(:disabled) {
+  background: var(--m-hover, #efece4);
+  color: var(--m-ink, #1c1c1a);
+}
+
+.checklistTrigger[aria-expanded="true"] {
+  background: var(--m-ink, #1c1c1a);
+  color: var(--m-bg, #faf8f4);
+  border-color: var(--m-ink, #1c1c1a);
+}
+
+.checklistCard {
+  margin-block: 0.75rem 1rem;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--m-inset, #f3f0e9);
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.checklistHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.checklistTitle {
+  font-weight: 600;
+  color: var(--m-ink-2, #55544f);
+}
+
+.checklistCount {
+  color: var(--m-ink-3, #7a776e);
+  font-variant-numeric: tabular-nums;
+}
+
+.checklistRows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.todoRow,
+.readTodoRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+.readTodoRow {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.todoToggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.todoBox {
+  width: 19px;
+  height: 19px;
+  border-radius: 6px;
+  border: 1.5px solid var(--m-line-strong, rgb(28 28 26 / 18%));
+  background: var(--m-surface, #ffffff);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+
+.todoSvg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 18;
+  stroke-dashoffset: 18;
+  transition: stroke-dashoffset 280ms cubic-bezier(0.16, 1, 0.3, 1) 40ms;
+}
+
+:is(.todoRow, .readTodoRow)[data-done="true"] .todoBox {
+  background: var(--m-sage, #3d7a5a);
+  border-color: var(--m-sage, #3d7a5a);
+}
+
+.todoRow[data-done="true"] .todoBox {
+  animation: hachimiTodoPop 340ms cubic-bezier(0.3, 0.7, 0.4, 1.4);
+}
+
+:is(.todoRow, .readTodoRow)[data-done="true"] .todoSvg {
+  stroke-dashoffset: 0;
+}
+
+.todoLabel {
+  position: relative;
+  display: inline-block;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--m-ink, #1c1c1a);
+  transition: color 220ms ease;
+  word-break: break-word;
+}
+
+.todoLabel::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 52%;
+  height: 1.5px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 360ms cubic-bezier(0.16, 1, 0.3, 1) 110ms;
+}
+
+:is(.todoRow, .readTodoRow)[data-done="true"] .todoLabel {
+  color: var(--m-ink-3, #7a776e);
+}
+
+:is(.todoRow, .readTodoRow)[data-done="true"] .todoLabel::after {
+  transform: scaleX(1);
+}
+
+.todoRemove {
+  border: 0;
+  background: transparent;
+  padding: 2px 6px;
+  color: var(--m-ink-3, #7a776e);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.todoRemove:hover {
+  color: var(--m-danger, #b43e2b);
+}
+
+.checklistAddRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.checklistInput {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  background: var(--m-surface, #ffffff);
+  color: var(--m-ink, #1c1c1a);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.checklistInput:focus-visible {
+  border-color: var(--m-ink-3, #7a776e);
+}
+
+.checklistAddBtn {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  background: var(--m-surface, #ffffff);
+  color: var(--m-ink, #1c1c1a);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.checklistAddBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.readChecklistBlock {
+  margin-block: 0.6rem;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--m-inset, #f3f0e9);
+  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+@keyframes hachimiTodoPop {
+  0% { transform: scale(0.7); }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checklistTrigger,
+  .todoBox,
+  .todoSvg,
+  .todoLabel,
+  .todoLabel::after {
+    transition: none;
+  }
+
+  .todoRow[data-done="true"] .todoBox {
+    animation: none;
+  }
+}

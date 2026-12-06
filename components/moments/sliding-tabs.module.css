@@ -1,0 +1,16 @@
+/* Sliding tab indicator (driven by damped harmonic spring) */
+.slidingHost {
+  position: relative;
+}
+
+.slidingCursor {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--m-ink, #1c1c1a);
+  transform-origin: center;
+  pointer-events: none;
+  opacity: 0;
+}

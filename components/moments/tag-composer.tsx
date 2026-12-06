@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { MAX_TAGS, normalizeTag } from "@/lib/tags";
-import moments from "./moments.module.css";
+import moments from "./tag-composer.module.css";
 
 const RECENT_TAGS_EVENT = "hachimi-recent-tags-change";
 const MAX_STORED_TAGS = 12;

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { formatDiaryDate, todayInDiaryZone } from "@/lib/entries";
 import { solarTermsOfMonth } from "@/lib/solar-terms";
-import moments from "./moments.module.css";
+import moments from "./date-picker.module.css";
 import { isMotionEnabled } from "./spring";
 
 type DiaryDatePickerProps = {

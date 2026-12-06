@@ -1,0 +1,500 @@
+/* 登录与注册 */
+html[data-edition="minimal"] body:has([data-auth-edition="minimal"]),
+html[data-edition="minimal"] [data-auth-edition="minimal"] {
+  color: var(--m-ink);
+  background: var(--m-bg);
+}
+
+html[data-edition="minimal"] [data-auth-edition="minimal"] {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding-block: calc(var(--m-space-64) + env(safe-area-inset-top)) calc(var(--m-space-96) + env(safe-area-inset-bottom));
+  padding-inline: max(var(--m-space-24), env(safe-area-inset-left)) max(var(--m-space-24), env(safe-area-inset-right));
+  color-scheme: inherit;
+  font: var(--m-text-14)/1.6 var(--m-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-picker] {
+  display: contents;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-picker] [data-minimal-switch-group] {
+  position: absolute;
+  top: calc(var(--m-space-12) + env(safe-area-inset-top));
+  right: max(var(--m-space-24), env(safe-area-inset-right));
+  z-index: 2;
+}
+
+html[data-edition="minimal"] [data-minimal-switch-group] {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-column] {
+  width: min(100%, 24.5rem);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-brand] {
+  margin-bottom: var(--m-space-24);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-brand] svg {
+  display: block;
+  margin-bottom: var(--m-space-12);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-brand] p:first-of-type {
+  margin-bottom: var(--m-space-4);
+  font: 400 var(--m-text-17)/1.4 var(--journal-title-font, var(--m-serif));
+  letter-spacing: .2em;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-brand] p:last-child {
+  color: var(--m-ink-3);
+  font-size: var(--m-text-13);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-card] {
+  position: relative;
+  padding: var(--m-space-24);
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--m-surface);
+  box-shadow: var(--m-card-shadow);
+  transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-card]:hover,
+html[data-edition="minimal"] [data-minimal-auth-card]:focus-within {
+  border-color: var(--m-line-strong);
+  box-shadow: var(--m-card-shadow-hover);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] {
+  position: relative;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-leaving] {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] h1 {
+  font: 500 var(--m-text-28)/1.3 var(--journal-title-font, var(--m-serif));
+  letter-spacing: 0;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-form {
+  gap: var(--m-space-16);
+  margin-top: var(--m-space-24);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .field {
+  gap: var(--m-space-4);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] :is(.field-label, .field-hint, .auth-caps-lock, .auth-password-toggle) {
+  color: var(--m-ink-3);
+  font-size: var(--m-text-12);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] :is(.field-error, .auth-inline-alert) {
+  padding: 0;
+  border: 0;
+  color: var(--m-danger);
+  background: transparent;
+  font-size: var(--m-text-12);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] :is([data-minimal-auth-input], .auth-password-field) {
+  position: relative;
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius-sm);
+  background: var(--m-inset);
+  transition: border-color var(--m-fast) var(--m-ease), background-color var(--m-fast) var(--m-ease);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] :is([data-minimal-auth-input], .auth-password-field):has(input:focus) {
+  border-color: var(--m-ink);
+  background: var(--m-surface);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] :is([data-minimal-auth-input], .auth-password-field):has(input[aria-invalid="true"]) {
+  border-color: var(--m-danger);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .field-control {
+  min-height: 44px;
+  padding: var(--m-space-8) var(--m-space-12);
+  border: 0;
+  border-radius: var(--m-radius-sm);
+  color: var(--m-ink);
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--m-text-15);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-password-control {
+  padding-right: 2.85rem;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-password-toggle {
+  position: absolute;
+  inset: 0 6px 0 auto;
+  margin-block: auto;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  transition: color var(--m-fast) ease, background-color var(--m-fast) ease;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-password-toggle:enabled:hover {
+  background: var(--m-hover);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-eye-lid {
+  transform-origin: center;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-eye-slash {
+  stroke-dasharray: 22;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 280ms var(--m-ui-ease);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-password-toggle[aria-pressed="true"] .auth-eye-slash {
+  stroke-dashoffset: 22;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] :is(.auth-password-toggle, .auth-switch button):enabled:hover {
+  color: var(--m-ink);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-remember {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--m-space-8);
+  min-height: 24px;
+  color: var(--m-ink-3);
+  font-size: var(--m-text-13);
+  cursor: pointer;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-remember input {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border: var(--m-stroke) solid var(--m-ink-3);
+  border-radius: 4px;
+  cursor: inherit;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-remember input:checked {
+  border-color: var(--m-ink);
+  background: var(--m-ink);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-submit {
+  min-height: 44px;
+  margin: 0;
+  border: 0;
+  border-radius: var(--m-radius-pill);
+  color: var(--m-accent-ink);
+  background: var(--m-accent);
+  box-shadow: var(--m-card-shadow);
+  font-size: var(--m-text-14);
+  letter-spacing: 0;
+  transform: none;
+  transition: background-color var(--m-fast) var(--m-ease), transform 60ms var(--m-press-ease), opacity var(--m-fast) var(--m-ease);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-submit:enabled:hover {
+  background: color-mix(in srgb, var(--m-accent) 88%, var(--m-bg));
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-form[aria-busy="true"] .auth-submit {
+  opacity: .78;
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-switch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--m-space-8);
+  margin-top: var(--m-space-8);
+  color: var(--m-ink-3);
+  font-size: var(--m-text-13);
+}
+
+html[data-edition="minimal"] [data-minimal-auth-stage] .auth-switch :is(a, button) {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--m-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-edition="minimal"] [data-minimal-auth-column] {
+    animation: minimal-enter var(--m-slow) var(--m-ease) both;
+  }
+
+  html[data-edition="minimal"] [data-minimal-auth-stage] .auth-submit:enabled:active {
+    transform: scale(.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-edition="minimal"] [data-minimal-auth-leaving] {
+    display: none;
+  }
+
+  html[data-edition="minimal"] [data-minimal-auth-stage] .auth-submit {
+    transition: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  html[data-edition="minimal"] [data-minimal-auth-stage] :is([data-minimal-auth-input], .auth-password-field):not(:has(input[aria-invalid="true"])) {
+    border-color: var(--m-ink-3);
+  }
+}
+
+@media (forced-colors: active) {
+  html[data-edition="minimal"] [data-minimal-auth-stage] .auth-remember input {
+    appearance: auto;
+  }
+
+  html[data-edition="minimal"] [data-minimal-auth-stage] .auth-submit {
+    border: var(--m-stroke) solid ButtonText;
+  }
+}
+
+/* 外壳与共享控件 */
+html[data-edition="minimal"] :is(.app-shell, [data-auth-edition="minimal"], [data-minimal-nav][data-edition-toolbar]) {
+  overflow-x: clip;
+}
+
+html[data-edition="minimal"] body {
+  color: var(--m-ink);
+  background: var(--m-bg);
+  background-image: none;
+}
+
+html[data-edition="minimal"] body .app-shell {
+  --font-serif: var(--m-serif);
+  --font-sans: var(--m-sans);
+  --desk: var(--m-bg);
+  --directory: var(--m-bg);
+  --paper: var(--m-bg);
+  --surface: var(--m-surface);
+  --input: var(--m-bg);
+  --ink: var(--m-ink);
+  --muted: var(--m-ink-3);
+  --line: var(--m-line);
+  --paper-edge: var(--m-line);
+  --accent: var(--m-accent);
+  --accent-ink: var(--m-accent-ink);
+  --accent-hover: var(--m-ink-2);
+  --accent-wash: var(--m-hover);
+  --accent-border: var(--m-line-strong);
+  --danger-ink: var(--m-danger);
+  --desk-ink: var(--m-ink);
+  --directory-ink: var(--m-ink);
+  --desk-muted: var(--m-ink-3);
+  --directory-muted: var(--m-ink-3);
+  --directory-active-ink: var(--m-ink);
+  --desk-active: var(--m-ink);
+  --directory-selected: var(--m-select);
+  --focus: var(--m-mark);
+  --mobile-month-image: none;
+  --index-texture: none;
+  --desk-texture: none;
+  --sheet-texture: none;
+  --desk-light: none;
+  --corner-print: none;
+  --rail: var(--m-stroke);
+  --page-radius: var(--m-radius);
+  --page-shadow: none;
+  --panel-shadow: var(--m-float-shadow);
+  color-scheme: inherit;
+  color: var(--m-ink);
+  background: var(--m-bg);
+  font: var(--m-text-14)/1.6 var(--m-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-edition="minimal"] .app-shell .page-shell,
+html[data-edition="minimal"] [data-minimal-nav-inner] {
+  width: 100%;
+  max-width: calc(var(--m-content-max) + 2 * var(--m-gutter));
+  margin-inline: auto;
+  padding-inline: var(--m-gutter);
+}
+
+html[data-edition="minimal"] [data-minimal-nav][data-edition-toolbar] {
+  display: block;
+  min-height: var(--m-bar-size);
+  padding: 0;
+  border-bottom: var(--m-stroke) solid var(--m-line);
+  color: var(--m-ink-2);
+  background: color-mix(in srgb, var(--m-bg) 86%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font: 400 var(--m-text-14)/1.4 var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-minimal-nav-inner],
+html[data-edition="minimal"] [data-minimal-nav-links] {
+  display: flex;
+  align-items: center;
+  gap: var(--m-space-16);
+}
+
+html[data-edition="minimal"] [data-minimal-nav-inner] {
+  min-height: calc(var(--m-bar-size) - var(--m-stroke));
+  justify-content: space-between;
+}
+
+html[data-edition="minimal"] [data-minimal-wordmark] {
+  gap: 8px;
+  color: var(--m-ink);
+  font: 400 var(--m-text-17)/1.4 var(--journal-title-font, var(--m-serif));
+  letter-spacing: .1em;
+}
+
+html[data-edition="minimal"] [data-minimal-nav] :is(a, button):where(:not([data-choice]):not([data-moment-control])) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+html[data-edition="minimal"] [data-minimal-nav] :is(a, button):is(:hover, [aria-current="page"], [aria-expanded="true"]) {
+  color: var(--m-ink);
+}
+
+html[data-edition="minimal"] [data-minimal-nav] :is(.appearance-trigger, .logout-form button) {
+  border: 0;
+  border-radius: var(--m-radius);
+  background-color: transparent;
+  padding: 0;
+}
+
+html[data-edition="minimal"] [data-minimal-nav] .appearance-trigger[aria-expanded="true"] {
+  text-decoration: none;
+}
+
+html[data-edition="minimal"] [data-minimal-nav] .appearance-trigger-mark {
+  display: none;
+}
+
+html[data-edition="minimal"] :is(body .app-shell, body [data-auth-edition="minimal"]) :focus-visible {
+  outline: var(--m-focus-width) solid var(--m-mark);
+  outline-offset: var(--m-focus-offset);
+}
+
+html[data-edition="minimal"] .app-shell [data-minimal-capture] input:focus-visible {
+  outline: none;
+}
+
+html[data-edition="minimal"] .app-shell :is(h1, h2, h3) {
+  font-family: var(--journal-title-font, var(--m-serif));
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+html[data-edition="minimal"] .app-shell h1 {
+  font-size: var(--m-text-28);
+}
+
+html[data-edition="minimal"] .app-shell :is(.journal-prose, .reading-body, textarea[name="body"]) {
+  --journal-leading: calc(1em * var(--m-leading));
+  font-family: var(--journal-body-font, var(--m-sans));
+  font-size: var(--m-text-17);
+  line-height: var(--m-leading);
+  background-image: none;
+}
+
+html[data-edition="minimal"] .app-shell .entry-excerpt {
+  font-family: var(--journal-body-font, var(--m-sans));
+}
+
+html[data-edition="minimal"] .app-shell :is(.field-error, .form-alert:not(.form-alert-success)) {
+  color: var(--m-danger);
+}
+
+html[data-edition="minimal"] .app-shell :is(.field-error, .field-hint, .character-count) {
+  font-size: var(--m-text-12);
+}
+
+html[data-edition="minimal"] .app-shell .form-alert-success {
+  color: var(--m-ink);
+  border-color: var(--m-line);
+  background: var(--m-hover);
+}
+
+html[data-edition="minimal"] .app-shell :is(.field-control, .form-alert, .page-error) {
+  box-shadow: none;
+  border-radius: var(--m-radius-sm);
+}
+
+html[data-edition="minimal"] .app-shell :is(.button-primary, .button-secondary) {
+  box-shadow: none;
+  border-radius: var(--m-radius-pill);
+}
+
+html[data-edition="minimal"] .app-shell :is(.button-primary, .button-secondary, [data-revisit-desk] button[type="submit"]:not([name]), [data-minimal-appearance] footer button) {
+  @media (prefers-reduced-motion: no-preference) {
+    transition: color var(--m-fast) var(--m-ease), background-color var(--m-fast) var(--m-ease), transform var(--m-fast) var(--m-ease);
+  }
+}
+
+html[data-edition="minimal"] .app-shell .button-secondary:hover:not(:disabled) {
+  color: var(--m-ink);
+  background-color: var(--m-hover);
+  transform: none;
+  box-shadow: none;
+}
+
+html[data-edition="minimal"] .app-shell :is(.button-primary, [data-revisit-desk] button[type="submit"]:not([name]), [data-minimal-appearance] footer button):hover:not(:disabled) {
+  color: var(--m-accent);
+  background-color: var(--m-accent-ink);
+  transform: none;
+  box-shadow: none;
+}
+
+html[data-edition="minimal"] .app-shell :is(.button-primary, .button-secondary, [data-revisit-desk] button[type="submit"]:not([name]), [data-minimal-appearance] footer button):active:not(:disabled) {
+  transform: scale(.98);
+}
+
+html[data-edition="minimal"] .app-shell input.field-control:not([name="title"]) {
+  border-bottom-color: var(--m-line-strong);
+  background-image: linear-gradient(var(--m-ink), var(--m-ink));
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: 0 var(--m-stroke);
+  transition: background-size var(--m-fast) var(--m-ease);
+}
+
+html[data-edition="minimal"] .app-shell input.field-control:not([name="title"]):focus {
+  background-size: 100% var(--m-stroke);
+}
+
+/* 浮层：对话框共用白底、发丝线与轻阴影。 */
+html[data-edition="minimal"] .app-shell dialog {
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius);
+  background-color: var(--m-surface);
+  box-shadow: var(--m-float-shadow);
+}
+

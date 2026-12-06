@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-// @ts-expect-error Node's native TypeScript support requires the .ts extension.
 import { currentSolarTerm, solarTermOn, solarTermsOfMonth } from "../lib/solar-terms.ts";
 
 // Hong Kong Observatory, Gregorian-Lunar Calendar Conversion Table (UTC+08:00).

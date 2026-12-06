@@ -7,7 +7,7 @@ import { useTransition } from "react";
 import { BrandIcon } from "@/components/brand-icon";
 import { EditionPicker, ThemeInkSwitch } from "@/components/edition/edition";
 import { PaperFoldLoader } from "@/components/moments/paper-fold-loader";
-import moments from "./moments.module.css";
+import moments from "./status-stage.module.css";
 
 type StatusStageProps = {
   standalone?: boolean;

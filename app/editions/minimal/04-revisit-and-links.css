@@ -1,0 +1,421 @@
+/* 回望：与写作共用 680px 纸面宽度，不保留外层卡片。 */
+html[data-edition="minimal"] [data-revisit-desk] {
+  max-width: var(--m-writing-width);
+  padding-block: 0 var(--m-space-48);
+}
+
+html[data-edition="minimal"] .app-shell .page-shell:has([data-revisit-desk], [data-account-page]) {
+  padding-block-start: 0;
+  padding-inline: max(var(--m-writing-gutter), env(safe-area-inset-left)) max(var(--m-writing-gutter), env(safe-area-inset-right));
+}
+
+html[data-edition="minimal"] [data-revisit-desk] > header {
+  margin-block: var(--m-space-24) var(--m-space-16);
+}
+
+html[data-edition="minimal"] [data-revisit-sheet] {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-edition="minimal"] [data-revisit-modes] {
+  gap: var(--m-space-24);
+  margin-bottom: var(--m-space-24);
+  border-bottom: 0;
+}
+
+html[data-edition="minimal"] [data-revisit-modes] button {
+  min-height: 36px;
+  min-width: 0;
+  margin: 0;
+  padding-inline: 0;
+  border: 0;
+  color: var(--m-ink-3);
+  font: 400 var(--m-text-14)/1.4 var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-revisit-modes] button:hover {
+  color: var(--m-ink);
+}
+
+html[data-edition="minimal"] [data-revisit-modes] button[aria-pressed="true"] {
+  border-color: transparent;
+  color: var(--m-ink);
+  box-shadow: none;
+}
+
+html[data-edition="minimal"] [data-revisit-query] {
+  --m-input-line-position: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--m-space-12);
+}
+
+html[data-edition="minimal"] [data-revisit-query] input {
+  min-height: 44px;
+  padding: var(--m-space-8) 14px;
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius-sm);
+  color: var(--m-ink);
+  background: var(--m-inset);
+  font: 400 var(--m-text-15)/1.4 var(--m-sans);
+  transition: border-color var(--m-fast) ease, background-color var(--m-fast) ease;
+}
+
+html[data-edition="minimal"] [data-revisit-query] input:focus {
+  outline: none;
+  border-color: var(--m-ink);
+  background: var(--m-surface);
+}
+
+html[data-edition="minimal"] [data-revisit-filter] {
+  min-width: 0;
+  margin: var(--m-space-12) 0;
+  padding: 0;
+  border: 0;
+}
+
+html[data-edition="minimal"] [data-revisit-options] {
+  gap: 0 var(--m-space-12);
+}
+
+html[data-edition="minimal"] [data-revisit-options] span {
+  min-width: 0;
+  min-height: 40px;
+  color: var(--m-ink-3);
+  font: 400 var(--m-text-13)/1.4 var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-revisit-options] input:checked + span {
+  color: var(--m-ink);
+  font-weight: 400;
+}
+
+html[data-edition="minimal"] [data-revisit-tag-filters] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-space-8);
+  margin-block: var(--m-space-12);
+}
+
+html[data-edition="minimal"] [data-revisit-tag-chip] {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius-pill);
+  background: var(--m-inset);
+  color: var(--m-ink-2);
+  font: 400 var(--m-text-12)/18px var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-revisit-tag-chip][aria-pressed="true"] {
+  border-color: var(--m-ink);
+  color: var(--m-ink);
+  background: var(--m-select);
+}
+
+html[data-edition="minimal"] [data-revisit-memory-preview] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: var(--m-space-24);
+  padding: 18px 20px;
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--m-surface);
+  box-shadow: var(--m-card-shadow);
+  text-decoration: none;
+  transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease), transform 60ms var(--m-press-ease);
+}
+
+html[data-edition="minimal"] [data-revisit-memory-preview]:hover {
+  border-color: var(--m-line-strong);
+  box-shadow: var(--m-card-shadow-hover);
+}
+
+html[data-edition="minimal"] [data-revisit-memory-preview] small {
+  color: var(--m-mark);
+  font: 400 var(--m-text-12)/18px var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-revisit-memory-preview] strong {
+  color: var(--m-ink);
+  font: 400 var(--m-text-20)/28px var(--journal-title-font, var(--m-serif));
+}
+
+html[data-edition="minimal"] [data-revisit-memory-preview] span {
+  color: var(--m-ink-2);
+  font: 400 var(--m-text-14)/22px var(--m-sans);
+}
+
+html[data-edition="minimal"] .app-shell [data-revisit-desk] button[type="submit"]:not([name]),
+html[data-edition="minimal"] .app-shell [data-minimal-appearance] footer button {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 var(--m-space-16);
+  border: var(--m-stroke) solid var(--m-accent);
+  border-radius: var(--m-radius-pill);
+  color: var(--m-accent-ink);
+  background-color: var(--m-accent);
+  font: 400 var(--m-text-14)/1.2 var(--m-sans);
+  white-space: nowrap;
+}
+
+html[data-edition="minimal"] [data-revisit-results] {
+  margin-top: var(--m-space-24);
+  padding-top: var(--m-space-16);
+}
+
+html[data-edition="minimal"] [data-revisit-results] ol {
+  display: grid;
+  gap: 10px;
+  margin: var(--m-space-12) 0;
+}
+
+html[data-edition="minimal"] [data-revisit-results] li {
+  border-top: 0;
+}
+
+html[data-edition="minimal"] .app-shell [data-revisit-results] h2 {
+  color: var(--m-ink-3);
+  font: 400 var(--m-text-13)/1.6 var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-revisit-entry] {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--m-space-4) var(--m-space-8);
+  padding: 16px 18px;
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--m-surface);
+  color: var(--m-ink-2);
+  box-shadow: var(--m-card-shadow);
+  transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease), transform 60ms var(--m-press-ease);
+}
+
+html[data-edition="minimal"] [data-revisit-entry]:is(:hover, :focus-visible) {
+  color: var(--m-ink);
+  border-color: var(--m-line-strong);
+  background-color: var(--m-surface);
+  box-shadow: var(--m-card-shadow-hover);
+}
+
+html[data-edition="minimal"] [data-revisit-date] {
+  grid-column: 1 / -1;
+  color: var(--m-ink-3);
+  font: 400 var(--m-text-12)/1.4 var(--m-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-edition="minimal"] [data-revisit-entry] strong {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+  font: 400 var(--m-text-15)/1.55 var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-revisit-excerpt] {
+  grid-column: 1 / -1;
+  -webkit-line-clamp: 2;
+  color: var(--m-ink-2);
+  font: 400 var(--m-text-14)/1.6 var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-revisit-read] {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+  visibility: hidden;
+  color: var(--m-ink);
+  font-size: var(--m-text-12);
+  white-space: nowrap;
+}
+
+html[data-edition="minimal"] [data-revisit-entry]:is(:hover, :focus-visible) [data-revisit-read] {
+  visibility: visible;
+}
+
+html[data-edition="minimal"] [data-revisit-results] nav button,
+html[data-edition="minimal"] [data-revisit-desk] button[name="turn"] {
+  font-size: var(--m-text-14);
+}
+
+html[data-edition="minimal"] .app-shell [data-revisit-memory] > h2 {
+  font-size: var(--m-text-20);
+}
+
+html[data-edition="minimal"] [data-revisit-memory] > p {
+  color: var(--m-ink-3);
+}
+
+html[data-edition="minimal"] [data-revisit-memory] [role="status"] {
+  display: block;
+}
+
+html[data-edition="minimal"] [data-revisit-memory] [role="status"]:not(:empty) {
+  margin-top: var(--m-space-16);
+}
+
+html[data-edition="minimal"] [data-revisit-leaf] {
+  position: relative;
+  margin-top: var(--m-space-24);
+  padding: 24px;
+  border: var(--m-stroke) solid var(--m-line);
+  border-radius: var(--m-radius);
+  background: var(--m-surface);
+  box-shadow: var(--m-card-shadow);
+  overflow-wrap: anywhere;
+  transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-press-ease);
+}
+
+html[data-edition="minimal"] [data-revisit-leaf]:hover {
+  border-color: var(--m-line-strong);
+  box-shadow: var(--m-card-shadow-hover);
+}
+
+html[data-edition="minimal"] .app-shell [data-revisit-leaf] [data-notebook-reading-title] {
+  margin: var(--m-space-16) 0 var(--m-space-32);
+  font: 400 clamp(2rem, 3.2vw, var(--m-text-40))/1.3 var(--journal-title-font, var(--m-serif));
+}
+
+html[data-edition="minimal"] [data-revisit-leaf] .journal-prose {
+  white-space: pre-wrap;
+}
+
+html[data-edition="minimal"] [data-revisit-leaf] > a {
+  display: inline-block;
+  margin-top: var(--m-space-24);
+}
+
+/* 浮层：固定在顶栏下方，阅读列不参与重新排版。 */
+html[data-edition="minimal"] [data-appearance-fallback]:not(:empty) {
+  inset-block: calc(var(--m-bar-size) + var(--m-space-8)) auto;
+  inset-inline-end: max(var(--m-gutter), calc((100% - var(--m-content-max)) / 2), env(safe-area-inset-right));
+  width: min(320px, calc(100% - 2 * var(--m-gutter)));
+}
+
+html[data-edition="minimal"] .app-shell [data-minimal-appearance][id] {
+  max-height: calc(100dvh - var(--m-bar-size) - var(--m-space-24));
+  padding: var(--m-space-16);
+  font: 400 var(--m-text-14)/1.5 var(--m-sans);
+}
+
+html[data-edition="minimal"] .app-shell [data-minimal-appearance] h2 {
+  font: 500 var(--m-text-14)/1.4 var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-minimal-appearance] header :is(p, strong) {
+  color: var(--m-ink-3);
+  font: 400 var(--m-text-12)/1.5 var(--m-sans);
+}
+
+html[data-edition="minimal"] [data-minimal-appearance] [data-edition-picker] {
+  display: inline-flex;
+}
+
+html[data-edition="minimal"] [data-minimal-appearance] footer {
+  justify-content: flex-end;
+  border-color: var(--m-line);
+}
+
+/* 文字链接与等价操作；页签、日历日期、列表卡片和主按钮保留各自的控件样式。 */
+html[data-edition="minimal"] :is(.app-shell, [data-minimal-auth-stage]) :is(
+  a:not(:where([data-entry], [data-notebook-tab], [data-day], [data-revisit-entry], .button-primary, [data-mobile-journal] nav a[href="/entries/new"], [data-minimal-page-turns] > a, [data-minimal-resume], [data-minimal-tags] > a, [data-revisit-memory-preview], [data-moment-control])),
+  .auth-switch button, [data-minimal-nav] button:not([data-choice]):not([data-moment-control]),
+  [data-journal-directory] button[data-day-control], [data-minimal-month] button, [data-minimal-calendar] > div > div button,
+  [data-minimal-reading-actions] button:not([data-moment-control]), [data-minimal-leave-dialog] .button-secondary,
+  [data-notebook-bookmark]:not([data-moment-control]), [data-revisit-desk] button[name="turn"], [data-revisit-results] nav button
+) {
+  color: var(--m-link-ink, var(--m-ink-2));
+  text-decoration: none;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: left var(--m-link-line, bottom);
+  background-size: 0 var(--m-stroke);
+  @media (prefers-reduced-motion: no-preference) {
+    transition: background-size var(--m-fast) var(--m-ease);
+  }
+
+  &:is(:hover, :focus-visible):not(:disabled) {
+    color: var(--m-ink);
+    text-decoration: none;
+    background-size: 100% var(--m-stroke);
+
+    @media (forced-colors: active) {
+      text-decoration: underline;
+      text-underline-offset: .2em;
+    }
+  }
+}
+
+html[data-edition="minimal"] .app-shell :is(
+  [data-revisit-entry]:is(:hover, :focus-visible) strong,
+  [data-minimal-page-turns] a:is(:hover, :focus-visible) strong,
+  [data-entry]:is(:hover, :focus-visible) [data-minimal-row-copy] > span
+) {
+  color: var(--m-ink);
+  text-decoration: none;
+}
+
+html[data-edition="minimal"] [data-minimal-month] button {
+  --m-link-ink: var(--m-ink-3);
+  --m-link-line: bottom 1px;
+}
+
+html[data-edition="minimal"] :is([data-minimal-writing-tools] a, [data-minimal-revisit-back]) {
+  --m-link-ink: var(--m-ink-3);
+}
+
+html[data-edition="minimal"] :is([data-minimal-nav] :is([data-minimal-wordmark], [aria-current="page"], [aria-expanded="true"]), [data-minimal-auth-stage] .auth-switch :is(a, button)) {
+  --m-link-ink: var(--m-ink);
+}
+
+html[data-edition="minimal"] [data-minimal-nav] :is(a, button),
+html[data-edition="minimal"] [data-minimal-writing-tools] :is(a, button) {
+  --m-link-line: bottom var(--m-space-4);
+}
+
+html[data-edition="minimal"] :is(
+  .back-link, .entry-cancel-link, .reading-actions > a, .auth-switch :is(a, button),
+  [data-minimal-revisit-back], [data-revisit-desk] button[name="turn"], [data-revisit-results] nav button,
+  [data-minimal-directory-tools] :is(a, button), [data-minimal-overview-links] :is(button, a), [data-minimal-index-foot] a,
+  [data-journal-directory] [data-day-control], [data-minimal-calendar] > div > div button,
+  [data-minimal-reading-actions] :is(a, button), [data-minimal-leave-dialog] .button-secondary, [data-notebook-bookmark]
+) {
+  --m-link-line: calc(50% + 10px);
+}
+
+html[data-edition="minimal"] [data-minimal-revisit-back] {
+  font-size: var(--m-text-14);
+}
+
+html[data-edition="minimal"] :is([data-revisit-entry], [data-minimal-page-turns]) strong {
+  width: fit-content;
+  max-width: 100%;
+}
+
+html[data-edition="minimal"] [data-entry] [data-minimal-row-copy] > span {
+  width: fit-content;
+  max-width: 100%;
+}
+
+html[data-edition="minimal"] [data-entry][aria-current="page"] [data-minimal-row-copy] > span {
+  --m-link-ink: var(--m-ink);
+}
+
+html[data-edition="minimal"] [data-minimal-page-turns] [rel="next"] strong {
+  justify-self: end;
+}
+
+html[data-edition="minimal"] .app-shell [data-minimal-page-turns] a {
+  color: var(--m-ink-2);
+}
+

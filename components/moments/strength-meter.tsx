@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import moments from "./moments.module.css";
+import moments from "./strength-meter.module.css";
 
 function evaluateStrength(password: string): { score: number; label: string; color: string } {
   if (password.length < 8) {

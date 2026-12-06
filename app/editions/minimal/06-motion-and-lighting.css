@@ -1,0 +1,233 @@
+/* 动效 */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-edition="minimal"] [data-revisit-sheet] > section:not([hidden]),
+  html[data-edition="minimal"] [data-revisit-results] {
+    animation: none;
+  }
+
+  html[data-edition="minimal"] [data-revisit-results] li:nth-child(-n + 8):not(:focus-within) {
+    animation: minimal-exit var(--m-base) var(--m-ease) reverse both;
+    animation-delay: calc(var(--m-result-index, 0) * 30ms);
+  }
+
+  html[data-edition="minimal"] [data-revisit-results] li:nth-child(2) { --m-result-index: 1; }
+  html[data-edition="minimal"] [data-revisit-results] li:nth-child(3) { --m-result-index: 2; }
+  html[data-edition="minimal"] [data-revisit-results] li:nth-child(4) { --m-result-index: 3; }
+  html[data-edition="minimal"] [data-revisit-results] li:nth-child(5) { --m-result-index: 4; }
+  html[data-edition="minimal"] [data-revisit-results] li:nth-child(6) { --m-result-index: 5; }
+  html[data-edition="minimal"] [data-revisit-results] li:nth-child(7) { --m-result-index: 6; }
+  html[data-edition="minimal"] [data-revisit-results] li:nth-child(8) { --m-result-index: 7; }
+
+  html[data-edition="minimal"] .app-shell:has([data-minimal-writing]) > [data-minimal-nav],
+  html[data-edition="minimal"] [data-minimal-writing-tools] {
+    transition: opacity var(--m-slow) var(--m-ease);
+  }
+
+  html[data-edition="minimal"] [data-minimal-draft-label] {
+    animation: minimal-exit var(--m-fast) var(--m-ease) reverse;
+  }
+
+  html[data-edition="minimal"] [data-minimal-leave-dialog][open] {
+    --m-enter-offset: 4px;
+    animation: minimal-enter var(--m-fast) var(--m-ease) both;
+  }
+
+  html[data-edition="minimal"] .app-shell .page-shell > :first-child {
+    animation: minimal-enter var(--m-base) var(--m-ease);
+  }
+
+  html[data-edition="minimal"]:active-view-transition-type(write-journal, return-journal, open-paper) .app-shell .page-shell {
+    view-transition-name: minimal-page;
+  }
+
+  html[data-edition="minimal"]:active-view-transition-type(write-journal, return-journal, open-paper) .app-shell .page-shell > :first-child {
+    animation: none;
+  }
+
+  html[data-edition="minimal"]:active-view-transition-type(write-journal, return-journal, open-paper) .app-shell
+    :is([data-desktop-journal], [data-journal-reader], [data-journal-directory], [data-journal-cover],
+        [data-writing-sheet], .journal-cover-title, .journal-cover-scenery) {
+    /* React supplies the shared cover's name inline. Capture the shell instead. */
+    view-transition-name: none !important;
+  }
+
+  html[data-edition="minimal"]::view-transition-group(minimal-page) {
+    animation: none;
+  }
+
+  html[data-edition="minimal"]::view-transition-old(minimal-page) {
+    animation: minimal-exit var(--m-exit) var(--m-ease) both;
+  }
+
+  html[data-edition="minimal"]::view-transition-new(minimal-page) {
+    animation: minimal-enter var(--m-base) var(--m-ease) both;
+  }
+
+  html[data-edition="minimal"]::view-transition-group(minimal-reader) {
+    animation: none;
+  }
+
+  html[data-edition="minimal"]::view-transition-old(minimal-reader) {
+    animation: minimal-exit var(--m-exit) var(--m-ease) both;
+    mix-blend-mode: normal;
+  }
+
+  html[data-edition="minimal"]::view-transition-new(minimal-reader) {
+    --m-enter-offset: 4px;
+    animation: minimal-enter var(--m-base) var(--m-ease) both;
+    mix-blend-mode: normal;
+  }
+
+  html[data-edition="minimal"]:active-view-transition-type(minimal-read)::view-transition-old(root) {
+    display: none;
+  }
+
+  html[data-edition="minimal"]:active-view-transition-type(minimal-read)::view-transition-new(root) {
+    animation: none;
+  }
+
+  html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry][aria-current="page"]::before {
+    transform-origin: center;
+    animation: minimal-mark var(--m-fast) var(--m-ease);
+  }
+
+  html[data-edition="minimal"] [data-minimal-calendar][open] {
+    --m-enter-offset: 4px;
+    animation: minimal-enter var(--m-fast) var(--m-ease) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-edition="minimal"]:active-view-transition-type(minimal-read)::view-transition {
+    display: none;
+  }
+
+  html[data-edition="minimal"] .app-shell :is(.button-primary, .button-secondary, [data-revisit-desk] button[type="submit"]:not([name]), [data-minimal-appearance] footer button):active:not(:disabled) {
+    transform: none;
+  }
+
+  html[data-edition="minimal"] .app-shell input.field-control:not([name="title"]),
+  html[data-edition="minimal"] :is([data-minimal-auth-stage] :is([data-minimal-auth-input], .auth-password-field), [data-revisit-query])::after {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  html[data-edition="minimal"] .app-shell [data-journal-reader] .journal-paper {
+    border: var(--m-stroke) solid CanvasText;
+  }
+
+  html[data-edition="minimal"] .app-shell [data-journal-directory] [data-entry][aria-current="page"]::before {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  html[data-edition="minimal"] :is([data-minimal-tabs] a[aria-current="page"], [data-revisit-modes] button[aria-pressed="true"]) {
+    border-block-end: var(--m-stroke) solid LinkText;
+  }
+
+  html[data-edition="minimal"] :is([data-minimal-auth-picker], [data-minimal-nav]) button[aria-pressed="true"]::after {
+    border-color: Highlight;
+  }
+
+  html[data-edition="minimal"] [data-minimal-calendar] [aria-current="date"] > span:first-child {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
+}
+
+@keyframes minimal-enter {
+  from { opacity: 0; transform: translateY(var(--m-enter-offset, 6px)); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes minimal-exit {
+  to { opacity: 0; }
+}
+
+@keyframes minimal-mark {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+/* Dual-layer cursor spotlight + 140px proximity edge pre-lighting (desktop fine pointer) */
+@media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html[data-edition="minimal"] :is(
+    [data-lit-card],
+    [data-journal-directory] [data-entry],
+    [data-minimal-resume],
+    [data-journal-reader] .journal-paper,
+    [data-minimal-page-turns] > a,
+    [data-revisit-memory-preview],
+    [data-revisit-entry],
+    [data-revisit-leaf]
+  ) {
+    position: relative;
+  }
+
+  html[data-edition="minimal"] :is(
+    [data-lit-card],
+    [data-journal-directory] [data-entry],
+    [data-minimal-resume],
+    [data-journal-reader] .journal-paper,
+    [data-minimal-page-turns] > a,
+    [data-revisit-memory-preview],
+    [data-revisit-entry],
+    [data-revisit-leaf]
+  )::after {
+    display: block;
+    position: absolute;
+    inset: -1px;
+    z-index: 4;
+    padding: 1px;
+    border-radius: inherit;
+    content: "";
+    pointer-events: none;
+    opacity: 0;
+    background:
+      radial-gradient(200px circle at var(--light-x, 50%) var(--light-y, 50%), var(--m-card-edge), var(--m-card-edge-2) 48%, transparent 76%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    transition: opacity 180ms var(--m-ui-ease);
+  }
+
+  html[data-edition="minimal"] [data-card-lit="near"]::after {
+    opacity: 0.72;
+  }
+
+  html[data-edition="minimal"] [data-card-lit="inside"]::after {
+    opacity: 1;
+  }
+
+  html[data-edition="minimal"] [data-card-lit="inside"] {
+    background-image: radial-gradient(260px circle at var(--light-x, 50%) var(--light-y, 50%), var(--m-card-spot), var(--m-card-spot-2) 44%, transparent 72%);
+    background-repeat: no-repeat;
+  }
+}
+
+/* Touch/mobile springy press feedback */
+html[data-edition="minimal"] :is(
+  [data-journal-directory] [data-entry],
+  [data-minimal-resume],
+  [data-minimal-page-turns] > a,
+  [data-revisit-memory-preview],
+  [data-revisit-entry]
+):active {
+  transform: scale(0.98);
+  transition-duration: 50ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-edition="minimal"] :is(
+    [data-journal-directory] [data-entry],
+    [data-minimal-resume],
+    [data-minimal-page-turns] > a,
+    [data-revisit-memory-preview],
+    [data-revisit-entry]
+  ):active {
+    transform: none;
+  }
+}
