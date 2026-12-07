@@ -16,23 +16,19 @@ import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import {
   DEFAULT_NOTE_TEXT,
   MAX_NOTE_LENGTH,
-  MAX_STUDY_CATS,
   NookCatalog,
   type NookPlacedItem,
   type NookRoomState,
   OBLIQUE_GRID,
   type RoamingCatSpec,
-  STUDY_DAILY_FEED_LIMIT,
-  STUDY_FEED_FISH_COST,
-  type StudyFeedAvailability,
   computeCatDepthZ,
   floorToSvg,
   getCatTemplate,
   getItemRenderTransform,
 } from "@/lib/nook-catalog";
 import styles from "./hachimi.module.css";
+import { NookIcon, PullCordSwitch, cleanCopy } from "./nook-moments";
 import type { FloatingFx, StudyCatsVisualState } from "./use-companion-cat";
-import type { NookZoomMode } from "./use-nook-camera";
 import type { DragUiState } from "./use-nook-drag";
 
 function WallNoteForm({
@@ -65,21 +61,14 @@ function WallNoteForm({
         placeholder={HACHIMI_STUDY_UI_COPY.stage.wallNotePlaceholder}
         aria-label={HACHIMI_STUDY_UI_COPY.stage.wallNoteAriaLabel}
       />
-      <button type="submit" className={styles.inspBtn}>
-        {HACHIMI_STUDY_UI_COPY.stage.wallNoteSaveBtn}
+      <button type="submit" className={styles.inspActionBtn}>
+        <span>{HACHIMI_STUDY_UI_COPY.stage.wallNoteSaveBtn}</span>
       </button>
     </form>
   );
 }
 
-function formatCooldownShort(ms: number): string {
-  const mins = Math.max(1, Math.ceil(ms / 60_000));
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return h > 0 ? `${h}h${m > 0 ? `${m}m` : ""}` : `${m}m`;
-}
-
-type NookStageProps = {
+export type NookStageProps = {
   stageRef: React.RefObject<HTMLDivElement | null>;
   svgRef: React.RefObject<SVGSVGElement | null>;
   registerCatGroupRef: (catId: string, node: SVGGElement | null) => void;
@@ -87,16 +76,12 @@ type NookStageProps = {
   displayCats: readonly RoamingCatSpec[];
   hasOwnedCats: boolean;
   studyCatCount: number;
-  cafeJarFish: number;
   unopenedPacks: number;
   catsVisual: StudyCatsVisualState;
   fxItems: readonly FloatingFx[];
-  feedAvailability: StudyFeedAvailability;
-  feedBusy: boolean;
   isDark: boolean;
   arranging: boolean;
   saveStatus: "idle" | "saving" | "saved" | "error";
-  zoomMode: NookZoomMode;
   worldStyle: React.CSSProperties;
   cameraAnimating: boolean;
   canPan: boolean;
@@ -106,17 +91,13 @@ type NookStageProps = {
   toast: { msg: string; tone: "neutral" | "ok" | "error" } | null;
   onSwitchScene: (scene: "study" | "cafe") => void;
   onStagePointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
-  onSelectZoomMode: (mode: NookZoomMode) => void;
-  onToggleArrange: () => void;
+  onClearSelection: () => void;
   onStartMoveDrag: (e: React.PointerEvent<SVGGElement>, item: NookPlacedItem) => void;
   onToggleLampLit: (id: string) => void;
   onFlipItem: (id: string) => void;
   onStashItem: (id: string) => void;
   onSaveWallNote: (id: string, text: string) => void;
   onPetCat: (catId: string) => void;
-  onFeedStudy: () => void;
-  onTriggerTeaser: () => void;
-  onInspectActiveCat: () => void;
   onQuickOpenPack: () => void;
 };
 
@@ -132,16 +113,12 @@ export function NookStage({
   displayCats,
   hasOwnedCats,
   studyCatCount,
-  cafeJarFish,
   unopenedPacks,
   catsVisual,
   fxItems,
-  feedAvailability,
-  feedBusy,
   isDark,
   arranging,
   saveStatus,
-  zoomMode,
   worldStyle,
   cameraAnimating,
   canPan,
@@ -151,17 +128,13 @@ export function NookStage({
   toast,
   onSwitchScene,
   onStagePointerDown,
-  onSelectZoomMode,
-  onToggleArrange,
+  onClearSelection,
   onStartMoveDrag,
   onToggleLampLit,
   onFlipItem,
   onStashItem,
   onSaveWallNote,
   onPetCat,
-  onFeedStudy,
-  onTriggerTeaser,
-  onInspectActiveCat,
   onQuickOpenPack,
 }: NookStageProps) {
   const sortedEntries = useMemo(() => {
@@ -257,22 +230,16 @@ export function NookStage({
     return `${lead.name} · ${poseLabel}`;
   }, [catsVisual.byId, displayCats, hasOwnedCats, stageCopy]);
 
-  const feedBtnLabel = useMemo(() => {
-    if (!hasOwnedCats) return stageCopy.feedPreviewBtn;
-    if (studyCatCount === 0) return stageCopy.feedEmptyBtn;
-    if (feedBusy) return stageCopy.feedBusyBtn;
-    if (feedAvailability.reason === "daily_limit") {
-      return `✓ 已喂饱 (${STUDY_DAILY_FEED_LIMIT}/${STUDY_DAILY_FEED_LIMIT})`;
-    }
-    if (feedAvailability.reason === "cooldown") {
-      return `⏳ ${formatCooldownShort(feedAvailability.cooldownRemainingMs)} (${feedAvailability.usedToday}/${STUDY_DAILY_FEED_LIMIT})`;
-    }
-    return `🐟 喂鱼饼 -${STUDY_FEED_FISH_COST}🐟 (${feedAvailability.usedToday}/${STUDY_DAILY_FEED_LIMIT})`;
-  }, [feedAvailability, feedBusy, hasOwnedCats, stageCopy, studyCatCount]);
+  const isInspectingItem = Boolean(arranging && selectedItem);
 
   return (
     <section className={styles.stageCol} aria-label={stageCopy.sectionAriaLabel}>
-      <figure className={styles.paperPlate} data-arranging={arranging ? "true" : "false"}>
+      <figure
+        className={`${styles.paperPlate} ${styles.studyPlate}`}
+        data-arranging={arranging ? "true" : "false"}
+        data-lit-card=""
+      >
+        {/* Zero-Occlusion Pure Gallery Room Artwork */}
         <div
           ref={stageRef}
           className={styles.immersiveStage}
@@ -483,10 +450,10 @@ export function NookStage({
             </svg>
           </div>
 
-          {/* Empty Study Guidance Banner when all owned cats are dispatched away */}
+          {/* Empty Study Guidance Whisper when all owned cats are dispatched away */}
           {hasOwnedCats && studyCatCount === 0 && !arranging ? (
             <div className={styles.emptyStudyBanner}>
-              <span>{stageCopy.emptyStudyMsg}</span>
+              <span>{cleanCopy(stageCopy.emptyStudyMsg)}</span>
               <button
                 type="button"
                 className={styles.emptyStudyBtn}
@@ -498,70 +465,9 @@ export function NookStage({
             </div>
           ) : null}
 
-          {/* Top-Corner Controls: Dual-Scene Switcher + Camera & Arrange */}
-          <div className={styles.stageCorners}>
-            <div className={styles.sceneSwitch} role="tablist" aria-label="书房与街角猫咖切换">
-              <button
-                type="button"
-                className={styles.sceneOpt}
-                data-active="true"
-                onPointerDown={(e) => e.stopPropagation()}
-              >
-                <span>
-                  🏡 <span className={styles.hideSmInline}>伴读</span>书房 ({studyCatCount}/{MAX_STUDY_CATS})
-                </span>
-              </button>
-              <button
-                type="button"
-                className={styles.sceneOpt}
-                data-active="false"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => onSwitchScene("cafe")}
-              >
-                <span>
-                  ☕ <span className={styles.hideSmInline}>街角</span>猫咖
-                </span>
-                {cafeJarFish > 0 ? <span className={styles.jarDot}>+{cafeJarFish}🐟</span> : null}
-              </button>
-            </div>
-
-            <div className={styles.studyRightCtrls}>
-              <div className={styles.camSeg} role="group" aria-label={stageCopy.zoomAriaLabel}>
-                <button
-                  type="button"
-                  className={styles.camOpt}
-                  data-active={zoomMode === "closeup" ? "true" : "false"}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => onSelectZoomMode("closeup")}
-                >
-                  {stageCopy.zoomCloseup}
-                </button>
-                <button
-                  type="button"
-                  className={styles.camOpt}
-                  data-active={zoomMode === "overview" ? "true" : "false"}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => onSelectZoomMode("overview")}
-                >
-                  {stageCopy.zoomOverview}
-                </button>
-              </div>
-
-              <button
-                type="button"
-                className={styles.arrangeChip}
-                data-active={arranging ? "true" : "false"}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={onToggleArrange}
-              >
-                {arranging ? stageCopy.arrangeDone : stageCopy.arrangeStart}
-              </button>
-            </div>
-          </div>
-
           {toast ? (
             <div className={styles.stageToast} data-tone={toast.tone}>
-              {toast.msg}
+              {cleanCopy(toast.msg)}
             </div>
           ) : null}
 
@@ -575,98 +481,116 @@ export function NookStage({
           ) : null}
         </div>
 
-        {/* Bottom Companion Dock */}
-        <figcaption className={styles.playDock}>
-          <div className={styles.statusMeta}>
-            <span className={styles.statusDot} />
-            <span className={styles.statusText}>
-              {arranging
-                ? saveStatus === "saving"
-                  ? stageCopy.savingHint
-                  : stageCopy.arrangingHint
-                : catStatusText}
-            </span>
-          </div>
-          <div className={styles.dockBtns}>
-            <button
-              type="button"
-              className={styles.dockActionBtn}
-              disabled={feedBusy || (hasOwnedCats && (studyCatCount === 0 || !feedAvailability.canFeed))}
-              onClick={onFeedStudy}
-              title={stageCopy.feedTooltip}
-            >
-              {feedBtnLabel}
-            </button>
-            <button type="button" className={styles.dockActionBtn} onClick={onTriggerTeaser}>
-              {stageCopy.teaserBtn}
-            </button>
-            {hasOwnedCats ? (
-              <button type="button" className={styles.dockActionBtn} onClick={onInspectActiveCat}>
-                {stageCopy.catCardBtn}
-              </button>
-            ) : unopenedPacks > 0 ? (
-              <button type="button" className={styles.dockActionBtn} onClick={onQuickOpenPack}>
-                {stageCopy.openPackBtn}
-              </button>
-            ) : null}
-          </div>
+        {/* Museum Breathing Colophon Plaque / Atelier Pull-Cord Inspector */}
+        <figcaption
+          className={styles.museumColophon}
+          data-inspecting={isInspectingItem ? "true" : "false"}
+        >
+          {isInspectingItem && selectedItem ? (
+            <div className={styles.inlineInspector}>
+              <div className={styles.inspectorTop}>
+                <div className={styles.inspectorTitle}>
+                  <span className={styles.inspectorDot} />
+                  <span className={styles.inspectorItemName}>
+                    {NookCatalog[selectedItem.kind].name}
+                  </span>
+                  <span className={styles.inspectorMeta}>
+                    {selectedItem.layer === "wall"
+                      ? stageCopy.inspectorLayers.wall
+                      : selectedItem.layer === "rug"
+                        ? stageCopy.inspectorLayers.rug
+                        : selectedItem.layer === "surface"
+                          ? stageCopy.inspectorLayers.surface
+                          : stageCopy.inspectorLayers.floor}
+                  </span>
+                </div>
+
+                <div className={styles.inspectorActions}>
+                  {NookCatalog[selectedItem.kind].isLamp ? (
+                    <PullCordSwitch
+                      lit={selectedItem.lit !== false}
+                      onLabel={stageCopy.lampTurnOn}
+                      offLabel={stageCopy.lampTurnOff}
+                      onToggle={() => onToggleLampLit(selectedItem.id)}
+                    />
+                  ) : null}
+                  <button
+                    type="button"
+                    className={styles.inspActionBtn}
+                    onClick={() => onFlipItem(selectedItem.id)}
+                  >
+                    <NookIcon name="flip" size={13} />
+                    <span>{cleanCopy(stageCopy.flipBtn)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.inspActionBtn} ${styles.inspActionDanger}`}
+                    onClick={() => onStashItem(selectedItem.id)}
+                  >
+                    <NookIcon name="stash" size={13} />
+                    <span>{cleanCopy(stageCopy.stashBtn)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.inspCloseBtn}
+                    aria-label="取消选中家具"
+                    onClick={onClearSelection}
+                  >
+                    <NookIcon name="close" size={12} />
+                  </button>
+                </div>
+              </div>
+
+              {NookCatalog[selectedItem.kind].isNote ? (
+                <WallNoteForm
+                  key={`${selectedItem.id}:${selectedItem.noteText ?? ""}`}
+                  itemId={selectedItem.id}
+                  initialText={selectedItem.noteText || DEFAULT_NOTE_TEXT}
+                  onSave={onSaveWallNote}
+                />
+              ) : null}
+            </div>
+          ) : (
+            <>
+              <div className={styles.colophonLeft}>
+                <span
+                  className={styles.breathOrb}
+                  data-arranging={arranging ? "true" : "false"}
+                  aria-hidden="true"
+                >
+                  <span className={styles.breathRingOuter} />
+                  <span className={styles.breathRingInner} />
+                  <span className={styles.breathCore} />
+                </span>
+                <span className={styles.colophonText}>
+                  {arranging
+                    ? saveStatus === "saving"
+                      ? stageCopy.savingHint
+                      : stageCopy.arrangingHint
+                    : catStatusText}
+                </span>
+              </div>
+
+              <div className={styles.colophonRight}>
+                {!hasOwnedCats && unopenedPacks > 0 && !arranging ? (
+                  <button
+                    type="button"
+                    className={styles.colophonActionLink}
+                    onClick={onQuickOpenPack}
+                  >
+                    <span>拆开首包结缘</span>
+                    <NookIcon name="chevronRight" size={13} />
+                  </button>
+                ) : (
+                  <span className={styles.colophonQuietNote}>
+                    {arranging ? "拖入网格自动吸附" : "轻触画中小猫或灯具可互动"}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
         </figcaption>
       </figure>
-
-      {/* Selected Item Inspector Bar (Only when Arranging) */}
-      {arranging && selectedItem ? (
-        <div className={styles.inspectorBar}>
-          <div className={styles.inspectorTop}>
-            <div className={styles.inspectorTitle}>
-              <span className={styles.inspectorDot} />
-              <span>{NookCatalog[selectedItem.kind].name}</span>
-              <span className={styles.inspectorMeta}>
-                {selectedItem.layer === "wall"
-                  ? stageCopy.inspectorLayers.wall
-                  : selectedItem.layer === "rug"
-                    ? stageCopy.inspectorLayers.rug
-                    : selectedItem.layer === "surface"
-                      ? stageCopy.inspectorLayers.surface
-                      : stageCopy.inspectorLayers.floor}
-              </span>
-            </div>
-            <div className={styles.inspectorActions}>
-              {NookCatalog[selectedItem.kind].isLamp ? (
-                <button
-                  type="button"
-                  className={styles.inspBtn}
-                  onClick={() => onToggleLampLit(selectedItem.id)}
-                >
-                  💡 {selectedItem.lit === false ? stageCopy.lampTurnOn : stageCopy.lampTurnOff}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className={styles.inspBtn}
-                onClick={() => onFlipItem(selectedItem.id)}
-              >
-                {stageCopy.flipBtn}
-              </button>
-              <button
-                type="button"
-                className={styles.inspStashBtn}
-                onClick={() => onStashItem(selectedItem.id)}
-              >
-                {stageCopy.stashBtn}
-              </button>
-            </div>
-          </div>
-
-          {NookCatalog[selectedItem.kind].isNote ? (
-            <WallNoteForm
-              key={`${selectedItem.id}:${selectedItem.noteText ?? ""}`}
-              itemId={selectedItem.id}
-              initialText={selectedItem.noteText || DEFAULT_NOTE_TEXT}
-              onSave={onSaveWallNote}
-            />
-          ) : null}
-        </div>
-      ) : null}
     </section>
   );
 }

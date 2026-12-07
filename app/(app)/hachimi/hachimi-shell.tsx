@@ -22,8 +22,8 @@ import {
   upgradeCafeEquipAction,
 } from "@/lib/actions/companion";
 import { clearClientPrefetchCache } from "@/lib/client-prefetch";
-import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import type { CompanionSummary } from "@/lib/companion-data";
+import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import {
   ALL_CAFE_RECIPES,
   CAFE_DAILY_ORDER_LIMIT,
@@ -46,6 +46,7 @@ import {
   type OwnedCompanionCat,
   PREVIEW_RESIDENT_CAT,
   STAMP_PACK_COST,
+  STUDY_DAILY_FEED_LIMIT,
   STUDY_FEED_BASE_BOND,
   STUDY_FEED_BOWL_BONUS,
   STUDY_FEED_FISH_COST,
@@ -56,6 +57,7 @@ import {
   buildPromotionLetter,
   buildReadCornerPreset,
   buildStudyCornerPreset,
+  canPromoteCat,
   computeCafeTipJar,
   computeRegularOrderReward,
   findAutoSpot,
@@ -72,22 +74,34 @@ import {
   buildDevSandboxSnapshot,
 } from "./dev-sandbox";
 import styles from "./hachimi.module.css";
+import { NookCompendiumBook } from "./nook-compendium-book";
+import { NookDeskCurios } from "./nook-desk-curios";
 import { NookHudBar } from "./nook-hud-bar";
+import { NookLettersDesk } from "./nook-letters-desk";
+import { NookIcon, cleanCopy } from "./nook-moments";
 import { NookStage } from "./nook-stage";
-import { type HachimiScene, NookWorkbench, type WorkbenchTab } from "./nook-workbench";
+import { NookTrayDrawer } from "./nook-tray-drawer";
+import { type HachimiScene, NookCafeBackbarRail } from "./nook-workbench";
 import { useStudyCats } from "./use-companion-cat";
 import { useNookCamera } from "./use-nook-camera";
 import { newPlacedId, newRequestId, useNookDrag } from "./use-nook-drag";
 
-type GachaModalState = {
+type TearModalState = {
   key: number;
-  mode: "tear" | "inspect";
   catId: string;
   fallbackCat: OwnedCompanionCat;
   isDuplicate: boolean;
   fishBonus: number;
-  initialPromoteOpen?: boolean;
 };
+
+type ActiveModule = "none" | "book" | "atelier" | "letters";
+
+function formatCooldownShort(ms: number): string {
+  const mins = Math.max(1, Math.ceil(ms / 60_000));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h > 0 ? `${h}h${m > 0 ? `${m}m` : ""}` : `${m}m`;
+}
 
 export function HachimiShell({
   userId,
@@ -109,17 +123,17 @@ export function HachimiShell({
   const [cafeState, setCafeState] = useState<CafeState>(initial.cafeState);
   const [letters, setLetters] = useState<CompanionLetter[]>(initial.letters);
   const [nowMs, setNowMs] = useState<number>(initial.serverNowMs);
-  const [bumpKey, setBumpKey] = useState(0);
 
   // Strictly dev-only in-memory sandbox state (never touches PostgreSQL)
   const [sandboxMode, setSandboxMode] = useState(false);
   const realSnapshotRef = useRef<(HachimiSandboxSnapshot & { roomState: NookRoomState }) | null>(null);
 
-  // Dual scene & workbench navigation
+  // Dual scene & 3 bespoke modules navigation
   const [scene, setScene] = useState<HachimiScene>("study");
-  const [activeTab, setActiveTab] = useState<WorkbenchTab>("packs");
+  const [activeModule, setActiveModule] = useState<ActiveModule>("none");
+  const [focusCatCode, setFocusCatCode] = useState<string | undefined>(undefined);
 
-  // Modal & action busy flags
+  // Action busy flags
   const [pullingPack, setPullingPack] = useState(false);
   const [dispatchingCatId, setDispatchingCatId] = useState<string | null>(null);
   const [feedBusy, setFeedBusy] = useState(false);
@@ -127,9 +141,8 @@ export function HachimiShell({
   const [renameBusy, setRenameBusy] = useState(false);
   const [cafeBusy, setCafeBusy] = useState(false);
   const [upgradingEquipId, setUpgradingEquipId] = useState<CafeEquipId | null>(null);
-  const [readingLetterId, setReadingLetterId] = useState<string | null>(null);
   const [claimingLetterGift, setClaimingLetterGift] = useState(false);
-  const [gachaModal, setGachaModal] = useState<GachaModalState | null>(null);
+  const [tearModal, setTearModal] = useState<TearModalState | null>(null);
 
   const pullReqIdRef = useRef<{ payMode: "pack" | "stamps"; id: string } | null>(null);
   const modalSeqRef = useRef(0);
@@ -140,17 +153,17 @@ export function HachimiShell({
   const roomStateRef = useRef<NookRoomState>(initial.roomState);
   const saveSeqRef = useRef(0);
 
-  const [arranging, setArranging] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [buyingKey, setBuyingKey] = useState<string | null>(null);
   const buyReqMapRef = useRef<Record<string, string>>({});
 
+  const arranging = scene === "study" && activeModule === "atelier";
+
   // Stage toast state
   const [toast, setToast] = useState<{ msg: string; tone: "neutral" | "ok" | "error" } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  // Keep tip jar & feeding cooldown timer fresh every 30s
   useEffect(() => {
     const timer = window.setInterval(() => {
       setNowMs(Date.now());
@@ -164,9 +177,7 @@ export function HachimiShell({
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
   }, []);
 
-  const triggerBump = useCallback(() => {
-    setBumpKey((k) => k + 1);
-  }, []);
+  const noopBump = useCallback(() => {}, []);
 
   useEffect(() => {
     roomStateRef.current = roomState;
@@ -199,6 +210,16 @@ export function HachimiShell({
   const cafeJar = useMemo(
     () => computeCafeTipJar(cafeState, cats, nowMs),
     [cafeState, cats, nowMs],
+  );
+
+  const unreadLettersCount = useMemo(
+    () => letters.filter((l) => l.unread || (!l.giftClaimed && l.giftFish > 0)).length,
+    [letters],
+  );
+
+  const promotableCount = useMemo(
+    () => cats.filter((c) => canPromoteCat(c, fish)).length,
+    [cats, fish],
   );
 
   const persistRoomState = useCallback(
@@ -242,8 +263,7 @@ export function HachimiShell({
 
   const selectPlacedItem = useCallback((item: NookPlacedItem) => {
     setScene("study");
-    setArranging(true);
-    setActiveTab("decor");
+    setActiveModule("atelier");
     setSelectedId(item.id);
   }, []);
 
@@ -260,7 +280,7 @@ export function HachimiShell({
         return { ...item, lit: nextLit };
       });
       commitRoomState({ ...roomStateRef.current, placed: nextPlaced });
-      showToast(nextLit ? "💡 已点亮暖灯（切黑夜查看暖光）" : "已关灯");
+      showToast(nextLit ? "已点亮暖灯（黑夜模式下投射光晕）" : "已关灯");
     },
     [commitRoomState, showToast],
   );
@@ -281,18 +301,18 @@ export function HachimiShell({
   const handleFeedStudy = useCallback(async () => {
     if (cats.length === 0) {
       animateFeedStudy(0);
-      showToast("试住小猫尝了口鱼饼~ 拆开猫包结缘正式小猫就能攒好感升级啦");
+      showToast("试住小猫尝了口鱼饼，打开图鉴书拆开首包即可正式结缘");
       return;
     }
     if (feedBusy) return;
     if (studyOwnedCats.length === 0) {
-      showToast("书房现在空空的，先请小猫回书房再喂鱼饼吧", "error");
+      showToast("书房暂时空着，先从图鉴书请小猫回书房再投喂吧", "error");
       return;
     }
     if (!feedAvailability.canFeed) {
       showToast(
         feedAvailability.reason === "daily_limit"
-          ? "今天 3 次鱼饼都喂饱啦，明天再来吧"
+          ? "今日 3 次投喂已满，明天再来吧"
           : "小猫还在消化上一顿鱼饼，每 4 小时可投喂 1 次",
         "error",
       );
@@ -301,7 +321,7 @@ export function HachimiShell({
 
     if (sandboxMode) {
       if (fish < STUDY_FEED_FISH_COST) {
-        showToast(`小鱼干不足 ${STUDY_FEED_FISH_COST} 🐟`, "error");
+        showToast(`小鱼干不足 ${STUDY_FEED_FISH_COST}`, "error");
         return;
       }
       const hasBowl = roomStateRef.current.placed.some(
@@ -320,12 +340,8 @@ export function HachimiShell({
         prev.map((c) => (studySet.has(c.id) ? { ...c, affection: c.affection + bondGain } : c)),
       );
       setNowMs(fedNow);
-      triggerBump();
       animateFeedStudy(bondGain);
-      showToast(
-        `🧪 沙盒：投喂成功！书房 ${studyOwnedCats.length} 只小猫各 +${bondGain} 💛（可点顶部按钮重置 4h 冷却）`,
-        "ok",
-      );
+      showToast(`沙盒：投喂成功，书房 ${studyOwnedCats.length} 只小猫各 +${bondGain} 好感`, "ok");
       return;
     }
 
@@ -341,12 +357,11 @@ export function HachimiShell({
       setStudyFeedState(res.studyFeedState);
       setCats(res.cats);
       setNowMs(res.serverNowMs);
-      triggerBump();
       animateFeedStudy(res.bondGain);
       showToast(
         res.usedBowlBonus
-          ? `🐟 瓷碗添鱼饼成功！书房 ${res.fedCount} 只小猫各 +${res.bondGain} 💛 好感（含瓷碗 +3 加成）`
-          : `🐟 投喂成功！书房 ${res.fedCount} 只小猫各 +${res.bondGain} 💛 好感`,
+          ? `瓷碗添鱼饼成功，书房 ${res.fedCount} 只小猫各 +${res.bondGain} 好感（含瓷碗 +3）`
+          : `投喂成功，书房 ${res.fedCount} 只小猫各 +${res.bondGain} 好感`,
         "ok",
       );
     } catch {
@@ -365,7 +380,6 @@ export function HachimiShell({
     showToast,
     studyCatIds,
     studyOwnedCats.length,
-    triggerBump,
   ]);
 
   const {
@@ -379,7 +393,11 @@ export function HachimiShell({
     onStagePointerDown,
     panBy,
   } = useNookCamera({
-    disabled: Boolean(gachaModal) || Boolean(readingLetterId) || scene !== "study",
+    disabled:
+      Boolean(tearModal) ||
+      activeModule === "book" ||
+      activeModule === "letters" ||
+      scene !== "study",
     onBackgroundTap: clearSelection,
   });
 
@@ -401,27 +419,16 @@ export function HachimiShell({
 
   function handleSwitchScene(nextScene: HachimiScene) {
     setScene(nextScene);
-    if (nextScene === "cafe") {
-      setArranging(false);
-      setSelectedId(null);
+    setSelectedId(null);
+    if (activeModule === "atelier") {
+      setActiveModule("none");
     }
   }
 
-  function handleTabChange(nextTab: WorkbenchTab) {
-    setActiveTab(nextTab);
-    if (nextTab !== "decor" || scene !== "study") {
-      setArranging(false);
-      setSelectedId(null);
-    }
-  }
-
-  function handleToggleArrange() {
-    setScene("study");
-    setArranging((prev) => {
-      const next = !prev;
-      if (next) {
-        setActiveTab("decor");
-      } else {
+  function handleToggleModule(mod: Exclude<ActiveModule, "none">) {
+    setActiveModule((prev) => {
+      const next = prev === mod ? "none" : mod;
+      if (next !== "atelier") {
         setSelectedId(null);
       }
       return next;
@@ -431,8 +438,7 @@ export function HachimiShell({
   function handleStartTrayDrag(e: React.PointerEvent<HTMLDivElement>, kind: NookItemKind) {
     if (!arranging) {
       setScene("study");
-      setArranging(true);
-      setActiveTab("decor");
+      setActiveModule("atelier");
     }
     startTrayDrag(e, kind);
   }
@@ -440,11 +446,11 @@ export function HachimiShell({
   async function handlePullPack(payMode: "pack" | "stamps") {
     if (pullingPack) return;
     if (payMode === "pack" && unopenedPacks < 1) {
-      showToast("暂无待拆免费猫包，攒满 7 枚 🐾 印章即可再抽一包", "error");
+      showToast("暂无待拆猫包，攒满 7 枚印章即可兑换", "error");
       return;
     }
     if (payMode === "stamps" && stamps < STAMP_PACK_COST) {
-      showToast(`猫猫印章不足 ${STAMP_PACK_COST} 枚，还差 ${STAMP_PACK_COST - stamps} 🐾`, "error");
+      showToast(`印章不足 ${STAMP_PACK_COST} 枚，还差 ${STAMP_PACK_COST - stamps} 枚`, "error");
       return;
     }
 
@@ -484,10 +490,9 @@ export function HachimiShell({
       if (!isDuplicate && studyCatIds.length < MAX_STUDY_CATS) {
         setStudyCatIds((prev) => [...prev, nextCat.id]);
       }
-      triggerBump();
-      setGachaModal({
+      setFocusCatCode(nextCat.templateCode);
+      setTearModal({
         key: ++modalSeqRef.current,
-        mode: "tear",
         catId: nextCat.id,
         fallbackCat: nextCat,
         isDuplicate,
@@ -523,11 +528,10 @@ export function HachimiShell({
         if (!exists) return [...prev, res.cat];
         return prev.map((c) => (c.templateCode === res.cat.templateCode ? res.cat : c));
       });
-      triggerBump();
+      setFocusCatCode(res.cat.templateCode);
 
-      setGachaModal({
+      setTearModal({
         key: ++modalSeqRef.current,
-        mode: "tear",
         catId: res.cat.id,
         fallbackCat: res.cat,
         isDuplicate: res.isDuplicate,
@@ -540,23 +544,13 @@ export function HachimiShell({
     }
   }
 
-  function handleInspectCat(cat: OwnedCompanionCat, openPromote = false) {
-    setGachaModal({
-      key: ++modalSeqRef.current,
-      mode: "inspect",
-      catId: cat.id,
-      fallbackCat: cat,
-      isDuplicate: false,
-      fishBonus: 0,
-      initialPromoteOpen: openPromote,
-    });
-  }
-
   async function handleDispatchCat(
     catId: string | null,
     target: "study" | "cafe_0" | "cafe_1" | "cafe_auto" | "rest",
+    options?: { keepScene?: boolean },
   ) {
     if (dispatchingCatId || cafeBusy) return;
+    const keepScene = Boolean(options?.keepScene);
 
     if (sandboxMode) {
       const now = Date.now();
@@ -569,7 +563,7 @@ export function HachimiShell({
 
       if (target === "study" && catId) {
         if (!studyCatIds.includes(catId) && nextStudy.length >= MAX_STUDY_CATS) {
-          showToast(`书房最多同住 ${MAX_STUDY_CATS} 只伴读小猫，请先让一只去休息或上吧台。`, "error");
+          showToast(`书房最多同住 ${MAX_STUDY_CATS} 只小猫，请先让一只去休息或上吧台`, "error");
           return;
         }
         nextStudy.push(catId);
@@ -587,15 +581,15 @@ export function HachimiShell({
       setNowMs(now);
       const targetCat = catId ? cats.find((c) => c.id === catId) : null;
       if (target === "study" && targetCat) {
-        setScene("study");
-        showToast(`🧪 沙盒：「${targetCat.name}」已回书房伴读`, "ok");
+        if (!keepScene) setScene("study");
+        showToast(`沙盒：「${targetCat.name}」已回书房伴读`, "ok");
       } else if ((target === "cafe_0" || target === "cafe_1" || target === "cafe_auto") && targetCat) {
-        setScene("cafe");
-        showToast(`🧪 沙盒：「${targetCat.name}」站上猫咖吧台当班！`, "ok");
+        if (!keepScene) setScene("cafe");
+        showToast(`沙盒：「${targetCat.name}」站上猫咖吧台当班`, "ok");
       } else if (targetCat) {
-        showToast(`🧪 沙盒：已让「${targetCat.name}」先歇息一会儿`);
+        showToast(`沙盒：已让「${targetCat.name}」歇息`);
       } else {
-        showToast("🧪 沙盒：已清空该吧台位置");
+        showToast("沙盒：已清空该吧台位置");
       }
       return;
     }
@@ -615,13 +609,13 @@ export function HachimiShell({
 
       const targetCat = catId ? cats.find((c) => c.id === catId) : null;
       if (target === "study" && targetCat) {
-        setScene("study");
-        showToast(`🏡「${targetCat.name}」已回书房伴读`, "ok");
+        if (!keepScene) setScene("study");
+        showToast(`「${targetCat.name}」已回书房伴读`, "ok");
       } else if ((target === "cafe_0" || target === "cafe_1" || target === "cafe_auto") && targetCat) {
-        setScene("cafe");
-        showToast(`☕「${targetCat.name}」站上猫咖吧台当班，开始攒小鱼干啦！`, "ok");
+        if (!keepScene) setScene("cafe");
+        showToast(`「${targetCat.name}」站上猫咖吧台当班`, "ok");
       } else if (targetCat) {
-        showToast(`🛋️ 已让「${targetCat.name}」先歇息一会儿`);
+        showToast(`已让「${targetCat.name}」先歇息一会儿`);
       } else {
         showToast("已清空该吧台位置");
       }
@@ -639,15 +633,15 @@ export function HachimiShell({
       const target = cats.find((c) => c.id === catId);
       const spec = target ? getNextPromotionSpec(target) : null;
       if (!target || !spec) {
-        showToast("这只小猫已臻 UR 传世火漆满阶啦。", "error");
+        showToast("这只小猫已臻 UR 传世火漆满阶", "error");
         return null;
       }
       if (target.affection < spec.current.nextBond) {
-        showToast(`还差 ${spec.current.nextBond - target.affection} 💛 好感。`, "error");
+        showToast(`还差 ${spec.current.nextBond - target.affection} 好感`, "error");
         return null;
       }
       if (fish < spec.current.nextFish) {
-        showToast(`小鱼干不足，需要 ${spec.current.nextFish} 🐟。`, "error");
+        showToast(`小鱼干不足，需要 ${spec.current.nextFish}`, "error");
         return null;
       }
       const promoted: OwnedCompanionCat = {
@@ -665,8 +659,7 @@ export function HachimiShell({
           ? prev
           : [newLetter, ...prev].slice(0, MAX_COMPANION_LETTERS),
       );
-      triggerBump();
-      showToast(`🧪 沙盒：恭喜！「${promoted.name}」已装裱晋升为 ${spec.next.label}！`, "ok");
+      showToast(`沙盒：恭喜！「${promoted.name}」已装裱晋升为 ${spec.next.label}`, "ok");
       return promoted;
     }
     setPromoteBusy(true);
@@ -680,8 +673,7 @@ export function HachimiShell({
       setFish(res.fish);
       setCats((prev) => prev.map((c) => (c.id === res.cat.id ? res.cat : c)));
       setLetters(res.letters);
-      triggerBump();
-      showToast(`✨ 恭喜！「${res.cat.name}」已装裱晋升为 ${res.nextLabel}！`, "ok");
+      showToast(`恭喜！「${res.cat.name}」已装裱晋升为 ${res.nextLabel}`, "ok");
       return res.cat;
     } catch {
       showToast("装裱晋升超时，请重试", "error");
@@ -696,11 +688,11 @@ export function HachimiShell({
     if (sandboxMode) {
       const clean = sanitizeCatNickname(nextName);
       if (!clean) {
-        showToast("请输入 1–10 个字的小猫昵称。", "error");
+        showToast("请输入 1–10 个字的小猫署名", "error");
         return false;
       }
       setCats((prev) => prev.map((c) => (c.id === catId ? { ...c, name: clean } : c)));
-      showToast(`🧪 沙盒：已为小猫改名为「${clean}」`, "ok");
+      showToast(`沙盒：已为小猫题名为「${clean}」`, "ok");
       return true;
     }
     setRenameBusy(true);
@@ -712,10 +704,10 @@ export function HachimiShell({
       }
       clearClientPrefetchCache();
       setCats((prev) => prev.map((c) => (c.id === res.catId ? { ...c, name: res.name } : c)));
-      showToast(`✏️ 已为小猫改名为「${res.name}」`, "ok");
+      showToast(`已为小猫题名为「${res.name}」`, "ok");
       return true;
     } catch {
-      showToast("改名失败，请稍后重试", "error");
+      showToast("题名保存失败，请稍后重试", "error");
       return false;
     } finally {
       setRenameBusy(false);
@@ -729,7 +721,7 @@ export function HachimiShell({
       const reg = CAFE_REGULARS[cafeState.customerIdx % CAFE_REGULARS.length];
       if (!rec || !reg) return;
       if (cafeState.orderCount >= CAFE_DAILY_ORDER_LIMIT) {
-        showToast(`今日 ${CAFE_DAILY_ORDER_LIMIT} 位熟客已招待完（可点顶部按钮重置）`, "error");
+        showToast(`今日 ${CAFE_DAILY_ORDER_LIMIT} 位熟客已招待完`, "error");
         return;
       }
       const barCats = cafeState.barSlots
@@ -751,11 +743,10 @@ export function HachimiShell({
         const letter = buildCafeMilestoneLetter(barCats[0]?.name ?? "吧台小猫", initial.today);
         setLetters((prev) => (prev.some((l) => l.id === letter.id) ? prev : [letter, ...prev]));
       }
-      triggerBump();
       showToast(
         isPerfect
-          ? `🧪 沙盒：★ 心意相通！获双倍小鱼干打赏 +${fishEarned} 🐟`
-          : `🧪 沙盒：递出特调，获小鱼干打赏 +${fishEarned} 🐟`,
+          ? `沙盒：心意相通！获双倍小鱼干打赏 +${fishEarned}`
+          : `沙盒：递出特调，获小鱼干打赏 +${fishEarned}`,
         "ok",
       );
       return;
@@ -772,11 +763,10 @@ export function HachimiShell({
       setCafeState(res.cafeState);
       setLetters(res.letters);
       setNowMs(res.serverNowMs);
-      triggerBump();
       showToast(
         res.isPerfect
-          ? `★ 心意相通！熟客给出双倍小鱼干打赏 +${res.fishEarned} 🐟`
-          : `☕ 递出特调成功，收到小鱼干打赏 +${res.fishEarned} 🐟`,
+          ? `心意相通！熟客给出双倍小鱼干打赏 +${res.fishEarned}`
+          : `递出特调成功，收到小鱼干打赏 +${res.fishEarned}`,
         "ok",
       );
     } catch {
@@ -790,7 +780,7 @@ export function HachimiShell({
     if (cafeBusy) return;
     if (sandboxMode) {
       if (cafeState.orderCount >= CAFE_DAILY_ORDER_LIMIT) {
-        showToast(`今日 ${CAFE_DAILY_ORDER_LIMIT} 位熟客已招待完（可点顶部按钮重置）`, "error");
+        showToast(`今日 ${CAFE_DAILY_ORDER_LIMIT} 位熟客已招待完`, "error");
         return;
       }
       const nextIdx = (cafeState.customerIdx + 1) % CAFE_REGULARS.length;
@@ -800,7 +790,7 @@ export function HachimiShell({
         customerServed: false,
         customerReply: "",
       }));
-      showToast(`🧪 沙盒：🛎️ ${CAFE_REGULARS[nextIdx].name} 推门坐到了吧台前`);
+      showToast(`沙盒：${CAFE_REGULARS[nextIdx].name} 推门坐到了吧台前`);
       return;
     }
     setCafeBusy(true);
@@ -814,7 +804,7 @@ export function HachimiShell({
       setCafeState(res.cafeState);
       setNowMs(res.serverNowMs);
       const reg = CAFE_REGULARS[res.cafeState.customerIdx % CAFE_REGULARS.length];
-      showToast(`🛎️ 叮当！${reg.name} 推门坐到了吧台前`);
+      showToast(`${reg.name} 推门坐到了吧台前`);
     } catch {
       showToast("迎客失败，请稍后重试", "error");
     } finally {
@@ -831,8 +821,7 @@ export function HachimiShell({
       setFish((prev) => prev + jar.totalFish);
       setCafeState((prev) => ({ ...prev, bankedFish: 0, jarUpdatedAtMs: now }));
       setNowMs(now);
-      triggerBump();
-      showToast(`🧪 沙盒：收下玻璃罐小费 +${jar.totalFish} 🐟！`, "ok");
+      showToast(`沙盒：收下玻璃罐小费 +${jar.totalFish}`, "ok");
       return;
     }
     setCafeBusy(true);
@@ -846,8 +835,7 @@ export function HachimiShell({
       setFish(res.fish);
       setCafeState(res.cafeState);
       setNowMs(res.serverNowMs);
-      triggerBump();
-      showToast(`🍯 收下猫咖玻璃罐小费 +${res.claimedFish} 🐟！`, "ok");
+      showToast(`收下猫咖玻璃罐小费 +${res.claimedFish}`, "ok");
     } catch {
       showToast("收取小费罐失败，请稍后重试", "error");
     } finally {
@@ -863,7 +851,7 @@ export function HachimiShell({
       if (!meta || curLv >= 3) return;
       const cost = curLv === 1 ? meta.costs[1] : meta.costs[2];
       if (fish < cost) {
-        showToast(`小鱼干不足 ${cost} 🐟`, "error");
+        showToast(`小鱼干不足 ${cost}`, "error");
         return;
       }
       const now = Date.now();
@@ -876,8 +864,7 @@ export function HachimiShell({
         jarUpdatedAtMs: now,
       });
       setNowMs(now);
-      triggerBump();
-      showToast(`🧪 沙盒：已升级「${meta.name}」为 ${meta.levelNames[nextLv - 1]}！`, "ok");
+      showToast(`沙盒：已升级「${meta.name}」为 ${meta.levelNames[nextLv - 1]}`, "ok");
       return;
     }
     setUpgradingEquipId(equipId);
@@ -892,9 +879,8 @@ export function HachimiShell({
       setFish(res.fish);
       setCafeState(res.cafeState);
       setNowMs(res.serverNowMs);
-      triggerBump();
       const meta = CAFE_EQUIP_META.find((m) => m.id === equipId);
-      showToast(`✨ 已升级「${meta?.name ?? equipId}」为 ${meta?.levelNames[res.newLevel - 1] ?? `Lv.${res.newLevel}`}！`, "ok");
+      showToast(`已升级「${meta?.name ?? equipId}」为 ${meta?.levelNames[res.newLevel - 1] ?? `Lv.${res.newLevel}`}`, "ok");
     } catch {
       showToast("升级吧台器物失败，请重试", "error");
     } finally {
@@ -903,16 +889,18 @@ export function HachimiShell({
     }
   }
 
-  function handleOpenLetter(letterId: string) {
-    setReadingLetterId(letterId);
-    const target = letters.find((l) => l.id === letterId);
-    if (target?.unread) {
-      setLetters((prev) => prev.map((l) => (l.id === letterId ? { ...l, unread: false } : l)));
-      if (!sandboxMode) {
-        void openCompanionLetterAction(letterId);
+  const handleMarkLetterRead = useCallback(
+    (letterId: string) => {
+      const target = letters.find((l) => l.id === letterId);
+      if (target?.unread) {
+        setLetters((prev) => prev.map((l) => (l.id === letterId ? { ...l, unread: false } : l)));
+        if (!sandboxMode) {
+          void openCompanionLetterAction(letterId);
+        }
       }
-    }
-  }
+    },
+    [letters, sandboxMode],
+  );
 
   async function handleClaimLetterGift(letterId: string) {
     if (claimingLetterGift) return;
@@ -923,8 +911,7 @@ export function HachimiShell({
       setLetters((prev) =>
         prev.map((l) => (l.id === letterId ? { ...l, unread: false, giftClaimed: true } : l)),
       );
-      triggerBump();
-      showToast(`🧪 沙盒：已收下随信小鱼干 +${target.giftFish} 🐟！`, "ok");
+      showToast(`沙盒：已撕下礼券收好小鱼干 +${target.giftFish}`, "ok");
       return;
     }
     setClaimingLetterGift(true);
@@ -937,8 +924,7 @@ export function HachimiShell({
       clearClientPrefetchCache();
       setFish(res.fish);
       setLetters(res.letters);
-      triggerBump();
-      showToast(`🎁 已收下随信小鱼干 +${res.giftFish} 🐟！`, "ok");
+      showToast(`已撕下礼券收好小鱼干 +${res.giftFish}`, "ok");
     } catch {
       showToast("领取随信小鱼干失败，请重试", "error");
     } finally {
@@ -955,7 +941,7 @@ export function HachimiShell({
     const mapKey = `${targetType}:${targetId}`;
     if (buyingKey) return;
     if (fish < price) {
-      showToast(`小鱼干不足，还差 ${price - fish} 🐟`, "error");
+      showToast(`小鱼干不足，还差 ${price - fish}`, "error");
       return;
     }
 
@@ -968,7 +954,7 @@ export function HachimiShell({
           ownedWalls: prev.ownedWalls.includes(wId) ? prev.ownedWalls : [...prev.ownedWalls, wId],
         }));
         commitRoomState({ ...roomStateRef.current, activePreset: "custom", wallpaperId: wId });
-        showToast(`🧪 沙盒：已买下并换上「${displayName}」`, "ok");
+        showToast(`沙盒：已添置并换上「${displayName}」`, "ok");
       } else if (targetType === "floor") {
         const fId = targetId as FlooringId;
         setInventory((prev) => ({
@@ -976,16 +962,15 @@ export function HachimiShell({
           ownedFloors: prev.ownedFloors.includes(fId) ? prev.ownedFloors : [...prev.ownedFloors, fId],
         }));
         commitRoomState({ ...roomStateRef.current, activePreset: "custom", flooringId: fId });
-        showToast(`🧪 沙盒：已买下并换上「${displayName}」`, "ok");
+        showToast(`沙盒：已添置并换上「${displayName}」`, "ok");
       } else {
         const iKind = targetId as NookItemKind;
         setInventory((prev) => ({
           ...prev,
           ownedItems: prev.ownedItems.includes(iKind) ? prev.ownedItems : [...prev.ownedItems, iKind],
         }));
-        showToast(`🧪 沙盒：已买下「${displayName}」，可点击或拖进房间摆放`, "ok");
+        showToast(`沙盒：已添置「${displayName}」，切回馆藏图样即可拖入房间`, "ok");
       }
-      triggerBump();
       return;
     }
 
@@ -1004,7 +989,6 @@ export function HachimiShell({
       clearClientPrefetchCache();
       setFish(res.fish);
       setInventory(res.inventory);
-      triggerBump();
 
       if (targetType === "wall") {
         commitRoomState({
@@ -1012,16 +996,16 @@ export function HachimiShell({
           activePreset: "custom",
           wallpaperId: targetId as WallpaperId,
         });
-        showToast(`已买下并换上「${displayName}」`, "ok");
+        showToast(`已添置并换上「${displayName}」`, "ok");
       } else if (targetType === "floor") {
         commitRoomState({
           ...roomStateRef.current,
           activePreset: "custom",
           flooringId: targetId as FlooringId,
         });
-        showToast(`已买下并换上「${displayName}」`, "ok");
+        showToast(`已添置并换上「${displayName}」`, "ok");
       } else {
-        showToast(`已买下「${displayName}」，拖进房间或点击即可摆放`, "ok");
+        showToast(`已添置「${displayName}」，切回馆藏图样即可摆入房间`, "ok");
       }
     } catch {
       showToast("购买失败，请重试", "error");
@@ -1044,7 +1028,7 @@ export function HachimiShell({
       activePreset: "custom",
       placed: [],
     });
-    showToast("房间已清空，可以从家具与小铺自由摆放");
+    showToast("房间已清空，可从下方图样画架自由拖入");
   }
 
   function applyWallpaper(wallpaperId: WallpaperId, displayName: string) {
@@ -1080,7 +1064,7 @@ export function HachimiShell({
       item.id === id ? { ...item, noteText: trimmed } : item,
     );
     commitRoomState({ ...roomStateRef.current, placed: nextPlaced });
-    showToast(`📝 已更新便签「${trimmed}」`, "ok");
+    showToast(`已更新墙面便签「${trimmed}」`, "ok");
   }
 
   function stashItemById(id: string) {
@@ -1095,8 +1079,7 @@ export function HachimiShell({
   function quickPlaceFromTray(kind: NookItemKind) {
     if (!inventory.ownedItems.includes(kind)) return;
     setScene("study");
-    setArranging(true);
-    setActiveTab("decor");
+    setActiveModule("atelier");
 
     if (roomStateRef.current.placed.some((p) => p.kind === kind)) {
       const existing = roomStateRef.current.placed.find((p) => p.kind === kind);
@@ -1106,7 +1089,7 @@ export function HachimiShell({
 
     const spot = findAutoSpot(roomStateRef.current.placed, kind);
     if (!spot || !spot.layer) {
-      showToast("当前桌面或地面空位不足，可先挪开其他物品", "error");
+      showToast("当前桌面或地面空位不足，可先挪开其他器物", "error");
       return;
     }
 
@@ -1135,40 +1118,19 @@ export function HachimiShell({
     );
   }
 
-  const handleCloseGachaModal = useCallback(() => {
-    setGachaModal(null);
-  }, []);
-
-  const handleCollectModalClose = useCallback(() => {
-    if (!gachaModal) return;
-    const liveCat = cats.find((c) => c.id === gachaModal.catId) ?? gachaModal.fallbackCat;
-    const inStudy = studyCatIds.includes(liveCat.id);
-    setGachaModal(null);
-    showToast(
-      inStudy
-        ? `已收下「${liveCat.name}」，正在书房陪你啦`
-        : `已将「${liveCat.name}」收纳进猫咪图鉴卡册`,
-      "ok",
-    );
-  }, [cats, gachaModal, showToast, studyCatIds]);
-
   const selectedItem = useMemo(
     () => (selectedId ? roomState.placed.find((p) => p.id === selectedId) ?? null : null),
     [roomState.placed, selectedId],
   );
 
-  const liveModalCat = useMemo(() => {
-    if (!gachaModal) return null;
-    return cats.find((c) => c.id === gachaModal.catId) ?? gachaModal.fallbackCat;
-  }, [cats, gachaModal]);
-
-  const readingLetter = useMemo(
-    () => (readingLetterId ? letters.find((l) => l.id === readingLetterId) ?? null : null),
-    [letters, readingLetterId],
-  );
+  const liveTearCat = useMemo(() => {
+    if (!tearModal) return null;
+    return cats.find((c) => c.id === tearModal.catId) ?? tearModal.fallbackCat;
+  }, [cats, tearModal]);
 
   const canPullAnother = unopenedPacks > 0 || stamps >= STAMP_PACK_COST;
-  const nextPullLabel = unopenedPacks > 0 ? "🎁 再拆一包" : `🐾 ${STAMP_PACK_COST} 印章兑一包`;
+  const nextPullLabel =
+    unopenedPacks > 0 ? "再拆一包" : `${STAMP_PACK_COST} 印章兑一包`;
 
   function handleEnterSandbox() {
     if (!IS_DEV_SANDBOX_AVAILABLE || sandboxMode) return;
@@ -1197,17 +1159,14 @@ export function HachimiShell({
     setLetters(snap.letters);
     setInventory(snap.inventory);
     setNowMs(now);
-    setGachaModal(null);
-    setReadingLetterId(null);
-    triggerBump();
-    showToast("🧪 已进入本地测试沙盒（完全不写数据库，棉棉好感已满可直接 5 连晋升至 UR 火漆章！）", "ok");
+    setTearModal(null);
+    showToast("已开启本地内存沙盒（不写数据库，棉棉可直接连续晋升至 UR 火漆章）", "ok");
   }
 
   function handleExitSandbox() {
     const real = realSnapshotRef.current;
     setSandboxMode(false);
-    setGachaModal(null);
-    setReadingLetterId(null);
+    setTearModal(null);
     if (real) {
       setStamps(real.stamps);
       setFish(real.fish);
@@ -1222,171 +1181,319 @@ export function HachimiShell({
       setRoomState(real.roomState);
       realSnapshotRef.current = null;
     }
-    showToast("已退出测试沙盒，恢复你的真实账号存档");
+    showToast("已退出内存沙盒，恢复真实账号存档");
   }
+
+  const stageCopy = HACHIMI_STUDY_UI_COPY.stage;
+  const wbCopy = HACHIMI_STUDY_UI_COPY.workbench;
+
+  const feedMetaBadge = useMemo(() => {
+    if (cats.length === 0) return "试住";
+    if (studyOwnedCats.length === 0) return "";
+    if (feedBusy) return "…";
+    if (feedAvailability.reason === "daily_limit") {
+      return `${STUDY_DAILY_FEED_LIMIT}/${STUDY_DAILY_FEED_LIMIT}`;
+    }
+    if (feedAvailability.reason === "cooldown") {
+      return formatCooldownShort(feedAvailability.cooldownRemainingMs);
+    }
+    return `${feedAvailability.usedToday}/${STUDY_DAILY_FEED_LIMIT}`;
+  }, [cats.length, feedAvailability, feedBusy, studyOwnedCats.length]);
+
+  const feedDisabled =
+    feedBusy || (cats.length > 0 && (studyOwnedCats.length === 0 || !feedAvailability.canFeed));
 
   return (
     <main className={styles.shell} data-arranging={arranging ? "true" : "false"} data-lit-scope="">
-      {IS_DEV_SANDBOX_AVAILABLE ? (
-        <div className={styles.devSandboxBar} data-active={sandboxMode ? "true" : "false"}>
-          <span className={styles.devSandboxLabel}>
-            {sandboxMode
-              ? "🧪 本地测试沙盒已开启（纯内存试玩，不会修改真实数据库）"
-              : "🧪 本地开发模式 · 想零污染测试多猫、3D 拆包与 N→UR 火漆晋升？"}
-          </span>
-          <div className={styles.devSandboxBtns}>
-            {sandboxMode ? (
-              <>
-                <button
-                  type="button"
-                  className={styles.devSandboxBtn}
-                  onClick={() => {
-                    setFish((prev) => prev + 1000);
-                    setUnopenedPacks((prev) => prev + 2);
-                    setStamps((prev) => prev + 7);
-                    setCats((prev) => prev.map((c) => ({ ...c, affection: c.affection + 300 })));
-                    triggerBump();
-                    showToast("🧪 沙盒：全员 +300💛 好感 · +1000🐟 · +2🎁 猫包！", "ok");
-                  }}
-                >
-                  💛 全员+300好感 & +1000🐟 & +2🎁
-                </button>
-                <button
-                  type="button"
-                  className={styles.devSandboxBtn}
-                  onClick={() => {
-                    setStudyFeedState({ date: initial.today, count: 0, lastFedAtMs: 0 });
-                    setCafeState((prev) => ({
-                      ...prev,
-                      orderCount: 0,
-                      customerServed: false,
-                      customerReply: "",
-                      bankedFish: prev.bankedFish + 60,
-                    }));
-                    showToast("🧪 沙盒：已重置今日投喂 4h 冷却与熟客上限，小费罐 +60🐟", "ok");
-                  }}
-                >
-                  ⏳ 重置 4h 冷却 & 熟客
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.devSandboxBtn} ${styles.devSandboxPrimary}`}
-                  onClick={handleExitSandbox}
-                >
-                  ✕ 退出沙盒
-                </button>
-              </>
+      <div className={styles.atelierDeskWrap}>
+        <NookHudBar
+          userId={userId}
+          today={initial.today}
+          newlyCheckedIn={initial.newlyCheckedIn}
+          scene={scene}
+          studyCatCount={studyOwnedCats.length}
+          cafeJarFish={cafeJar.totalFish}
+          stamps={stamps}
+          fish={fish}
+          unopenedPacks={unopenedPacks}
+          sandboxMode={sandboxMode}
+          onSwitchScene={handleSwitchScene}
+          onBump={noopBump}
+          onOpenCompendium={() => setActiveModule("book")}
+          onEnterSandbox={handleEnterSandbox}
+          onExitSandbox={handleExitSandbox}
+          onBoostSandbox={() => {
+            setFish((prev) => prev + 1000);
+            setUnopenedPacks((prev) => prev + 2);
+            setStamps((prev) => prev + 7);
+            setCats((prev) => prev.map((c) => ({ ...c, affection: c.affection + 300 })));
+            showToast("沙盒：全员 +300 好感 · +1000 鱼干 · +2 猫包", "ok");
+          }}
+          onResetSandboxCooldowns={() => {
+            setStudyFeedState({ date: initial.today, count: 0, lastFedAtMs: 0 });
+            setCafeState((prev) => ({
+              ...prev,
+              orderCount: 0,
+              customerServed: false,
+              customerReply: "",
+              bankedFish: prev.bankedFish + 60,
+            }));
+            showToast("沙盒：已重置 4h 投喂冷却与猫咖熟客上限，小费罐 +60", "ok");
+          }}
+          onConverted={(res) => {
+            setStamps(res.stamps);
+            setFish(res.fish);
+            setUnopenedPacks(res.unopenedPacks);
+          }}
+          showToast={showToast}
+        />
+
+        <div className={styles.atelierDeskGrid}>
+          <div className={styles.primaryStageCol}>
+            {/* Primary Gallery Canvas */}
+            {scene === "study" ? (
+              <NookStage
+                stageRef={stageRef}
+                svgRef={svgRef}
+                registerCatGroupRef={registerCatGroupRef}
+                roomState={roomState}
+                displayCats={displayStudyCats}
+                hasOwnedCats={cats.length > 0}
+                studyCatCount={studyOwnedCats.length}
+                unopenedPacks={unopenedPacks}
+                catsVisual={catsVisual}
+                fxItems={fxItems}
+                isDark={isDark}
+                arranging={arranging}
+                saveStatus={saveStatus}
+                worldStyle={worldStyle}
+                cameraAnimating={cameraAnimating}
+                canPan={canPan}
+                panThumbRatio={panThumbRatio}
+                selectedItem={selectedItem}
+                dragUi={dragUi}
+                toast={toast}
+                onSwitchScene={handleSwitchScene}
+                onStagePointerDown={onStagePointerDown}
+                onClearSelection={clearSelection}
+                onStartMoveDrag={startMoveDrag}
+                onToggleLampLit={toggleLampLit}
+                onFlipItem={flipSelectedItem}
+                onStashItem={stashItemById}
+                onSaveWallNote={saveWallNoteText}
+                onPetCat={petCat}
+                onQuickOpenPack={() => {
+                  void handlePullPack("pack");
+                }}
+              />
             ) : (
-              <button
-                type="button"
-                className={`${styles.devSandboxBtn} ${styles.devSandboxPrimary}`}
-                onClick={handleEnterSandbox}
-              >
-                🧪 开启本地测试沙盒（不写库）
-              </button>
+              <CafeBarStage
+                cats={cats}
+                studyCatCount={studyOwnedCats.length}
+                cafeState={cafeState}
+                nowMs={nowMs}
+                isDark={isDark}
+                busy={cafeBusy}
+                toast={toast}
+                onSwitchScene={handleSwitchScene}
+                onAssignBarSlot={(slotIdx, catId) => {
+                  void handleDispatchCat(catId, slotIdx === 0 ? "cafe_0" : "cafe_1");
+                }}
+                onServeRecipe={(recipeId) => {
+                  void handleServeCafeRecipe(recipeId);
+                }}
+                onAdvanceRegular={() => {
+                  void handleAdvanceCafeRegular();
+                }}
+                onClaimTipJar={() => {
+                  void handleClaimCafeJar();
+                }}
+              />
             )}
+
+            {/* Module 2: Non-Occluding Horizontal Atelier Swatch Rail (Rises directly below Canvas) */}
+            {scene === "study" ? (
+              <NookTrayDrawer
+                visible={activeModule === "atelier"}
+                inventory={inventory}
+                roomState={roomState}
+                fish={fish}
+                buyingKey={buyingKey}
+                saveStatus={saveStatus}
+                zoomMode={zoomMode}
+                onSelectZoomMode={selectZoomMode}
+                onApplyPreset={applyPreset}
+                onClearRoom={clearRoom}
+                onClose={() => {
+                  setActiveModule("none");
+                  setSelectedId(null);
+                }}
+                onBuyEntry={handleBuyEntry}
+                onApplyWallpaper={applyWallpaper}
+                onApplyFlooring={applyFlooring}
+                onSelectPlacedItem={selectPlacedItem}
+                onStashItem={stashItemById}
+                onQuickPlace={quickPlaceFromTray}
+                onStartTrayDrag={handleStartTrayDrag}
+              />
+            ) : (
+              <NookCafeBackbarRail
+                visible={activeModule === "atelier"}
+                cats={cats}
+                cafeState={cafeState}
+                fish={fish}
+                upgradingEquipId={upgradingEquipId}
+                onUpgradeCafeEquip={(equipId) => {
+                  void handleUpgradeCafeEquip(equipId);
+                }}
+                onClose={() => setActiveModule("none")}
+              />
+            )}
+
+            {/* Dedicated Mobile / Tablet Native Touch Dock (Hidden on >= 960px Desktop) */}
+            <nav
+              className={styles.mobileTouchDock}
+              aria-label={wbCopy.sectionAriaLabel}
+            >
+              {scene === "study" ? (
+                <div className={styles.mobileCompanionRow}>
+                  <button
+                    type="button"
+                    className={styles.mobileCareBtn}
+                    disabled={feedDisabled}
+                    onClick={() => {
+                      void handleFeedStudy();
+                    }}
+                    title={stageCopy.feedTooltip}
+                  >
+                    <NookIcon name="bowl" size={16} />
+                    <span>{cleanCopy(stageCopy.feedEmptyBtn)}</span>
+                    {feedMetaBadge ? (
+                      <span className={styles.mobileCareBadge}>{feedMetaBadge}</span>
+                    ) : null}
+                  </button>
+
+                  <button
+                    type="button"
+                    className={styles.mobileCareBtn}
+                    onClick={triggerTeaser}
+                  >
+                    <NookIcon name="feather" size={16} />
+                    <span>{cleanCopy(stageCopy.teaserBtn)}</span>
+                  </button>
+                </div>
+              ) : null}
+
+              <div className={styles.mobilePillarGrid}>
+                <button
+                  type="button"
+                  className={styles.mobilePillarBtn}
+                  data-active={activeModule === "book" ? "true" : "false"}
+                  onClick={() => handleToggleModule("book")}
+                >
+                  <div className={styles.mobilePillarTop}>
+                    <NookIcon name="book" size={17} />
+                    {unopenedPacks > 0 ? (
+                      <span className={styles.mobileBadgeSage}>待拆 {unopenedPacks}</span>
+                    ) : promotableCount > 0 ? (
+                      <span className={styles.mobileBadgeGold}>可升阶</span>
+                    ) : (
+                      <span className={styles.mobilePillarCount}>{cats.length}/10</span>
+                    )}
+                  </div>
+                  <strong className={styles.mobilePillarLabel}>图鉴</strong>
+                </button>
+
+                <button
+                  type="button"
+                  className={styles.mobilePillarBtn}
+                  data-active={activeModule === "atelier" ? "true" : "false"}
+                  onClick={() => handleToggleModule("atelier")}
+                >
+                  <div className={styles.mobilePillarTop}>
+                    <NookIcon name="atelier" size={17} />
+                    <span className={styles.mobilePillarCount}>
+                      {scene === "cafe" ? "特调" : `${roomState.placed.length} 件`}
+                    </span>
+                  </div>
+                  <strong className={styles.mobilePillarLabel}>
+                    {scene === "cafe" ? "吧台" : activeModule === "atelier" ? "收起营造" : "营造"}
+                  </strong>
+                </button>
+
+                <button
+                  type="button"
+                  className={styles.mobilePillarBtn}
+                  data-active={activeModule === "letters" ? "true" : "false"}
+                  onClick={() => handleToggleModule("letters")}
+                >
+                  <div className={styles.mobilePillarTop}>
+                    <NookIcon name="letter" size={17} />
+                    {unreadLettersCount > 0 ? (
+                      <span className={styles.mobileBadgeMark}>{unreadLettersCount} 未读</span>
+                    ) : (
+                      <span className={styles.mobilePillarCount}>{letters.length} 封</span>
+                    )}
+                  </div>
+                  <strong className={styles.mobilePillarLabel}>书信</strong>
+                </button>
+              </div>
+            </nav>
           </div>
-        </div>
-      ) : null}
 
-      <NookHudBar
-        userId={userId}
-        today={initial.today}
-        newlyCheckedIn={initial.newlyCheckedIn}
-        stamps={stamps}
-        fish={fish}
-        unopenedPacks={unopenedPacks}
-        bumpKey={bumpKey}
-        sandboxMode={sandboxMode}
-        onBump={triggerBump}
-        onSelectPacksTab={() => handleTabChange("packs")}
-        onConverted={(res) => {
-          setStamps(res.stamps);
-          setFish(res.fish);
-          setUnopenedPacks(res.unopenedPacks);
-          triggerBump();
-        }}
-        showToast={showToast}
-      />
-
-      <div className={styles.workspace}>
-        {scene === "study" ? (
-          <NookStage
-            stageRef={stageRef}
-            svgRef={svgRef}
-            registerCatGroupRef={registerCatGroupRef}
-            roomState={roomState}
-            displayCats={displayStudyCats}
-            hasOwnedCats={cats.length > 0}
-            studyCatCount={studyOwnedCats.length}
-            cafeJarFish={cafeJar.totalFish}
+          {/* Desktop Right Column: 3 Physical 3D Desk Curios (Hidden on < 960px) */}
+          <NookDeskCurios
+            scene={scene}
+            atelierOpen={activeModule === "atelier"}
+            cats={cats}
+            studyOwnedCats={studyOwnedCats}
             unopenedPacks={unopenedPacks}
-            catsVisual={catsVisual}
-            fxItems={fxItems}
-            feedAvailability={feedAvailability}
-            feedBusy={feedBusy}
-            isDark={isDark}
-            arranging={arranging}
-            saveStatus={saveStatus}
-            zoomMode={zoomMode}
-            worldStyle={worldStyle}
-            cameraAnimating={cameraAnimating}
-            canPan={canPan}
-            panThumbRatio={panThumbRatio}
-            selectedItem={selectedItem}
-            dragUi={dragUi}
-            toast={toast}
-            onSwitchScene={handleSwitchScene}
-            onStagePointerDown={onStagePointerDown}
-            onSelectZoomMode={selectZoomMode}
-            onToggleArrange={handleToggleArrange}
-            onStartMoveDrag={startMoveDrag}
-            onToggleLampLit={toggleLampLit}
-            onFlipItem={flipSelectedItem}
-            onStashItem={stashItemById}
-            onSaveWallNote={saveWallNoteText}
-            onPetCat={petCat}
+            promotableCount={promotableCount}
+            letters={letters}
+            unreadLettersCount={unreadLettersCount}
+            roomState={roomState}
+            feedDisabled={feedDisabled}
+            feedMetaBadge={feedMetaBadge}
+            onOpenBook={() => setActiveModule("book")}
+            onToggleAtelier={() => handleToggleModule("atelier")}
+            onOpenLetters={() => setActiveModule("letters")}
             onFeedStudy={() => {
               void handleFeedStudy();
             }}
             onTriggerTeaser={triggerTeaser}
-            onInspectActiveCat={() => {
-              const target = studyOwnedCats[0] ?? cats[0];
-              if (target) handleInspectCat(target, false);
-            }}
-            onQuickOpenPack={() => {
-              void handlePullPack("pack");
-            }}
           />
-        ) : (
-          <CafeBarStage
-            cats={cats}
-            studyCatCount={studyOwnedCats.length}
-            cafeState={cafeState}
-            nowMs={nowMs}
-            isDark={isDark}
-            busy={cafeBusy}
-            toast={toast}
-            onSwitchScene={handleSwitchScene}
-            onAssignBarSlot={(slotIdx, catId) => {
-              void handleDispatchCat(catId, slotIdx === 0 ? "cafe_0" : "cafe_1");
-            }}
-            onServeRecipe={(recipeId) => {
-              void handleServeCafeRecipe(recipeId);
-            }}
-            onAdvanceRegular={() => {
-              void handleAdvanceCafeRegular();
-            }}
-            onClaimTipJar={() => {
-              void handleClaimCafeJar();
-            }}
-          />
-        )}
+        </div>
+      </div>
 
-        <NookWorkbench
-          scene={scene}
-          activeTab={activeTab}
-          onTabChange={handleTabChange}
+      {/* Module 1: Bespoke Open Hardcover Cat Compendium Book */}
+      {activeModule === "book" ? (
+        <NookCompendiumBook
+          initialTemplateCode={focusCatCode}
+          stamps={stamps}
+          fish={fish}
+          unopenedPacks={unopenedPacks}
+          cats={cats}
+          studyCatIds={studyCatIds}
+          barSlots={cafeState.barSlots}
+          pullingPack={pullingPack}
+          dispatchingCatId={dispatchingCatId}
+          promoteBusy={promoteBusy}
+          renameBusy={renameBusy}
+          onPullPack={(payMode) => {
+            void handlePullPack(payMode);
+          }}
+          onDispatchCat={(catId, target) => {
+            void handleDispatchCat(catId, target, { keepScene: true });
+          }}
+          onPromoteCat={handlePromoteCat}
+          onRenameCat={handleRenameCat}
+          onClose={() => setActiveModule("none")}
+        />
+      ) : null}
+
+      {/* Module 3: Bespoke Split Correspondence Desk */}
+      {activeModule === "letters" ? (
+        <NookLettersDesk
           today={initial.today}
           stamps={stamps}
           fish={fish}
@@ -1394,74 +1501,44 @@ export function HachimiShell({
           cats={cats}
           studyCatIds={studyCatIds}
           cafeState={cafeState}
-          letters={letters}
-          pullingPack={pullingPack}
-          dispatchingCatId={dispatchingCatId}
-          upgradingEquipId={upgradingEquipId}
-          arranging={arranging}
-          saveStatus={saveStatus}
-          inventory={inventory}
           roomState={roomState}
-          buyingKey={buyingKey}
-          onPullPack={(payMode) => {
-            void handlePullPack(payMode);
+          letters={letters}
+          claimingGift={claimingLetterGift}
+          onMarkRead={handleMarkLetterRead}
+          onClaimGift={(letterId) => {
+            void handleClaimLetterGift(letterId);
           }}
-          onInspectCat={handleInspectCat}
-          onDispatchCat={(catId, target) => {
-            void handleDispatchCat(catId, target);
-          }}
-          onUpgradeCafeEquip={(equipId) => {
-            void handleUpgradeCafeEquip(equipId);
-          }}
-          onOpenLetter={handleOpenLetter}
-          onToggleArrange={handleToggleArrange}
-          onApplyPreset={applyPreset}
-          onClearRoom={clearRoom}
-          onBuyEntry={handleBuyEntry}
-          onApplyWallpaper={applyWallpaper}
-          onApplyFlooring={applyFlooring}
-          onSelectPlacedItem={selectPlacedItem}
-          onStashItem={stashItemById}
-          onQuickPlace={quickPlaceFromTray}
-          onStartTrayDrag={handleStartTrayDrag}
+          onClose={() => setActiveModule("none")}
         />
-      </div>
+      ) : null}
 
-      {/* Unified Stage 2/3 3D Cat Card + On-Demand Promotion & Nickname Modal */}
-      {gachaModal && liveModalCat ? (
+      {/* 3D WebGL Volumetric Foil Pack Tear & Reveal Ceremony (Tear Mode Only) */}
+      {tearModal && liveTearCat ? (
         <GachaRevealModal
-          key={gachaModal.key}
-          mode={gachaModal.mode}
-          cat={liveModalCat}
-          isDuplicate={gachaModal.isDuplicate}
-          fishBonus={gachaModal.fishBonus}
-          isEquipped={studyCatIds.includes(liveModalCat.id)}
-          catLocation={
-            studyCatIds.includes(liveModalCat.id)
-              ? "study"
-              : cafeState.barSlots.includes(liveModalCat.id)
-                ? "cafe"
-                : "rest"
-          }
-          initialPromoteOpen={gachaModal.initialPromoteOpen}
-          fish={fish}
+          key={tearModal.key}
+          mode="tear"
+          cat={liveTearCat}
+          isDuplicate={tearModal.isDuplicate}
+          fishBonus={tearModal.fishBonus}
+          isEquipped={studyCatIds.includes(liveTearCat.id)}
           canPullAnother={canPullAnother}
           nextPullLabel={nextPullLabel}
           pullBusy={pullingPack}
-          equipBusy={dispatchingCatId === liveModalCat.id}
-          promoteBusy={promoteBusy}
-          renameBusy={renameBusy}
-          onPromote={handlePromoteCat}
-          onRename={handleRenameCat}
-          onClose={handleCloseGachaModal}
-          onCollectAndClose={handleCollectModalClose}
-          onEquip={(catId) => {
-            void handleDispatchCat(catId, "study");
-            setGachaModal(null);
+          equipBusy={dispatchingCatId === liveTearCat.id}
+          onClose={() => setTearModal(null)}
+          onCollectAndClose={() => {
+            const inStudy = studyCatIds.includes(liveTearCat.id);
+            setTearModal(null);
+            showToast(
+              inStudy
+                ? `已收下「${liveTearCat.name}」，正在书房陪你`
+                : `已将「${liveTearCat.name}」收录进《图鉴书》`,
+              "ok",
+            );
           }}
-          onDispatchCafe={(catId) => {
-            void handleDispatchCat(catId, "cafe_auto");
-            setGachaModal(null);
+          onEquip={(catId) => {
+            void handleDispatchCat(catId, "study", { keepScene: true });
+            setTearModal(null);
           }}
           onPullAnother={() => {
             if (unopenedPacks > 0) {
@@ -1471,62 +1548,6 @@ export function HachimiShell({
             }
           }}
         />
-      ) : null}
-
-      {/* Paw-Print Typo Postcard Reader Modal */}
-      {readingLetter ? (
-        <div
-          className={styles.postcardBackdrop}
-          role="dialog"
-          aria-modal="true"
-          aria-label={HACHIMI_STUDY_UI_COPY.postcardModal.dialogAriaLabel}
-          onClick={() => setReadingLetterId(null)}
-        >
-          <div className={styles.postcardCloseBar}>
-            <button
-              type="button"
-              className={styles.postcardCloseBtn}
-              onClick={() => setReadingLetterId(null)}
-            >
-              {HACHIMI_STUDY_UI_COPY.postcardModal.closeBtn}
-            </button>
-          </div>
-          <article className={styles.postcardPaper} onClick={(e) => e.stopPropagation()}>
-            <div className={styles.postcardHeader}>
-              <div>
-                <div className={styles.postcardTag}>{readingLetter.tag}</div>
-                <h3 className={styles.postcardTitle}>{readingLetter.title}</h3>
-                <div className={styles.postcardDate}>{readingLetter.date}</div>
-              </div>
-              <div className={styles.postcardStamp}>
-                <span style={{ fontSize: 18 }}>🐾</span>
-                <span>{HACHIMI_STUDY_UI_COPY.postcardModal.stampLabel}</span>
-              </div>
-            </div>
-            <div className={styles.postcardBody}>{readingLetter.body}</div>
-            <div className={styles.postcardSign}>
-              <span className={styles.pawInkMark}>
-                {HACHIMI_STUDY_UI_COPY.postcardModal.formatSignLine(readingLetter.fromCatName)}
-              </span>
-              {readingLetter.giftFish > 0 ? (
-                <button
-                  type="button"
-                  className={styles.cafeUpgradeBtn}
-                  disabled={readingLetter.giftClaimed || claimingLetterGift}
-                  onClick={() => {
-                    void handleClaimLetterGift(readingLetter.id);
-                  }}
-                >
-                  {readingLetter.giftClaimed
-                    ? HACHIMI_STUDY_UI_COPY.postcardModal.claimedBtn
-                    : claimingLetterGift
-                      ? HACHIMI_STUDY_UI_COPY.postcardModal.claimingBtn
-                      : HACHIMI_STUDY_UI_COPY.postcardModal.formatClaimBtn(readingLetter.giftFish)}
-                </button>
-              ) : null}
-            </div>
-          </article>
-        </div>
       ) : null}
 
       {dragUi?.ghost ? (
