@@ -168,7 +168,28 @@ export const NOOK_SURFACE_SPRITES: {
 };
 
 export const CAT_TEMPLATE_SPRITES: Record<string, CatSpriteSpec> = {
-  journal_mianmian: { spriteUrl: undefined },
+  journal_mianmian: {
+    spriteUrl: "/nook/cats/journal_mianmian/sit.webp",
+    cardUrl: "/nook/cats/journal_mianmian/card.webp",
+    poses: {
+      sit: "/nook/cats/journal_mianmian/sit.webp",
+      happy: "/nook/cats/journal_mianmian/happy.webp",
+      sleep: "/nook/cats/journal_mianmian/sleep.webp",
+      walk1: "/nook/cats/journal_mianmian/walk1.webp",
+      walk2: "/nook/cats/journal_mianmian/walk2.webp",
+      eat: "/nook/cats/journal_mianmian/eat.webp",
+      play: "/nook/cats/journal_mianmian/play.webp",
+    },
+    poseBoxes: {
+      sit: { x: -27, y: -58, width: 54, height: 60 },
+      happy: { x: -27, y: -58, width: 54, height: 60 },
+      sleep: { x: -28, y: -36, width: 56, height: 42 },
+      walk1: { x: -33, y: -46, width: 66, height: 49 },
+      walk2: { x: -33, y: -46, width: 66, height: 49 },
+      eat: { x: -33, y: -34, width: 66, height: 36 },
+      play: { x: -33, y: -46, width: 66, height: 49 },
+    },
+  },
   pixel_mantou: { spriteUrl: undefined, pixelated: true },
   collage_zhituan: { spriteUrl: undefined },
   journal_nuomi: {
