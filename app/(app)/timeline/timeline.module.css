@@ -5,56 +5,13 @@
   font-family: var(--font-serif);
 }
 
-.cover {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.1rem 5vw;
-  color: #fff6de;
-  background: linear-gradient(180deg, #173b36b3, #14332e99 40%, #102e2de8);
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: .75rem;
-  font-size: 1.44rem;
-  letter-spacing: .14em;
-  text-shadow: 0 1px 4px #203831;
-}
-
-.brand span {
-  display: grid;
-  width: 2.15rem;
-  aspect-ratio: 1;
-  place-items: center;
-  border: 1px solid currentColor;
-  border-radius: .24rem;
-  font-size: 1.2rem;
-  letter-spacing: normal;
-  line-height: 1;
-}
-
-.desktop .cover[data-journal-cover] .write {
-  flex-shrink: 0;
-  min-height: 2.75rem;
-  padding: .38rem 0;
-  color: #fff4d7;
-  background: transparent;
-  text-shadow: 0 1px 6px #1b3128;
-}
-
-.cover :focus-visible { outline-color: #fff6de; }
-.cover :global(.journal-cover-window) { display: none; }
-
 .reader {
   min-width: 0;
   padding: 1.75rem;
   background: var(--desk-light), var(--desk-texture), var(--desk);
 }
 
-.readerHeader, .meta, .readerTools {
+.readerHeader, .meta {
   display: flex;
   align-items: center;
   gap: .75rem;
@@ -68,7 +25,6 @@
   font-size: .875rem;
 }
 
-.readerTools { gap: .9rem; }
 .readerHeader form button, .mobileBack {
   display: inline-flex;
   min-height: 2.75rem;
@@ -109,13 +65,8 @@
 
 @media (width < 760px) {
   :global(.page-shell):has(.desktop) { padding: 0; max-width: none; }
-  .cover { min-height: 5.5rem; }
-  .desktop[data-mobile-home] > .cover { display: none; }
-  .desktop .cover .brand { display: none; }
-  .cover h1, .desktop .cover :global(.journal-cover-title) { writing-mode: horizontal-tb; font-size: 1.65rem; letter-spacing: .1em; }
   .desktop[data-mobile-view="index"] > [data-journal-reader],
-  .desktop[data-mobile-view="leaf"] > [data-journal-directory],
-  .readerTools { display: none; }
+  .desktop[data-mobile-view="leaf"] > [data-journal-directory] { display: none; }
   .mobileBack { display: inline-flex; }
   .reader { min-height: calc(100svh - 9.75rem); padding: .65rem clamp(.7rem, 4vw, 1.5rem) 2rem; }
   .readerHeader { padding-bottom: .35rem; }
@@ -129,12 +80,7 @@
     grid-template-rows: auto minmax(0, 1fr);
     height: 100dvh;
   }
-  .cover { grid-column: 1 / -1; }
   .reader { overflow: auto; }
-}
-
-@media (760px <= width < 1100px) {
-  .cover h1 { writing-mode: horizontal-tb; font-size: 1.65rem; }
 }
 
 @media (min-width: 1100px) {
@@ -142,18 +88,5 @@
     grid-template-columns: var(--journal-cover-width) var(--journal-directory-width) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
   }
-  .cover {
-    position: relative;
-    isolation: isolate;
-    grid-column: auto;
-    flex-direction: column;
-    align-items: stretch;
-    overflow: auto;
-    padding: clamp(2rem, 3.4vw, 4.75rem);
-    background: none;
-  }
-  .cover :global(.journal-cover-window) { display: block; }
-  .write { align-self: center; }
-  .cover h1 { align-self: flex-end; }
   .reader { padding: clamp(1.6rem, 3vw, 4.15rem) clamp(1.15rem, 2vw, 3.75rem); }
 }

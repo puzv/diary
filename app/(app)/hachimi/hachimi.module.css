@@ -3266,8 +3266,7 @@ html[data-theme="dark"] .bookPlateHintGold {
   gap: 8px 12px;
 }
 
-.atelierLeftGroup,
-.atelierRightTools {
+.atelierLeftGroup {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

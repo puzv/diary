@@ -1,0 +1,131 @@
+import { revalidatePath } from "next/cache";
+
+import { requireUser } from "@/lib/auth";
+import { normalizeCompanionLetters } from "@/lib/nook-catalog";
+import { getPrisma } from "@/lib/prisma";
+
+import { type ClaimLetterGiftResult, REQUEST_ID_RE } from "./shared";
+
+/**
+ * Marks a paw-print letter as read in a single SQL statement.
+ */
+export async function runOpenCompanionLetter(letterId: string): Promise<{ ok: boolean }> {
+  const { user } = await requireUser();
+  if (!letterId || letterId.length > 80) return { ok: false };
+
+  await getPrisma().$executeRaw`
+    UPDATE "companion_profiles" p
+    SET
+      "letters" = COALESCE((
+        SELECT jsonb_agg(
+          CASE
+            WHEN elem->>'id' = ${letterId}
+            THEN elem || jsonb_build_object('unread', false)
+            ELSE elem
+          END
+          ORDER BY ord ASC
+        )
+        FROM jsonb_array_elements(
+          CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
+        ) WITH ORDINALITY AS arr(elem, ord)
+      ), '[]'::jsonb),
+      "updated_at" = CURRENT_TIMESTAMP
+    WHERE p."owner_id" = ${user.id}::uuid
+  `;
+
+  revalidatePath("/hachimi");
+  return { ok: true };
+}
+
+type ClaimLetterRow = {
+  payload: {
+    fish?: number;
+    giftFish?: number;
+    letters?: unknown;
+  } | null;
+};
+
+/**
+ * Idempotently claims the dried-fish gift attached to a paw-print letter in one CTE.
+ */
+export async function runClaimCompanionLetterGift(
+  requestId: string,
+  letterId: string,
+): Promise<ClaimLetterGiftResult> {
+  const { user } = await requireUser();
+  if (!REQUEST_ID_RE.test(requestId) || !letterId || letterId.length > 80) {
+    return { ok: false, message: "请求参数无效，请重试。" };
+  }
+
+  const [row] = await getPrisma().$queryRaw<ClaimLetterRow[]>`
+    WITH existing_op AS (
+      SELECT "result_payload"
+      FROM "companion_op_keys"
+      WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
+    ), target_gift AS (
+      SELECT
+        GREATEST(0, LEAST(100, COALESCE((elem->>'giftFish')::int, 0))) AS "gift_fish"
+      FROM "companion_profiles" p,
+      LATERAL jsonb_array_elements(
+        CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
+      ) AS elem
+      WHERE p."owner_id" = ${user.id}::uuid
+        AND elem->>'id' = ${letterId}
+        AND NOT COALESCE((elem->>'giftClaimed')::boolean, false)
+        AND GREATEST(0, COALESCE((elem->>'giftFish')::int, 0)) > 0
+      LIMIT 1
+    ), updated AS (
+      UPDATE "companion_profiles" p
+      SET
+        "fish" = p."fish" + tg."gift_fish",
+        "letters" = COALESCE((
+          SELECT jsonb_agg(
+            CASE
+              WHEN elem->>'id' = ${letterId}
+              THEN elem || jsonb_build_object('unread', false, 'giftClaimed', true)
+              ELSE elem
+            END
+            ORDER BY ord ASC
+          )
+          FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
+          ) WITH ORDINALITY AS arr(elem, ord)
+        ), '[]'::jsonb),
+        "updated_at" = CURRENT_TIMESTAMP
+      FROM target_gift tg
+      WHERE p."owner_id" = ${user.id}::uuid
+        AND NOT EXISTS (SELECT 1 FROM existing_op)
+      RETURNING p."fish", tg."gift_fish", p."letters"
+    ), saved_op AS (
+      INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+      SELECT
+        ${user.id}::uuid,
+        ${requestId},
+        'CLAIM_LETTER_GIFT',
+        jsonb_build_object(
+          'fish', u."fish",
+          'giftFish', u."gift_fish",
+          'letters', u."letters"
+        )
+      FROM updated u
+      ON CONFLICT ("owner_id", "request_id") DO NOTHING
+      RETURNING "result_payload"
+    )
+    SELECT COALESCE(
+      (SELECT "result_payload" FROM existing_op),
+      (SELECT "result_payload" FROM saved_op)
+    ) AS "payload"
+  `;
+
+  if (row?.payload && typeof row.payload.fish === "number") {
+    revalidatePath("/hachimi");
+    return {
+      ok: true,
+      fish: row.payload.fish,
+      giftFish: typeof row.payload.giftFish === "number" ? row.payload.giftFish : 0,
+      letters: normalizeCompanionLetters(row.payload.letters),
+    };
+  }
+
+  return { ok: false, message: "这封明信片的随信小鱼干已经领过啦。" };
+}

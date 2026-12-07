@@ -3,6 +3,15 @@ import { describe, it } from "node:test";
 
 import { EditorDraft } from "../components/editor-draft.ts";
 import {
+  buildDevSandboxSnapshot,
+  simulateSandboxClaimLetterGift,
+  simulateSandboxDispatchCat,
+  simulateSandboxFeedStudy,
+  simulateSandboxPromoteCat,
+  simulateSandboxPullPack,
+  simulateSandboxServeCafe,
+} from "../app/(app)/hachimi/dev-sandbox.ts";
+import {
   clearEditorRecovery,
   pendingNewId,
   readPending,
@@ -47,6 +56,7 @@ import {
   calendarDaysBetween,
   canPromoteCat,
   canRenameCat,
+  cleanCopy,
   computeCatDepthZ,
   computeCafeHourlyRate,
   computeCafeTipJar,
@@ -830,5 +840,135 @@ describe("EditorDraft CAS write queue & sessionStorage tab recovery", () => {
       clearEditorRecovery();
       assert.equal(readPending("scope-b", forkedId!), null);
     });
+  });
+});
+
+describe("cleanCopy emoji stripping & Hachimi pure sandbox simulator", () => {
+  it("strips leading decorative emojis and status glyphs while preserving body text", () => {
+    assert.equal(cleanCopy("🃏 猫包与猫册"), "猫包与猫册");
+    assert.equal(cleanCopy("🛋️ 家具与小铺"), "家具与小铺");
+    assert.equal(cleanCopy("✓ ✨ 🐾 已收下随信小鱼干"), "已收下随信小鱼干");
+    assert.equal(cleanCopy("无前缀文案"), "无前缀文案");
+    // Pure emoji input falls back to original string instead of empty string
+    assert.equal(cleanCopy("🐾"), "🐾");
+  });
+
+  it("simulates sandbox feeding, 5-step promotion, 3-way cat dispatch, pack pulls & cafe milestones purely in memory", () => {
+    const today = "2026-12-07";
+    const t0 = 1_765_100_000_000;
+    const snap = buildDevSandboxSnapshot(today, t0);
+
+    // Spatial exclusivity invariant on initial snapshot
+    const barIds = new Set(snap.cafeState.barSlots.filter(Boolean));
+    for (const studyId of snap.studyCatIds) {
+      assert.equal(barIds.has(studyId), false);
+    }
+
+    // 1. Study feeding with ceramic_bowl floor bonus (+18 affection, -5 fish)
+    const feedRes = simulateSandboxFeedStudy({
+      fish: snap.fish,
+      cats: snap.cats,
+      studyCatIds: snap.studyCatIds,
+      placed: [{ id: "bowl-1", kind: "ceramic_bowl", layer: "floor", gx: 1, gy: 1, flipX: false }],
+      usedToday: 0,
+      today,
+      nowMs: t0 + 1000,
+    });
+    assert.equal(feedRes.ok, true);
+    if (!feedRes.ok) throw new Error("expected sandbox feed ok");
+    assert.equal(feedRes.bondGain, 18);
+    assert.equal(feedRes.fish, snap.fish - 5);
+
+    // 2. Promote Mianmian consecutively from N -> R -> SR -> SSR -> UR -> UR Wax Seal
+    let cats = feedRes.cats;
+    let fish = feedRes.fish;
+    let letters = snap.letters;
+    for (let step = 0; step < 5; step++) {
+      const promo = simulateSandboxPromoteCat({
+        catId: "sandbox-cat-mianmian",
+        fish,
+        cats,
+        letters,
+        today,
+      });
+      assert.equal(promo.ok, true);
+      if (!promo.ok) throw new Error("expected sandbox promote ok");
+      cats = promo.cats;
+      fish = promo.fish;
+      letters = promo.letters;
+    }
+    const maxedMianmian = cats.find((c) => c.id === "sandbox-cat-mianmian")!;
+    assert.equal(maxedMianmian.rarity, "UR");
+    assert.equal(maxedMianmian.hasWaxSeal, true);
+    assert.equal(
+      simulateSandboxPromoteCat({ catId: "sandbox-cat-mianmian", fish, cats, letters, today }).ok,
+      false,
+    );
+
+    // 3. Dispatch cafe cat into Study (up to 3 max, removing it from Cafe barSlots)
+    const disp = simulateSandboxDispatchCat({
+      catId: "sandbox-cat-nuomi",
+      target: "study",
+      cats,
+      studyCatIds: snap.studyCatIds,
+      cafeState: snap.cafeState,
+      nowMs: t0 + 3_600_000,
+    });
+    assert.equal(disp.ok, true);
+    if (!disp.ok) throw new Error("expected sandbox dispatch ok");
+    assert.equal(disp.studyCatIds.includes("sandbox-cat-nuomi"), true);
+    assert.equal(disp.cafeState.barSlots.includes("sandbox-cat-nuomi"), false);
+    assert.ok(disp.cafeState.bankedFish > snap.cafeState.bankedFish);
+
+    // 4th study cat must be rejected when Study already holds 3 cats
+    const overflow = simulateSandboxDispatchCat({
+      catId: "sandbox-cat-yunduo",
+      target: "study",
+      cats,
+      studyCatIds: disp.studyCatIds,
+      cafeState: disp.cafeState,
+      nowMs: t0 + 3_600_000,
+    });
+    assert.equal(overflow.ok, false);
+
+    // 4. Pack pull duplicate awards +25 fish & +15 affection
+    const dupPull = simulateSandboxPullPack({
+      payMode: "pack",
+      rollPercent: 0, // journal_mianmian (already owned)
+      nowMs: t0 + 5000,
+      stamps: snap.stamps,
+      fish,
+      unopenedPacks: 2,
+      cats,
+      studyCatIds: snap.studyCatIds,
+    });
+    assert.equal(dupPull.isDuplicate, true);
+    assert.equal(dupPull.fishBonus, 25);
+    assert.equal(dupPull.unopenedPacks, 1);
+
+    // 5. Serve 3 cafe regulars to unlock cafe_guest_milestone_3 letter & claim its gift
+    const cafeState = { ...snap.cafeState, totalOrdersServed: 2 };
+    const serveRes = simulateSandboxServeCafe({
+      recipeId: "sig_nuomi",
+      fish,
+      cats,
+      cafeState,
+      letters: [],
+      today,
+    });
+    assert.equal(serveRes.ok, true);
+    if (!serveRes.ok) throw new Error("expected sandbox serve ok");
+    assert.equal(serveRes.letters[0]?.id, "cafe_guest_milestone_3");
+
+    const giftRes = simulateSandboxClaimLetterGift({
+      letterId: "cafe_guest_milestone_3",
+      fish: serveRes.fish,
+      letters: serveRes.letters,
+    });
+    assert.equal(giftRes.ok, true);
+    if (giftRes.ok) {
+      assert.equal(giftRes.fish, serveRes.fish + 12);
+      assert.equal(giftRes.letters[0]?.giftClaimed, true);
+    }
   });
 });

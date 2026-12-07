@@ -2,8 +2,10 @@
 "use client";
 
 import Link from "next/link";
+import type React from "react";
 import { useRef, useState } from "react";
 
+import { PaperFoldLoader } from "@/components/moments/paper-fold-loader";
 import type { PhotoMeta } from "@/lib/notebook-types";
 import styles from "./entry-media.module.css";
 
@@ -119,5 +121,145 @@ export function usePhotoAttachmentState(initialPhotos: PhotoMeta[]) {
   const [photos, setPhotos] = useState<PhotoMeta[]>(initialPhotos);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
-  return { photos, setPhotos, uploading, setUploading, error, setError };
+
+  async function uploadFiles(files: readonly File[], ensureItemId: () => string) {
+    if (!files.length) return;
+    setError("");
+    setUploading(true);
+    try {
+      const itemId = ensureItemId();
+      let nextList = photos;
+      for (const file of files) {
+        if (nextList.length >= 3) break;
+        const compressed = await compressImageFile(file);
+        const payload = new FormData();
+        payload.set("itemId", itemId);
+        payload.set("file", compressed.blob, compressed.mimeType === "image/jpeg" ? "photo.jpg" : "photo.webp");
+        payload.set("width", String(compressed.width));
+        payload.set("height", String(compressed.height));
+        const response = await fetch("/api/photos", { method: "POST", body: payload });
+        const result = await response.json().catch(() => ({ ok: false, message: "附图上传失败。" }));
+        if (!response.ok || !result.ok || !result.photo) {
+          throw new Error(result.message || "附图上传失败。");
+        }
+        nextList = [...nextList, result.photo];
+      }
+      setPhotos(nextList);
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "附图上传失败，请稍后重试。");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return { photos, setPhotos, uploading, error, uploadFiles };
+}
+
+export function EditorPhotoCaptureControl({
+  disabled,
+  uploading,
+  photoCount,
+  onFilesSelected,
+}: {
+  disabled: boolean;
+  uploading: boolean;
+  photoCount: number;
+  onFilesSelected: (files: File[]) => void;
+}) {
+  const photoInput = useRef<HTMLInputElement>(null);
+
+  return (
+    <>
+      <input
+        ref={photoInput}
+        type="file"
+        hidden
+        multiple
+        accept="image/*"
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? []);
+          event.currentTarget.value = "";
+          if (files.length) onFilesSelected(files);
+        }}
+      />
+      <button
+        type="button"
+        data-moment-control=""
+        className={styles.captureButton}
+        disabled={disabled || uploading || photoCount >= 3}
+        onClick={() => photoInput.current?.click()}
+      >
+        {uploading ? (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <PaperFoldLoader size={12} />
+            <span>上传中…</span>
+          </span>
+        ) : photoCount >= 3 ? (
+          "附图已达上限 (3/3)"
+        ) : (
+          "+ 附图"
+        )}
+      </button>
+    </>
+  );
+}
+
+export function EditorPhotoAttachmentList({
+  photos,
+  error,
+  disabled,
+  setPhotos,
+}: {
+  photos: readonly PhotoMeta[];
+  error: string;
+  disabled: boolean;
+  setPhotos: React.Dispatch<React.SetStateAction<PhotoMeta[]>>;
+}) {
+  return (
+    <>
+      {error && (
+        <p className={styles.captureStatus} role="alert">
+          {error}
+        </p>
+      )}
+
+      {photos.length > 0 && (
+        <div className={styles.photoList} data-minimal-photo-editor="">
+          {photos.map((photo) => (
+            <div key={photo.id} className={styles.photoEditorCard}>
+              <img
+                src={`/api/photos/${photo.id}`}
+                alt={photo.caption || "附图预览"}
+                width={photo.width}
+                height={photo.height}
+                className={styles.photoThumb}
+              />
+              <input
+                type="text"
+                className={styles.captionInput}
+                maxLength={200}
+                value={photo.caption}
+                placeholder="添加图注（如：窗外初晴 · 16:20）"
+                disabled={disabled}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setPhotos((prev) =>
+                    prev.map((item) => (item.id === photo.id ? { ...item, caption: value } : item)),
+                  );
+                }}
+              />
+              <button
+                type="button"
+                className={styles.removePhotoButton}
+                disabled={disabled}
+                onClick={() => setPhotos((prev) => prev.filter((item) => item.id !== photo.id))}
+              >
+                移除
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
 }

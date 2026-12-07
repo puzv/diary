@@ -7,30 +7,33 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import styles from "@/app/(app)/entries/new/writing-desk.module.css";
-import mediaStyles from "@/components/entry-media.module.css";
-import { compressImageFile, usePhotoAttachmentState } from "@/components/entry-media";
+import {
+  EditorPhotoAttachmentList,
+  EditorPhotoCaptureControl,
+  usePhotoAttachmentState,
+} from "@/components/entry-media";
 import { PaperPlaneSubmitButton } from "@/components/moments/action-feedback";
 import { DiaryDatePicker } from "@/components/moments/date-picker";
-import momentsStyles from "@/components/moments/stroke-checklist.module.css";
 import { PaperFoldLoader } from "@/components/moments/paper-fold-loader";
 import {
   composeBodyWithChecklist,
   splitBodyAndChecklist,
   StrokeChecklist,
 } from "@/components/moments/stroke-checklist";
+import momentsStyles from "@/components/moments/stroke-checklist.module.css";
 import { TagComposer } from "@/components/moments/tag-composer";
+import { saveDraftAction } from "@/lib/actions/drafts";
+import { clearClientPrefetchCache } from "@/lib/client-prefetch";
 import type { EntryAction, EntryState } from "@/lib/entry-state";
 import { initialEntryState } from "@/lib/entry-state";
 import type { EntryView } from "@/lib/entry-view";
-
 import type { DraftView, PhotoMeta } from "@/lib/notebook-types";
-import { saveDraftAction } from "@/lib/actions/drafts";
-import { clearClientPrefetchCache } from "@/lib/client-prefetch";
 import { currentSolarTerm } from "@/lib/solar-terms";
 import { MAX_TAGS, normalizeTag, parseTagsInput, serializeTags } from "@/lib/tags";
 import { EditorDraft } from "./editor-draft";
 import { MoodPicker } from "./mood-picker";
-import { isDesktopWidth, useDesktopWidth } from "./use-desktop-width";
+import { useDesktopWidth } from "./use-desktop-width";
+import { EditorLeaveDialog, useEditorLeaveGuard } from "./use-editor-leave-guard";
 
 const draftLabels: Partial<Record<ReturnType<EditorDraft["snapshot"]>["status"], string>> = {
   loading: "正在打开草稿…",
@@ -42,7 +45,6 @@ const draftLabels: Partial<Record<ReturnType<EditorDraft["snapshot"]>["status"],
 function DraftSavedTime({ savedAt }: { savedAt: number }) {
   const [recent, setRecent] = useState(true);
   useEffect(() => {
-    // After the first minute use the actual clock time; no polling or live announcement.
     const timer = setTimeout(() => setRecent(false), Math.max(0, savedAt + 60_000 - Date.now()));
     return () => clearTimeout(timer);
   }, [savedAt]);
@@ -86,8 +88,6 @@ export function EntryForm(props: EntryFormProps) {
   const routeId = props.requestedId ?? props.entry?.id ?? null;
   const [slot, setSlot] = useState(() => ({ routeId, editor: openEditor(props), key: 0 }));
   if (routeId !== slot.routeId) {
-    // The first autosave reserves our own URL. A server refresh of that URL
-    // must retain the active form, its caret, pending publish and write queue.
     const samePaper = routeId !== null && slot.editor.snapshot().id === routeId;
     setSlot(samePaper
       ? { ...slot, routeId }
@@ -108,18 +108,19 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
   const parsedTags = parseTagsInput(tags);
   const season = !isEdit ? currentSolarTerm(date) : null;
   const seasonPrompt = season && season.date === date ? season.prompt : undefined;
-  // Compare calendar dates at UTC midnight, not local instants that can straddle DST.
   const seasonNote = season && season.date !== date
     ? `时令 · ${season.name}后第 ${(Date.parse(date) - Date.parse(season.date)) / 86_400_000} 天`
     : null;
-  const photoInput = useRef<HTMLInputElement>(null);
   const [tagDraft, setTagDraft] = useState("");
   const tagDraftRef = useRef("");
-  const { photos, setPhotos, uploading, setUploading, error: photoError, setError: setPhotoError } = usePhotoAttachmentState(initialPhotos);
+  const { photos, setPhotos, uploading, error: photoError, uploadFiles } = usePhotoAttachmentState(initialPhotos);
   const submitting = useRef(false);
-  const leaveDialog = useRef<HTMLDialogElement>(null);
-  const destination = useRef<{ href: string; path: string } | null>(null);
-  const [leavePhase, setLeavePhase] = useState<"ready" | "saving" | "blocked">("ready");
+  const { leaveDialog, leavePhase, closeLeaveDialog, confirmLeave } = useEditorLeaveGuard({
+    editor,
+    router,
+    isDesktop,
+  });
+
   const [state, formAction, pending] = useActionState<EntryState, FormData>(
     async (previous, data) => {
       try {
@@ -155,121 +156,6 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
       }
     }, initialEntryState,
   );
-
-  useEffect(() => {
-    if (!isDesktop) {
-      destination.current = null;
-      leaveDialog.current?.close();
-    }
-  }, [isDesktop]);
-
-  useEffect(() => {
-    const resumeId = editor.attach();
-    if (resumeId) {
-      router.replace(`/entries/new?draft=${resumeId}`, { scroll: false });
-    }
-    const flushHidden = () => {
-      if (document.visibilityState === "hidden" && editor.canFlush()) void editor.flush();
-    };
-    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (editor.needsUnloadWarning()) {
-        event.preventDefault();
-        event.returnValue = "";
-      }
-    };
-    // The cover, header and footer all leave this same paper editor.
-    const leaveWithDraft = (event: MouseEvent) => {
-      if (!editor.needsRecovery() || event.defaultPrevented || event.button !== 0 ||
-        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
-      if (!(link instanceof HTMLAnchorElement) || link.origin !== location.origin ||
-        link.pathname.startsWith("//") || link.hasAttribute("download")) return;
-      const desktop = isDesktopWidth();
-      if (desktop) {
-        if ((link.target && link.target.toLowerCase() !== "_self") ||
-          (link.pathname === location.pathname && link.search === location.search)) return;
-      } else if (link.target || link.pathname === location.pathname) {
-        return;
-      }
-      const href = link.pathname + link.search + link.hash;
-      event.preventDefault();
-      event.stopPropagation();
-      const dialog = leaveDialog.current;
-      if (desktop && dialog) {
-        destination.current = { href, path: link.pathname };
-        setLeavePhase("ready");
-        if (!dialog.open) dialog.showModal();
-        return;
-      }
-      void editor.flush().then(saved => {
-        if (saved) router.push(href, {
-          transitionTypes: link.pathname === "/timeline" ? ["return-journal"] : undefined,
-        });
-      });
-    };
-    const retryOnline = () => { if (editor.canFlush()) void editor.flush(); };
-    let releaseLogout = false;
-    let loggingOut = false;
-    const flushBeforeLogout = (event: SubmitEvent) => {
-      const form = event.target;
-      if (!(form instanceof HTMLFormElement) || !form.matches(".logout-form") ||
-        releaseLogout || !editor.needsRecovery()) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (loggingOut) return;
-      loggingOut = true;
-      void editor.flush().then(saved => {
-        loggingOut = false;
-        if (!form.isConnected) return;
-        if (saved || window.confirm("草稿尚未同步。仍要退出并清除此标签页暂存的文字吗？")) {
-          releaseLogout = true;
-          form.requestSubmit();
-          releaseLogout = false;
-        }
-      });
-    };
-    const verifyRestoredSession = (event: PageTransitionEvent) => {
-      if (event.persisted) window.location.reload();
-    };
-    window.addEventListener("online", retryOnline);
-    window.addEventListener("pageshow", verifyRestoredSession);
-    window.addEventListener("beforeunload", warnBeforeUnload);
-    document.addEventListener("visibilitychange", flushHidden);
-    document.addEventListener("click", leaveWithDraft, true);
-    document.addEventListener("submit", flushBeforeLogout, true);
-    return () => {
-      window.removeEventListener("online", retryOnline);
-      window.removeEventListener("pageshow", verifyRestoredSession);
-      window.removeEventListener("beforeunload", warnBeforeUnload);
-      document.removeEventListener("visibilitychange", flushHidden);
-      document.removeEventListener("click", leaveWithDraft, true);
-      document.removeEventListener("submit", flushBeforeLogout, true);
-      destination.current = null;
-      editor.detach();
-    };
-  }, [editor, router]);
-
-  function closeLeaveDialog() {
-    destination.current = null;
-    leaveDialog.current?.close();
-  }
-
-  async function confirmLeave() {
-    const next = destination.current;
-    if (!next || leavePhase === "saving") return;
-    setLeavePhase("saving");
-    const synced = await editor.flush();
-    // Escape, "继续写" or a theme/viewport change can cancel while syncing.
-    if (destination.current !== next) return;
-    if (!synced && !editor.hasTabRecovery()) {
-      setLeavePhase("blocked");
-      return;
-    }
-    closeLeaveDialog();
-    router.push(next.href, {
-      transitionTypes: next.path === "/timeline" ? ["return-journal"] : undefined,
-    });
-  }
 
   const unavailable = current.status === "loading" || current.status === "missing";
   const disabled = pending || unavailable;
@@ -353,7 +239,7 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
             </p>
           ) : (
             <p className="sr-only" id="entry-date-hint">
-              默认是此刻设备上的今天。
+              默认是此刻北京时间的今天。
             </p>
           )}
         </div>
@@ -377,58 +263,14 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
         onChange={nextTags => editor.change("tags", serializeTags(nextTags))}
         leadingAction={
           <>
-            <input
-              ref={photoInput}
-              type="file"
-              hidden
-              multiple
-              accept="image/*"
-              onChange={async event => {
-                const files = Array.from(event.currentTarget.files ?? []);
-                event.currentTarget.value = "";
-                if (!files.length) return;
-                setPhotoError("");
-                setUploading(true);
-                try {
-                  const itemId = editor.ensureId();
-                  let nextList = photos;
-                  for (const file of files) {
-                    if (nextList.length >= 3) break;
-                    const compressed = await compressImageFile(file);
-                    const payload = new FormData();
-                    payload.set("itemId", itemId);
-                    payload.set("file", compressed.blob, compressed.mimeType === "image/jpeg" ? "photo.jpg" : "photo.webp");
-                    payload.set("width", String(compressed.width));
-                    payload.set("height", String(compressed.height));
-                    const response = await fetch("/api/photos", { method: "POST", body: payload });
-                    const result = await response.json().catch(() => ({ ok: false, message: "附图上传失败。" }));
-                    if (!response.ok || !result.ok || !result.photo) {
-                      throw new Error(result.message || "附图上传失败。");
-                    }
-                    nextList = [...nextList, result.photo];
-                  }
-                  setPhotos(nextList);
-                } catch (uploadError) {
-                  setPhotoError(uploadError instanceof Error ? uploadError.message : "附图上传失败，请稍后重试。");
-                } finally {
-                  setUploading(false);
-                }
+            <EditorPhotoCaptureControl
+              disabled={disabled}
+              uploading={uploading}
+              photoCount={photos.length}
+              onFilesSelected={(files) => {
+                void uploadFiles(files, () => editor.ensureId());
               }}
             />
-            <button
-              type="button"
-              data-moment-control=""
-              className={mediaStyles.captureButton}
-              disabled={disabled || uploading || photos.length >= 3}
-              onClick={() => photoInput.current?.click()}
-            >
-              {uploading ? (
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <PaperFoldLoader size={12} />
-                  <span>上传中…</span>
-                </span>
-              ) : photos.length >= 3 ? "附图已达上限 (3/3)" : "+ 附图"}
-            </button>
             <button
               type="button"
               data-moment-control=""
@@ -453,39 +295,12 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
         />
       )}
 
-      {photoError && <p className={mediaStyles.captureStatus} role="alert">{photoError}</p>}
-
-      {photos.length > 0 && (
-        <div className={mediaStyles.photoList} data-minimal-photo-editor="">
-          {photos.map(photo => (
-            <div key={photo.id} className={mediaStyles.photoEditorCard}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/api/photos/${photo.id}`} alt={photo.caption || "附图预览"} width={photo.width} height={photo.height}
-                className={mediaStyles.photoThumb} />
-              <input
-                type="text"
-                className={mediaStyles.captionInput}
-                maxLength={200}
-                value={photo.caption}
-                placeholder="添加图注（如：窗外初晴 · 16:20）"
-                disabled={disabled}
-                onChange={event => {
-                  const value = event.target.value;
-                  setPhotos(prev => prev.map(item => item.id === photo.id ? { ...item, caption: value } : item));
-                }}
-              />
-              <button
-                type="button"
-                className={mediaStyles.removePhotoButton}
-                disabled={disabled}
-                onClick={() => setPhotos(prev => prev.filter(item => item.id !== photo.id))}
-              >
-                移除
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+      <EditorPhotoAttachmentList
+        photos={photos}
+        error={photoError}
+        disabled={disabled}
+        setPhotos={setPhotos}
+      />
 
       <div className="field">
         <label className="sr-only" htmlFor="entry-title">
@@ -581,23 +396,14 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
         </div>
       </div>
 
-      <dialog ref={leaveDialog} data-minimal-leave-dialog=""
-        aria-labelledby="entry-leave-title" aria-describedby="entry-leave-description"
-        onCancel={event => { event.preventDefault(); closeLeaveDialog(); }}>
-        <h2 id="entry-leave-title">要离开吗？</h2>
-        <p id="entry-leave-description">未保存的修改会保留为草稿。如果暂时无法同步，可以在此标签页重新打开续写。</p>
-        <p role="status" aria-live="polite">
-          {leavePhase === "saving" ? "正在保存草稿…" : leavePhase === "blocked"
-            ? "草稿还没能保存，且这个标签页没有可用的暂存。请重试或继续写。" : ""}
-        </p>
-        <div>
-          <button type="button" className="button-secondary" onClick={closeLeaveDialog}>继续写</button>
-          <button type="button" className="button-primary" aria-disabled={leavePhase === "saving"}
-            onClick={() => { void confirmLeave(); }}>
-            {leavePhase === "blocked" ? "重试并离开" : "保留草稿并离开"}
-          </button>
-        </div>
-      </dialog>
+      <EditorLeaveDialog
+        dialogRef={leaveDialog}
+        leavePhase={leavePhase}
+        onClose={closeLeaveDialog}
+        onConfirm={() => {
+          void confirmLeave();
+        }}
+      />
     </form>
   );
 }
