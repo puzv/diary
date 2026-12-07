@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import artStyles from "@/components/companion/nook-art.module.css";
 import { NookCatGraphic } from "@/components/companion/nook-cat-art";
@@ -12,6 +12,7 @@ import {
   NookRoomShellGraphic,
   NookSvgDefs,
 } from "@/components/companion/nook-decor-art";
+import { isMotionEnabled } from "@/components/moments/spring";
 import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import {
   DEFAULT_NOTE_TEXT,
@@ -137,6 +138,145 @@ export function NookStage({
   onPetCat,
   onQuickOpenPack,
 }: NookStageProps) {
+  const itemMotionRefs = useRef<Map<string, SVGGElement>>(new Map());
+  const lampIgniteRefs = useRef<Map<string, SVGCircleElement>>(new Map());
+  const pulseParityRef = useRef<Map<string, "a" | "b">>(new Map());
+  const pulseTimersRef = useRef<Map<string, number>>(new Map());
+  const prevPlacedMetaRef = useRef<Map<string, { flipX: boolean; lit: boolean }> | null>(null);
+  const activeDragRef = useRef<{ id: string; lastPreviewOk: boolean | null } | null>(null);
+
+  const registerItemMotionRef = useCallback((itemId: string, node: SVGGElement | null) => {
+    if (node) {
+      itemMotionRefs.current.set(itemId, node);
+    } else {
+      itemMotionRefs.current.delete(itemId);
+    }
+  }, []);
+
+  const registerLampIgniteRef = useCallback((itemId: string, node: SVGCircleElement | null) => {
+    if (node) {
+      lampIgniteRefs.current.set(itemId, node);
+    } else {
+      lampIgniteRefs.current.delete(itemId);
+    }
+  }, []);
+
+  const triggerItemPulse = useCallback((itemId: string, kind: "drop" | "flip" | "reject", durationMs: number) => {
+    if (!isMotionEnabled()) return;
+    const el = itemMotionRefs.current.get(itemId);
+    if (!el) return;
+    const key = `item:${itemId}`;
+    const nextParity: "a" | "b" = pulseParityRef.current.get(key) === "a" ? "b" : "a";
+    pulseParityRef.current.set(key, nextParity);
+    const pulseVal = `${kind}-${nextParity}`;
+    el.dataset.pulse = pulseVal;
+
+    const existing = pulseTimersRef.current.get(key);
+    if (existing) window.clearTimeout(existing);
+    const timerId = window.setTimeout(() => {
+      pulseTimersRef.current.delete(key);
+      if (el.dataset.pulse === pulseVal) {
+        delete el.dataset.pulse;
+      }
+    }, durationMs + 40);
+    pulseTimersRef.current.set(key, timerId);
+  }, []);
+
+  const triggerLampIgnite = useCallback((itemId: string) => {
+    if (!isMotionEnabled()) return;
+    const el = lampIgniteRefs.current.get(itemId);
+    if (!el) return;
+    const key = `lamp:${itemId}`;
+    const nextParity: "a" | "b" = pulseParityRef.current.get(key) === "a" ? "b" : "a";
+    pulseParityRef.current.set(key, nextParity);
+    el.dataset.ignite = nextParity;
+
+    const existing = pulseTimersRef.current.get(key);
+    if (existing) window.clearTimeout(existing);
+    const timerId = window.setTimeout(() => {
+      pulseTimersRef.current.delete(key);
+      if (el.dataset.ignite === nextParity) {
+        delete el.dataset.ignite;
+      }
+    }, 460);
+    pulseTimersRef.current.set(key, timerId);
+  }, []);
+
+  useEffect(() => {
+    const prevMeta = prevPlacedMetaRef.current;
+    const nextMeta = new Map<string, { flipX: boolean; lit: boolean }>();
+    for (const item of roomState.placed) {
+      nextMeta.set(item.id, {
+        flipX: Boolean(item.flipX),
+        lit: item.lit !== false,
+      });
+    }
+
+    if (prevMeta === null) {
+      prevPlacedMetaRef.current = nextMeta;
+      return;
+    }
+
+    const justPulsedIds = new Set<string>();
+
+    for (const item of roomState.placed) {
+      const prev = prevMeta.get(item.id);
+      const currFlip = Boolean(item.flipX);
+      const currLit = item.lit !== false;
+      const spec = NookCatalog[item.kind];
+
+      if (!prev) {
+        triggerItemPulse(item.id, "drop", 360);
+        justPulsedIds.add(item.id);
+      } else {
+        if (prev.flipX !== currFlip) {
+          triggerItemPulse(item.id, "flip", 260);
+          justPulsedIds.add(item.id);
+        }
+        if (spec.isLamp && !prev.lit && currLit) {
+          triggerLampIgnite(item.id);
+        }
+      }
+    }
+
+    if (dragUi?.draggingId) {
+      activeDragRef.current = {
+        id: dragUi.draggingId,
+        lastPreviewOk: dragUi.preview
+          ? dragUi.preview.ok
+          : activeDragRef.current?.id === dragUi.draggingId
+            ? activeDragRef.current.lastPreviewOk
+            : null,
+      };
+    } else if (!dragUi && activeDragRef.current) {
+      const { id, lastPreviewOk } = activeDragRef.current;
+      activeDragRef.current = null;
+      if (!justPulsedIds.has(id)) {
+        if (lastPreviewOk === true) {
+          triggerItemPulse(id, "drop", 360);
+        } else if (lastPreviewOk === false) {
+          triggerItemPulse(id, "reject", 240);
+        }
+      }
+    }
+
+    prevPlacedMetaRef.current = nextMeta;
+  }, [dragUi, roomState.placed, triggerItemPulse, triggerLampIgnite]);
+
+  useEffect(() => {
+    const timers = pulseTimersRef.current;
+    return () => {
+      for (const timerId of timers.values()) {
+        window.clearTimeout(timerId);
+      }
+      timers.clear();
+    };
+  }, []);
+
+  const snapParity = (dragUi?.snapSeq ?? 0) % 2 === 0 ? "a" : "b";
+  const snapPulseClass = snapParity === "a" ? artStyles.snapPulseA : artStyles.snapPulseB;
+  const snapRingClass = snapParity === "a" ? artStyles.snapRingA : artStyles.snapRingB;
+
   const sortedEntries = useMemo(() => {
     const list: RenderEntry[] = [];
     for (const item of roomState.placed) {
@@ -287,6 +427,7 @@ export function NookStage({
                       stroke={dragUi.preview.ok ? "#38594e" : "#c84b38"}
                       strokeWidth={2}
                       strokeDasharray="5.5 3.8"
+                      className={snapPulseClass}
                     />
                   ) : dragUi.preview.previewType === "rect" ? (
                     <rect
@@ -300,18 +441,33 @@ export function NookStage({
                       stroke={dragUi.preview.ok ? "#38594e" : "#c84b38"}
                       strokeWidth={1.9}
                       strokeDasharray="5.5 3.8"
+                      className={snapPulseClass}
                     />
                   ) : (
-                    <circle
-                      cx={dragUi.preview.cx}
-                      cy={dragUi.preview.cy - 6}
-                      r={18}
-                      fill="#38594e"
-                      fillOpacity={0.16}
-                      stroke="#38594e"
-                      strokeWidth={1.8}
-                      strokeDasharray="4 3"
-                    />
+                    <g>
+                      <circle
+                        cx={dragUi.preview.cx}
+                        cy={dragUi.preview.cy - 6}
+                        r={18}
+                        fill="#38594e"
+                        fillOpacity={0.16}
+                        stroke="#38594e"
+                        strokeWidth={1.8}
+                        strokeDasharray="4 3"
+                        className={snapPulseClass}
+                      />
+                      <g transform={`translate(${dragUi.preview.cx} ${dragUi.preview.cy - 6})`}>
+                        <circle
+                          cx={0}
+                          cy={0}
+                          r={18}
+                          fill="none"
+                          stroke="#38594e"
+                          strokeWidth={1.5}
+                          className={snapRingClass}
+                        />
+                      </g>
+                    </g>
                   )
                 ) : idleSelectionFootprint ? (
                   idleSelectionFootprint.type === "poly" ? (
@@ -322,6 +478,7 @@ export function NookStage({
                       stroke="#b87d32"
                       strokeWidth={1.8}
                       strokeDasharray="5.5 3.8"
+                      className={artStyles.idleSelection}
                     />
                   ) : idleSelectionFootprint.type === "rect" ? (
                     <rect
@@ -335,6 +492,7 @@ export function NookStage({
                       stroke="#b87d32"
                       strokeWidth={1.7}
                       strokeDasharray="5.5 3.8"
+                      className={artStyles.idleSelection}
                     />
                   ) : (
                     <circle
@@ -345,6 +503,7 @@ export function NookStage({
                       stroke="#b87d32"
                       strokeWidth={1.6}
                       strokeDasharray="4.5 3"
+                      className={artStyles.idleSelection}
                     />
                   )
                 ) : null}
@@ -379,6 +538,8 @@ export function NookStage({
                           craft={entry.cat.craft ?? tpl.craft}
                           showTeaser={Boolean(vis?.teaserActive)}
                           spriteUrl={entry.cat.spriteUrl}
+                          phaseSeed={entry.cat.id}
+                          reactionPulse={vis?.reactionPulse ?? null}
                         />
                       </g>
                     );
@@ -388,6 +549,7 @@ export function NookStage({
                   const spec = NookCatalog[item.kind];
                   const isDragging = dragUi?.draggingId === item.id;
                   const isSurfaceTarget = dragUi?.surfaceParentId === item.id;
+                  const surfaceY = spec.surfaceOffsetY || -24;
                   return (
                     <g
                       key={item.id}
@@ -398,25 +560,50 @@ export function NookStage({
                       onPointerDown={(e) => onStartMoveDrag(e, item)}
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <NookItemGraphic
-                        kind={item.kind}
-                        prefix="nook-room"
-                        isDark={isDark}
-                        lit={item.lit !== false}
-                        bowlFish={item.kind === "ceramic_bowl" ? catsVisual.bowlFishVisual : 0}
-                      />
-                      {isSurfaceTarget ? (
-                        <ellipse
-                          cx={0}
-                          cy={spec.surfaceOffsetY || -24}
-                          rx={34}
-                          ry={11}
-                          fill="#38594e"
-                          fillOpacity={0.18}
-                          stroke="#38594e"
-                          strokeWidth={1.6}
-                          strokeDasharray="4 3"
+                      <g
+                        ref={(node) => registerItemMotionRef(item.id, node)}
+                        className={
+                          isDragging
+                            ? `${artStyles.itemMotion} ${artStyles.itemDragging}`
+                            : artStyles.itemMotion
+                        }
+                      >
+                        <NookItemGraphic
+                          kind={item.kind}
+                          prefix="nook-room"
+                          isDark={isDark}
+                          lit={item.lit !== false}
+                          bowlFish={item.kind === "ceramic_bowl" ? catsVisual.bowlFishVisual : 0}
+                          animated
                         />
+                      </g>
+                      {isSurfaceTarget ? (
+                        <g pointerEvents="none">
+                          <ellipse
+                            cx={0}
+                            cy={surfaceY}
+                            rx={34}
+                            ry={11}
+                            fill="#38594e"
+                            fillOpacity={0.18}
+                            stroke="#38594e"
+                            strokeWidth={1.6}
+                            strokeDasharray="4 3"
+                            className={snapPulseClass}
+                          />
+                          <g transform={`translate(0 ${surfaceY})`}>
+                            <ellipse
+                              cx={0}
+                              cy={0}
+                              rx={34}
+                              ry={11}
+                              fill="none"
+                              stroke="#38594e"
+                              strokeWidth={1.4}
+                              className={snapRingClass}
+                            />
+                          </g>
+                        </g>
                       ) : null}
                     </g>
                   );
@@ -428,23 +615,68 @@ export function NookStage({
                 placed={roomState.placed}
                 isDark={isDark}
                 mode="halos"
+                registerLampIgniteRef={registerLampIgniteRef}
               />
 
-              {/* Floating Pet / Feed FX */}
+              {/* Floating Pet / Feed / Teaser FX & Micro-Particles */}
               <g pointerEvents="none">
                 {fxItems.map((fx) => (
-                  <text
-                    key={fx.id}
-                    x={fx.x}
-                    y={fx.y - 34}
-                    textAnchor="middle"
-                    fontSize="12"
-                    fontWeight="600"
-                    fill="#c84b38"
-                    className={artStyles.floatFx}
-                  >
-                    {fx.text}
-                  </text>
+                  <g key={fx.id} transform={`translate(${fx.x.toFixed(1)} ${(fx.y - 34).toFixed(1)})`}>
+                    {fx.tone === "pet" ? (
+                      <>
+                        <path
+                          d="M0 1.4 C0 -0.2 -2.6 -0.6 -2.6 1.2 C-2.6 2.8 0 4.2 0 4.2 C0 4.2 2.6 2.8 2.6 1.2 C2.6 -0.6 0 -0.2 0 1.4 Z"
+                          fill="#e06b57"
+                          className={artStyles.fxParticleA}
+                        />
+                        <path
+                          d="M0 -2.6 L0.9 -0.9 L2.6 0 L0.9 0.9 L0 2.6 L-0.9 0.9 L-2.6 0 L-0.9 -0.9 Z"
+                          fill="#f0c164"
+                          className={artStyles.fxParticleB}
+                        />
+                        <circle cx={0} cy={0} r={1.8} fill="#f2a999" className={artStyles.fxParticleC} />
+                      </>
+                    ) : fx.tone === "feed" ? (
+                      <>
+                        <path
+                          d="M0 -2.8 L1 -1 L2.8 0 L1 1 L0 2.8 L-1 1 L-2.8 0 L-1 -1 Z"
+                          fill="#e8ad4a"
+                          className={artStyles.fxParticleA}
+                        />
+                        <circle cx={0} cy={0} r={2} fill="#f4cb77" className={artStyles.fxParticleB} />
+                        <path
+                          d="M0 -2.2 L0.8 -0.8 L2.2 0 L0.8 0.8 L0 2.2 L-0.8 0.8 L-2.2 0 L-0.8 -0.8 Z"
+                          fill="#d98952"
+                          className={artStyles.fxParticleC}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <path
+                          d="M0 -2.6 L0.9 -0.9 L2.6 0 L0.9 0.9 L0 2.6 L-0.9 0.9 L-2.6 0 L-0.9 -0.9 Z"
+                          fill="#d97f5c"
+                          className={artStyles.fxParticleA}
+                        />
+                        <path
+                          d="M0 -2.2 L0.8 -0.8 L2.2 0 L0.8 0.8 L0 2.2 L-0.8 0.8 L-2.2 0 L-0.8 -0.8 Z"
+                          fill="#eab863"
+                          className={artStyles.fxParticleB}
+                        />
+                        <circle cx={0} cy={0} r={1.7} fill="#c84b38" className={artStyles.fxParticleC} />
+                      </>
+                    )}
+                    <text
+                      x={0}
+                      y={0}
+                      textAnchor="middle"
+                      fontSize="12"
+                      fontWeight="600"
+                      fill="#c84b38"
+                      className={artStyles.floatFx}
+                    >
+                      {fx.text}
+                    </text>
+                  </g>
                 ))}
               </g>
             </svg>
