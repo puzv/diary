@@ -4,7 +4,7 @@ import {
   NOOK_ITEM_COPY,
   NOOK_SURFACE_COPY,
 } from "../copy/hachimi.ts";
-import { NOOK_ITEM_SPRITES } from "./sprite-manifest.ts";
+import { CAT_TEMPLATE_SPRITES, type CatSpriteSpec, NOOK_ITEM_SPRITES } from "./sprite-manifest.ts";
 
 export type WallpaperId = "wall_plaster" | "wall_sage";
 export type FlooringId = "floor_oak" | "floor_walnut";
@@ -52,6 +52,7 @@ export type RoamingCatSpec = {
   hasWaxSeal?: boolean;
   natureLabel: string;
   spriteUrl?: string;
+  sprites?: CatSpriteSpec;
 };
 
 export const PREVIEW_RESIDENT_CAT: RoamingCatSpec = {
@@ -63,6 +64,13 @@ export const PREVIEW_RESIDENT_CAT: RoamingCatSpec = {
   rarity: "R",
   craft: "paper",
   natureLabel: NOOK_DEFAULTS_COPY.previewCatNatureLabel,
+  get spriteUrl() {
+    const spec = CAT_TEMPLATE_SPRITES.journal_nuomi;
+    return spec?.poses?.sit ?? spec?.spriteUrl;
+  },
+  get sprites() {
+    return CAT_TEMPLATE_SPRITES.journal_nuomi;
+  },
 };
 
 export type NookPlacedItem = {

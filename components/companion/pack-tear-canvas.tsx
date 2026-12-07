@@ -3,9 +3,11 @@
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { isMotionEnabled } from "@/components/moments/spring";
 import type { CatCraft } from "@/lib/nook-catalog";
 import { playFoilTearSnap, playFoilTearTick, unlockGachaAudio } from "./gacha-sound";
 import styles from "./gacha-stage.module.css";
+import { NookBoosterPackSvg } from "./nook-cat-art";
 import {
   CRAFT_RGB,
   TEAR_V,
@@ -19,16 +21,26 @@ import {
 type PackTearCanvasProps = {
   craft: CatCraft;
   muted: boolean;
+  /** `"tear"` (default) = interactive foil tearing stage; `"showcase"` = 360° inspectable 3D foil pack on the Pack Altar. */
+  mode?: "tear" | "showcase";
+  canTriggerOpen?: boolean;
+  showcaseClassName?: string;
   onDetachStart?: () => void;
-  onTearComplete: () => void;
+  onTearComplete?: () => void;
+  onShowcaseClick?: () => void;
 };
 
 export function PackTearCanvas({
   craft,
   muted,
+  mode = "tear",
+  canTriggerOpen = false,
+  showcaseClassName,
   onDetachStart,
   onTearComplete,
+  onShowcaseClick,
 }: PackTearCanvasProps) {
+  const isShowcase = mode === "showcase";
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const handleRef = useRef<HTMLDivElement | null>(null);
@@ -40,8 +52,10 @@ export function PackTearCanvas({
 
   const mutedRef = useRef(muted);
   const craftRef = useRef(craft);
+  const isShowcaseRef = useRef(isShowcase);
   const onDetachRef = useRef(onDetachStart);
   const onCompleteRef = useRef(onTearComplete);
+  const onShowcaseClickRef = useRef(onShowcaseClick);
 
   useEffect(() => {
     mutedRef.current = muted;
@@ -50,11 +64,17 @@ export function PackTearCanvas({
     craftRef.current = craft;
   }, [craft]);
   useEffect(() => {
+    isShowcaseRef.current = isShowcase;
+  }, [isShowcase]);
+  useEffect(() => {
     onDetachRef.current = onDetachStart;
   }, [onDetachStart]);
   useEffect(() => {
     onCompleteRef.current = onTearComplete;
   }, [onTearComplete]);
+  useEffect(() => {
+    onShowcaseClickRef.current = onShowcaseClick;
+  }, [onShowcaseClick]);
 
   const simRef = useRef({
     rotX: 0.08,
@@ -69,6 +89,7 @@ export function PackTearCanvas({
     dragMode: null as "tear" | "rotate" | null,
     dragStartX: 0,
     dragStartY: 0,
+    dragMoved: false,
     baseRotX: 0.08,
     baseRotY: -0.22,
   });
@@ -91,7 +112,7 @@ export function PackTearCanvas({
     playFoilTearSnap(mutedRef.current);
     onDetachRef.current?.();
     scheduleTimer(() => {
-      onCompleteRef.current();
+      onCompleteRef.current?.();
     }, 640);
   }, [scheduleTimer]);
 
@@ -127,10 +148,15 @@ export function PackTearCanvas({
       s.rotY += (s.targetRotY - s.rotY) * 0.14;
       s.tearP += (s.targetTearP - s.tearP) * 0.24;
 
-      const idleY = s.dragMode ? 0 : Math.sin(tSec * 2.1) * 0.035;
-      const idleRY = s.dragMode ? 0 : Math.sin(tSec * 1.15) * 0.06;
+      const motionOn = isMotionEnabled();
+      const idleY = !motionOn || s.dragMode ? 0 : Math.sin(tSec * 2.1) * 0.035;
+      const idleRY =
+        !motionOn || s.dragMode
+          ? 0
+          : Math.sin(tSec * (isShowcaseRef.current ? 0.95 : 1.15)) *
+            (isShowcaseRef.current ? 0.14 : 0.06);
 
-      let bodyTy = idleY - 0.12;
+      let bodyTy = idleY - (isShowcaseRef.current ? 0.02 : 0.12);
       let bodyAlpha = 1.0;
       let capExtraX = 0;
       let capExtraY = 0;
@@ -327,13 +353,28 @@ export function PackTearCanvas({
       } else if (s.dragMode === "rotate") {
         const dx = e.clientX - s.dragStartX;
         const dy = e.clientY - s.dragStartY;
-        s.targetRotY = Math.max(-0.98, Math.min(0.98, s.baseRotY + dx * 0.009));
-        s.targetRotX = Math.max(-0.46, Math.min(0.46, s.baseRotX + dy * 0.007));
+        if (Math.hypot(dx, dy) > 6) {
+          s.dragMoved = true;
+        }
+        if (isShowcaseRef.current) {
+          s.targetRotY = s.baseRotY + dx * 0.011;
+          s.targetRotX = Math.max(-0.55, Math.min(0.55, s.baseRotX + dy * 0.008));
+        } else {
+          s.targetRotY = Math.max(-0.98, Math.min(0.98, s.baseRotY + dx * 0.009));
+          s.targetRotX = Math.max(-0.46, Math.min(0.46, s.baseRotX + dy * 0.007));
+        }
       }
     };
 
     const onPointerUp = () => {
-      simRef.current.dragMode = null;
+      const s = simRef.current;
+      const wasShowcaseRotate = isShowcaseRef.current && s.dragMode === "rotate";
+      const didMove = s.dragMoved;
+      s.dragMode = null;
+      s.dragMoved = false;
+      if (wasShowcaseRotate && !didMove) {
+        onShowcaseClickRef.current?.();
+      }
     };
 
     window.addEventListener("pointermove", onPointerMove);
@@ -364,10 +405,13 @@ export function PackTearCanvas({
 
     s.dragStartX = e.clientX;
     s.dragStartY = e.clientY;
+    s.dragMoved = false;
     s.baseRotX = s.targetRotX;
     s.baseRotY = s.targetRotY;
 
-    if (relY <= 0.34) {
+    if (isShowcase) {
+      s.dragMode = "rotate";
+    } else if (relY <= 0.34) {
       s.dragMode = "tear";
       s.targetRotX = 0.14;
       s.targetRotY = -0.1;
@@ -406,7 +450,39 @@ export function PackTearCanvas({
     stepSweep();
   }
 
+  function handleShowcaseHoverMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (!isShowcase || e.pointerType === "touch" || !isMotionEnabled()) return;
+    const s = simRef.current;
+    if (s.dragMode || !wrapRef.current) return;
+    const rect = wrapRef.current.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
+    const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
+    s.targetRotY = -0.18 + nx * 0.42;
+    s.targetRotX = 0.06 + ny * 0.22;
+  }
+
+  function handleShowcaseHoverLeave() {
+    if (!isShowcase) return;
+    const s = simRef.current;
+    if (s.dragMode) return;
+    s.targetRotX = 0.08;
+    s.targetRotY = -0.22;
+  }
+
   if (webglUnavailable) {
+    if (isShowcase) {
+      return (
+        <button
+          type="button"
+          className={showcaseClassName}
+          style={{ border: 0, background: "transparent", cursor: canTriggerOpen ? "pointer" : "default" }}
+          onClick={() => onShowcaseClick?.()}
+          aria-label="哈基米伴读猫包"
+        >
+          <NookBoosterPackSvg />
+        </button>
+      );
+    }
     return (
       <div className={styles.packStage}>
         <div className={styles.fallbackPackBox}>
@@ -429,6 +505,33 @@ export function PackTearCanvas({
             直接拆开 ✨
           </button>
         </div>
+      </div>
+    );
+  }
+
+  if (isShowcase) {
+    return (
+      <div
+        ref={wrapRef}
+        className={showcaseClassName ?? styles.packCanvasWrap}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handleShowcaseHoverMove}
+        onPointerLeave={handleShowcaseHoverLeave}
+        role={canTriggerOpen ? "button" : undefined}
+        tabIndex={canTriggerOpen ? 0 : undefined}
+        aria-label={
+          canTriggerOpen
+            ? "3D 哈基米伴读猫包（拖拽可 360° 翻转，轻点撕封拆包）"
+            : "3D 哈基米伴读猫包（拖拽可 360° 翻转赏玩）"
+        }
+        onKeyDown={(e) => {
+          if (canTriggerOpen && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            onShowcaseClick?.();
+          }
+        }}
+      >
+        <canvas ref={canvasRef} className={styles.packCanvas} />
       </div>
     );
   }

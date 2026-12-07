@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 
 import { EditorDraft } from "../components/editor-draft.ts";
@@ -42,8 +44,10 @@ import {
   CAT_CARD_POOL,
   CAT_PROMOTION_TIERS,
   CAT_TEMPLATE_SPRITES,
+  DEFAULT_CAT_POSE_BOXES,
   NOOK_ITEM_SPRITES,
   NookCatalog,
+  PREVIEW_RESIDENT_CAT,
   STUDY_DAILY_FEED_LIMIT,
   STUDY_FEED_COOLDOWN_MS,
   bankCafeTipJar,
@@ -70,6 +74,7 @@ import {
   getNextPromotionSpec,
   getStudyFeedAvailability,
   getUnlockedCafeRecipes,
+  hasStudyCatSprites,
   isFloorPointBlockedForCat,
   normalizeCafeState,
   normalizeCompanionLetters,
@@ -542,6 +547,32 @@ describe("Stage 3 promotion ladder, study feeding caps, isolated cafe & letters"
       assert.ok(CAT_BINDER_COPY.templates[code]?.defaultName.trim().length > 0, `missing cat copy for ${code}`);
       assert.ok(CAT_BINDER_COPY.templates[code]?.quote.trim().length > 0, `missing cat quote for ${code}`);
       assert.ok(code in CAT_TEMPLATE_SPRITES, `missing sprite slot for ${code}`);
+      if (tpl.artStyle === "pixel") {
+        assert.equal(CAT_TEMPLATE_SPRITES[code]?.pixelated, true, `expected pixelated flag for ${code}`);
+      }
+    }
+
+    const poseKeys = ["sit", "happy", "sleep", "walk1", "walk2", "eat", "play"] as const;
+    for (const poseKey of poseKeys) {
+      const box = DEFAULT_CAT_POSE_BOXES[poseKey];
+      assert.ok(box && box.width > 0 && box.height > 0, `invalid default pose box for ${poseKey}`);
+    }
+    assert.equal(hasStudyCatSprites(undefined), false);
+    assert.equal(hasStudyCatSprites({ poses: { sit: "/nook/cats/journal_nuomi/sit.webp" } }), true);
+    assert.equal(PREVIEW_RESIDENT_CAT.sprites, CAT_TEMPLATE_SPRITES.journal_nuomi);
+
+    // Every configured cat WebP URL in CAT_TEMPLATE_SPRITES must exist on disk with valid WebP header
+    const publicRoot = path.resolve(process.cwd(), "public");
+    for (const [code, spec] of Object.entries(CAT_TEMPLATE_SPRITES)) {
+      const urls = [spec.spriteUrl, spec.cardUrl, ...Object.values(spec.poses ?? {})].filter(
+        (u): u is string => Boolean(u),
+      );
+      for (const relUrl of urls) {
+        const diskPath = path.join(publicRoot, relUrl.replace(/^\/+/, ""));
+        assert.equal(fs.existsSync(diskPath), true, `missing cat sprite file on disk: ${code} -> ${relUrl}`);
+        const header = fs.readFileSync(diskPath).subarray(0, 12);
+        assert.equal(matchesImageMagicBytes(header, "image/webp"), true, `invalid WebP header: ${relUrl}`);
+      }
     }
   });
 

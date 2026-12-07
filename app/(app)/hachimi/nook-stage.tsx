@@ -538,6 +538,8 @@ export function NookStage({
                           craft={entry.cat.craft ?? tpl.craft}
                           showTeaser={Boolean(vis?.teaserActive)}
                           spriteUrl={entry.cat.spriteUrl}
+                          sprites={entry.cat.sprites}
+                          isDark={isDark}
                           phaseSeed={entry.cat.id}
                           reactionPulse={vis?.reactionPulse ?? null}
                         />

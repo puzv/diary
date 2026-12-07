@@ -519,6 +519,7 @@ export function normalizeStudyCatIds(
 }
 
 export function toRoamingCatSpec(cat: OwnedCompanionCat): RoamingCatSpec {
+  const spriteSpec = CAT_TEMPLATE_SPRITES[cat.templateCode];
   return {
     id: cat.id,
     templateCode: cat.templateCode,
@@ -529,6 +530,7 @@ export function toRoamingCatSpec(cat: OwnedCompanionCat): RoamingCatSpec {
     craft: cat.craft,
     hasWaxSeal: cat.hasWaxSeal,
     natureLabel: cat.natureLabel,
-    spriteUrl: CAT_TEMPLATE_SPRITES[cat.templateCode]?.spriteUrl,
+    spriteUrl: spriteSpec?.poses?.sit ?? spriteSpec?.spriteUrl,
+    sprites: spriteSpec,
   };
 }

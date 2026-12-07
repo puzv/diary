@@ -51,6 +51,8 @@ export function buildDevSandboxSnapshot(today: string, nowMs: number): HachimiSa
   const nuomiTpl = getCatTemplate("journal_nuomi");
   const mantouTpl = getCatTemplate("pixel_mantou");
   const yunduoTpl = getCatTemplate("collage_yunduo");
+  const meiqiuTpl = getCatTemplate("pixel_meiqiu");
+  const hupoTpl = getCatTemplate("collage_hupo");
 
   const cats: OwnedCompanionCat[] = [
     {
@@ -109,6 +111,36 @@ export function buildDevSandboxSnapshot(today: string, nowMs: number): HachimiSa
       natureLabel: yunduoTpl.natureLabel,
       favoriteFood: yunduoTpl.favoriteFood,
       solarTerm: "立冬",
+      copies: 1,
+      affection: 300,
+      createdAt: new Date(nowMs).toISOString(),
+    },
+    {
+      id: "sandbox-cat-meiqiu",
+      templateCode: meiqiuTpl.templateCode,
+      name: meiqiuTpl.defaultName,
+      artStyle: meiqiuTpl.artStyle,
+      rarity: "SSR",
+      craft: "holo",
+      hasWaxSeal: false,
+      natureLabel: meiqiuTpl.natureLabel,
+      favoriteFood: meiqiuTpl.favoriteFood,
+      solarTerm: "霜降",
+      copies: 1,
+      affection: 300,
+      createdAt: new Date(nowMs).toISOString(),
+    },
+    {
+      id: "sandbox-cat-hupo",
+      templateCode: hupoTpl.templateCode,
+      name: hupoTpl.defaultName,
+      artStyle: hupoTpl.artStyle,
+      rarity: "UR",
+      craft: "gold",
+      hasWaxSeal: true,
+      natureLabel: hupoTpl.natureLabel,
+      favoriteFood: hupoTpl.favoriteFood,
+      solarTerm: "秋分",
       copies: 1,
       affection: 300,
       createdAt: new Date(nowMs).toISOString(),

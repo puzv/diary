@@ -321,7 +321,12 @@
 }
 
 .cardEdgeAura[data-craft="paper"] {
-  background: radial-gradient(circle, rgba(255, 240, 200, 0.7), transparent 70%);
+  background: radial-gradient(
+    circle,
+    rgba(214, 152, 98, 0.56),
+    rgba(246, 224, 194, 0.32) 48%,
+    transparent 72%
+  );
 }
 
 .cardEdgeAura[data-craft="silver"] {
@@ -329,7 +334,15 @@
 }
 
 .cardEdgeAura[data-craft="holo"] {
-  background: conic-gradient(from 0deg, #ff7eb3, #ffd166, #7bf1a8, #70d6ff, #b388ff, #ff7eb3);
+  background: conic-gradient(
+    from 36deg,
+    rgba(45, 212, 191, 0.72),
+    rgba(167, 139, 250, 0.68),
+    rgba(244, 182, 206, 0.58),
+    rgba(204, 251, 241, 0.78),
+    rgba(56, 189, 248, 0.7),
+    rgba(45, 212, 191, 0.72)
+  );
 }
 
 .cardEdgeAura[data-craft="gold"] {
@@ -555,11 +568,32 @@
 }
 
 .holoCard[data-craft="paper"] .cardMask {
-  background: linear-gradient(160deg, #fcf8f0 0%, #f1e6d2 100%);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(148, 102, 62, 0.032) 0 1px,
+      transparent 1px 4px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 252, 244, 0.34) 0 1px,
+      rgba(138, 94, 56, 0.03) 1px 4px
+    ),
+    linear-gradient(
+      142deg,
+      #fbf6ec 0%,
+      #f3e6d1 32%,
+      #fdf9f2 50%,
+      #e9d6b8 72%,
+      #f6ecda 100%
+    );
+  background-size: 100% 100%, 100% 100%, 220% 220%;
+  background-position: 0 0, 0 0, var(--bx, 50%) var(--by, 50%);
   box-shadow:
-    inset 0 0 0 1.5px #cfa97e,
-    inset 0 0 0 4.5px #fbf6ec,
-    inset 0 0 0 5.5px rgba(176, 128, 76, 0.4);
+    inset 0 0 0 1.5px #c58856,
+    inset 0 0 0 4.5px #fbf7ee,
+    inset 0 0 0 5.8px rgba(154, 96, 50, 0.46),
+    inset 0 1px 0 6px rgba(255, 253, 248, 0.85);
 }
 
 .holoCard[data-craft="silver"] .cardMask {
@@ -585,10 +619,29 @@
 }
 
 .holoCard[data-craft="holo"] .cardMask {
-  background: linear-gradient(135deg, #f8f0ff 0%, #e1f4ff 35%, #fff0f7 70%, #eef2ff 100%);
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgba(204, 251, 241, 0.08) 0 1px,
+      rgba(10, 17, 29, 0.14) 1px 3px
+    ),
+    linear-gradient(
+      132deg,
+      #0c1421 0%,
+      #162a3d 17%,
+      #2d596b 30%,
+      #d7f9f3 41%,
+      #7c5aa8 53%,
+      #142034 69%,
+      #6ad1cb 84%,
+      #0c1421 100%
+    );
+  background-size: 100% 100%, 250% 250%;
+  background-position: 0 0, var(--bx, 50%) var(--by, 50%);
   box-shadow:
-    inset 0 0 0 2px rgba(255, 255, 255, 0.92),
-    inset 0 0 0 5px rgba(129, 140, 248, 0.34);
+    inset 0 0 0 1.5px rgba(224, 252, 248, 0.9),
+    inset 0 0 0 4.5px rgba(9, 16, 28, 0.9),
+    inset 0 0 0 6.5px rgba(134, 239, 224, 0.7);
 }
 
 .holoCard[data-craft="gold"] .cardMask {
@@ -630,12 +683,25 @@
 }
 
 .holoCard[data-craft="paper"] .artWindow {
-  border-color: rgba(176, 128, 76, 0.42);
+  background: #f5ecdc;
+  border: 1.5px solid rgba(177, 114, 65, 0.66);
+  box-shadow:
+    inset 0 2.5px 7px rgba(96, 62, 34, 0.22),
+    inset 0 0 0 2px rgba(255, 251, 243, 0.65),
+    0 1px 0 rgba(255, 252, 245, 0.9);
 }
 
 .holoCard[data-craft="silver"] .artWindow {
   border-color: rgba(226, 232, 240, 0.72);
   box-shadow: inset 0 0 0 1px rgba(30, 41, 59, 0.45);
+}
+
+.holoCard[data-craft="holo"] .artWindow {
+  background: #0f1928;
+  border-color: rgba(186, 246, 238, 0.8);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(8, 14, 25, 0.82),
+    0 0 12px rgba(94, 234, 212, 0.16);
 }
 
 .holoCard[data-craft="gold"] .artWindow {
@@ -649,11 +715,16 @@
   will-change: transform;
 }
 
-.parallaxPlane svg {
+.parallaxPlane svg,
+.parallaxPlane img {
   display: block;
   width: 100%;
   height: 100%;
   max-width: none;
+}
+
+.parallaxPlane img {
+  object-fit: contain;
 }
 
 .planeBg {
@@ -680,6 +751,70 @@
   max-width: none;
   transform: translate3d(calc(var(--nx, 0) * -4px), calc(var(--ny, 0) * -4px), 0);
   opacity: 0;
+}
+
+.holoCard[data-craft="paper"] .planeEtch {
+  opacity: 0.88;
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 252, 244, 0.5) 0 1px,
+      rgba(148, 102, 62, 0.11) 1px 2.2px,
+      transparent 2.2px 11px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 252, 244, 0.42) 0 1px,
+      rgba(148, 102, 62, 0.09) 1px 2.2px,
+      transparent 2.2px 11px
+    ),
+    linear-gradient(
+      125deg,
+      rgba(168, 112, 66, 0.08) 0%,
+      rgba(255, 248, 234, 0.56) 44%,
+      rgba(196, 134, 82, 0.22) 56%,
+      rgba(146, 98, 58, 0.08) 100%
+    );
+  background-size: 100% 100%, 100% 100%, 240% 240%;
+  background-position: center, center, var(--bx, 50%) var(--by, 50%);
+  mix-blend-mode: soft-light;
+}
+
+.holoCard[data-craft="holo"] .planeEtch {
+  opacity: 1;
+  background-image:
+    repeating-radial-gradient(
+      circle at 50% 112%,
+      rgba(204, 251, 241, 0.44) 0 1px,
+      rgba(12, 24, 42, 0.36) 1px 2.8px,
+      transparent 2.8px 9px
+    ),
+    repeating-linear-gradient(
+      60deg,
+      rgba(196, 181, 253, 0.34) 0 1px,
+      rgba(10, 18, 32, 0.24) 1px 2.4px,
+      transparent 2.4px 10px
+    ),
+    repeating-linear-gradient(
+      -60deg,
+      rgba(153, 246, 228, 0.32) 0 1px,
+      rgba(10, 18, 32, 0.22) 1px 2.4px,
+      transparent 2.4px 10px
+    ),
+    linear-gradient(
+      120deg,
+      rgba(12, 24, 42, 0.62) 0%,
+      rgba(94, 234, 212, 0.72) 28%,
+      rgba(240, 253, 250, 0.96) 42%,
+      rgba(192, 132, 252, 0.76) 56%,
+      rgba(249, 168, 212, 0.58) 70%,
+      rgba(15, 28, 48, 0.65) 100%
+    );
+  background-size: 100% 100%, 100% 100%, 100% 100%, 270% 270%;
+  background-position: center, center, center, var(--bx, 50%) var(--by, 50%);
+  background-blend-mode: overlay, overlay, overlay, normal;
+  mix-blend-mode: color-dodge;
+  filter: contrast(1.36) brightness(0.75);
 }
 
 .holoCard[data-craft="gold"] .planeEtch {
@@ -757,7 +892,9 @@
   display: none;
 }
 
+.holoCard[data-craft="paper"] .cornerFiligree,
 .holoCard[data-craft="gold"] .cornerFiligree,
+.holoCard[data-craft="holo"] .cornerFiligree,
 .holoCard[data-craft="silver"] .cornerFiligree {
   display: block;
 }
@@ -785,9 +922,25 @@
   border-left: 2.5px solid rgba(200, 75, 56, 0.48);
 }
 
+.holoCard[data-craft="paper"] .cardPlaque {
+  background: linear-gradient(172deg, rgba(253, 249, 241, 0.98), rgba(243, 232, 213, 0.96));
+  border-color: rgba(177, 114, 65, 0.48);
+  border-top: 2px solid #c58452;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 248, 0.92),
+    inset 0 -1px 2px rgba(128, 82, 44, 0.14);
+}
+
 .holoCard[data-craft="silver"] .cardPlaque {
   background: linear-gradient(170deg, rgba(248, 250, 252, 0.96), rgba(226, 232, 240, 0.94));
   border-color: rgba(71, 85, 105, 0.42);
+}
+
+.holoCard[data-craft="holo"] .cardPlaque {
+  background: linear-gradient(168deg, rgba(16, 26, 42, 0.96), rgba(10, 16, 28, 0.98));
+  border-color: rgba(153, 246, 228, 0.56);
+  box-shadow: inset 0 1px 0 rgba(224, 252, 248, 0.3);
+  color: #edf9fa;
 }
 
 .holoCard[data-craft="gold"] .cardPlaque {
@@ -806,6 +959,19 @@
 .plaqueName {
   font: 700 15.5px/1.2 var(--m-serif);
   color: #1c1915;
+}
+
+.holoCard[data-craft="paper"] .plaqueName {
+  color: #462c18;
+}
+
+.holoCard[data-craft="holo"] .plaqueName {
+  background: linear-gradient(125deg, #99f6e4 0%, #f8fafc 32%, #d8b4fe 62%, #fbcfe8 82%, #a5f3fc 100%);
+  background-size: 220% 220%;
+  background-position: var(--bx, 50%) var(--by, 50%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .holoCard[data-craft="gold"] .plaqueName {
@@ -844,8 +1010,9 @@
 }
 
 .rarityPill[data-rarity="R"] {
-  background: linear-gradient(135deg, #f3e5cb, #e6cfa8);
-  color: #684927;
+  background: linear-gradient(135deg, #f4dfc2, #d8a776 54%, #ead0a9);
+  color: #4c2b12;
+  border: 1px solid rgba(154, 96, 48, 0.36);
 }
 
 .rarityPill[data-rarity="SR"] {
@@ -854,8 +1021,10 @@
 }
 
 .rarityPill[data-rarity="SSR"] {
-  background: linear-gradient(120deg, #ffe0eb, #dff4ff, #e5dcff);
-  color: #5b3b8c;
+  background: linear-gradient(125deg, #13283d, #2b6b7a 42%, #7d59a8 74%, #3c8e99);
+  color: #f2fffe;
+  border: 1px solid rgba(178, 245, 234, 0.56);
+  text-shadow: 0 1px 2px rgba(6, 12, 22, 0.62);
 }
 
 .rarityPill[data-rarity="UR"] {
@@ -882,6 +1051,26 @@
   line-height: 1.4;
   color: #3f3830;
   font-style: italic;
+}
+
+.holoCard[data-craft="paper"] .plaqueTraits {
+  color: #7c5638;
+}
+
+.holoCard[data-craft="paper"] .styleChip {
+  color: #8f5c35;
+}
+
+.holoCard[data-craft="holo"] .plaqueTraits {
+  color: #a5cad9;
+}
+
+.holoCard[data-craft="holo"] .plaqueQuote {
+  color: #e6f4f6;
+}
+
+.holoCard[data-craft="holo"] .styleChip {
+  color: #99e6dc;
 }
 
 .holoCard[data-craft="gold"] .plaqueTraits {
@@ -930,12 +1119,20 @@
 
 .holoCard[data-craft="paper"] .shaderFoil {
   z-index: 6;
-  opacity: 0.34;
-  background-image:
-    radial-gradient(rgba(120, 96, 68, 0.14) 0.7px, transparent 0.7px),
-    radial-gradient(rgba(120, 96, 68, 0.09) 0.7px, transparent 0.7px);
-  background-size: 9px 9px;
-  background-position: 0 0, 4.5px 4.5px;
+  background:
+    radial-gradient(rgba(136, 88, 48, 0.14) 0.65px, transparent 0.65px),
+    linear-gradient(
+      122deg,
+      transparent 20%,
+      rgba(197, 132, 82, 0.18) 38%,
+      rgba(255, 248, 236, 0.62) 48%,
+      rgba(185, 118, 68, 0.22) 56%,
+      transparent 74%
+    );
+  background-size: 7px 7px, 250% 250%;
+  background-position: 0 0, var(--bx, 50%) var(--by, 50%);
+  mix-blend-mode: soft-light;
+  opacity: calc(0.42 + var(--active, 0) * 0.44);
 }
 
 .holoCard[data-craft="paper"] .shaderGlitterA,
@@ -945,7 +1142,12 @@
 
 .holoCard[data-craft="paper"] .shaderGlare {
   z-index: 9;
-  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 250, 238, 0.48), transparent 58%);
+  background: radial-gradient(
+    circle at var(--gx, 50%) var(--gy, 50%),
+    rgba(255, 250, 238, 0.58) 0%,
+    rgba(218, 162, 112, 0.16) 32%,
+    transparent 62%
+  );
   mix-blend-mode: soft-light;
 }
 
@@ -997,40 +1199,50 @@
 
 .holoCard[data-craft="holo"] .shaderFoil {
   z-index: 6;
-  background: repeating-linear-gradient(
-    115deg,
-    #ff7eb3 0%,
-    #ffd166 13%,
-    #7bf1a8 26%,
-    #70d6ff 39%,
-    #b388ff 52%,
-    #ff7eb3 65%
+  background: linear-gradient(
+    122deg,
+    rgba(10, 18, 32, 0.45) 0%,
+    rgba(45, 212, 191, 0.24) 24%,
+    rgba(153, 246, 228, 0.68) 38%,
+    rgba(248, 255, 254, 0.94) 45%,
+    rgba(192, 132, 252, 0.66) 53%,
+    rgba(244, 182, 206, 0.42) 63%,
+    rgba(12, 22, 38, 0.44) 78%,
+    rgba(94, 234, 212, 0.34) 100%
   );
-  background-size: 290% 290%;
+  background-size: 270% 270%;
   background-position: var(--bx, 50%) var(--by, 50%);
   mix-blend-mode: color-dodge;
-  filter: brightness(0.86) contrast(1.35);
-  opacity: calc(0.24 + var(--active, 0) * 0.56);
+  filter: brightness(0.76) contrast(1.42) saturate(1.26);
+  opacity: calc(0.32 + var(--active, 0) * 0.56);
 }
 
 .holoCard[data-craft="holo"] .shaderGlitterA {
   z-index: 7;
-  background: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.16) 0 1px, transparent 1px 4px);
-  mix-blend-mode: overlay;
-  opacity: calc(0.32 + var(--active, 0) * 0.45);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='118' height='118' viewBox='0 0 118 118'%3E%3Cg fill='%23ccfbf1'%3E%3Cpath d='M22 16l1.5 5 5 1.5-5 1.5-1.5 5-1.5-5-5-1.5 5-1.5Z' opacity='.92'/%3E%3Cpath d='M86 34l1.2 4 4 1.2-4 1.2-1.2 4-1.2-4-4-1.2 4-1.2Z' fill='%23e9d5ff' opacity='.88'/%3E%3Cpath d='M44 82l1.4 4.6 4.6 1.4-4.6 1.4-1.4 4.6-1.4-4.6-4.6-1.4 4.6-1.4Z' fill='%23ffffff' opacity='.86'/%3E%3Ccircle cx='62' cy='22' r='1.3' fill='%2399f6e4'/%3E%3Ccircle cx='100' cy='80' r='1.4' fill='%23f5d0fe'/%3E%3Ccircle cx='16' cy='66' r='1.2' fill='%23e0f2fe'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 118px 118px;
+  background-position: calc(50% + var(--nx, 0) * 15px) calc(50% + var(--ny, 0) * 15px);
+  mix-blend-mode: screen;
+  opacity: calc(0.38 + var(--active, 0) * 0.58);
 }
 
 .holoCard[data-craft="holo"] .shaderGlitterB {
-  opacity: 0;
+  z-index: 8;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='142' height='142' viewBox='0 0 142 142'%3E%3Cg fill='%23d8b4fe'%3E%3Ccircle cx='28' cy='42' r='1.4' fill='%2399f6e4'/%3E%3Ccircle cx='98' cy='20' r='1.3' fill='%23fbcfe8'/%3E%3Ccircle cx='118' cy='74' r='1.5' fill='%23a5f3fc'/%3E%3Ccircle cx='50' cy='116' r='1.3' fill='%23e9d5ff'/%3E%3Cpath d='M78 72l1.1 3.6 3.6 1.1-3.6 1.1-1.1 3.6-1.1-3.6-3.6-1.1 3.6-1.1Z' fill='%23ccfbf1'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 142px 142px;
+  background-position: calc(50% - var(--nx, 0) * 19px) calc(50% - var(--ny, 0) * 19px);
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.34 + var(--active, 0) * 0.58);
 }
 
 .holoCard[data-craft="holo"] .shaderGlare {
   z-index: 9;
   background: radial-gradient(
     circle at var(--gx, 50%) var(--gy, 50%),
-    rgba(255, 255, 255, 0.84) 0%,
-    rgba(255, 255, 255, 0.34) 24%,
-    transparent 62%
+    rgba(248, 255, 254, 0.88) 0%,
+    rgba(153, 246, 228, 0.28) 24%,
+    rgba(192, 132, 252, 0.16) 48%,
+    transparent 68%
   );
   mix-blend-mode: overlay;
 }
