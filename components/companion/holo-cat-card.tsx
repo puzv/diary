@@ -3,10 +3,17 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import {
+  CAT_PROMOTION_TIERS,
   CAT_STYLE_META,
   type CatCraft,
   type OwnedCompanionCat,
+  canPromoteCat,
+  canRenameCat,
+  getCatCraftDisplayLabel,
   getCatTemplate,
+  getCatTierIndex,
+  getCatTierMeta,
+  getNextPromotionSpec,
 } from "@/lib/nook-catalog";
 import { GachaCardArtPlanes } from "./gacha-card-art";
 import {
@@ -36,6 +43,15 @@ export type GachaRevealModalProps = {
   nextPullLabel: string;
   pullBusy?: boolean;
   equipBusy?: boolean;
+  /** Stage 3 unified inspect + on-demand promotion & rename props */
+  initialPromoteOpen?: boolean;
+  fish?: number;
+  catLocation?: "study" | "cafe" | "rest";
+  promoteBusy?: boolean;
+  renameBusy?: boolean;
+  onPromote?: (catId: string) => Promise<OwnedCompanionCat | null>;
+  onRename?: (catId: string, nextName: string) => Promise<boolean>;
+  onDispatchCafe?: (catId: string) => void;
   onClose: () => void;
   onCollectAndClose: () => void;
   onEquip: (catId: string) => void;
@@ -52,6 +68,14 @@ export function GachaRevealModal({
   nextPullLabel,
   pullBusy = false,
   equipBusy = false,
+  initialPromoteOpen = false,
+  fish = 0,
+  catLocation,
+  promoteBusy = false,
+  renameBusy = false,
+  onPromote,
+  onRename,
+  onDispatchCafe,
   onClose,
   onCollectAndClose,
   onEquip,
@@ -59,12 +83,22 @@ export function GachaRevealModal({
 }: GachaRevealModalProps) {
   const template = getCatTemplate(cat.templateCode);
   const styleMeta = CAT_STYLE_META[cat.artStyle] ?? CAT_STYLE_META.journal;
+  const tierIdx = getCatTierIndex(cat.rarity, cat.hasWaxSeal);
+  const tierMeta = getCatTierMeta(cat);
+  const nextPromo = getNextPromotionSpec(cat);
+  const readyToPromote = canPromoteCat(cat, fish);
+  const renameUnlocked = canRenameCat(cat);
+  const craftLabel = getCatCraftDisplayLabel(cat.rarity, cat.craft, cat.hasWaxSeal);
 
   const [muted, setMuted] = useState<boolean>(() => readGachaMuted());
   const [phase, setPhase] = useState<"tear" | "card">(mode === "tear" ? "tear" : "card");
   const [detaching, setDetaching] = useState(false);
   const [cardFace, setCardFace] = useState<"back" | "front">(mode === "tear" ? "back" : "front");
   const [flipFlash, setFlipFlash] = useState(false);
+  const [promoteOpen, setPromoteOpen] = useState(mode === "inspect" && initialPromoteOpen);
+  const [flippingPromo, setFlippingPromo] = useState(false);
+  const [renameDraft, setRenameDraft] = useState<string | null>(null);
+  const effectiveRenameDraft = renameDraft ?? cat.name;
 
   const cardWrapRef = useRef<HTMLDivElement | null>(null);
   const tiltRigRef = useRef<HTMLDivElement | null>(null);
@@ -123,11 +157,43 @@ export function GachaRevealModal({
   }
 
   function handleFlipToFront() {
-    if (cardFace === "front") return;
+    if (cardFace === "front" || flippingPromo) return;
     unlockGachaAudio(muted);
     setCardFace("front");
     setFlipFlash(true);
     playCardFlipChime(cat.craft, muted);
+  }
+
+  async function handleRunPromotion() {
+    if (!onPromote || !readyToPromote || promoteBusy || flippingPromo) return;
+    unlockGachaAudio(muted);
+    setFlippingPromo(true);
+    setFlipFlash(false);
+    setCardFace("back");
+
+    const minDelay = new Promise<void>((resolve) => {
+      window.setTimeout(resolve, 340);
+    });
+    const [updated] = await Promise.all([onPromote(cat.id), minDelay]);
+
+    setCardFace("front");
+    if (updated) {
+      playCardFlipChime(updated.craft, muted);
+      setFlipFlash(true);
+      window.setTimeout(() => setFlipFlash(false), 880);
+    }
+    setFlippingPromo(false);
+  }
+
+  async function handleSaveRename(e: React.FormEvent) {
+    e.preventDefault();
+    if (!onRename || !renameUnlocked || renameBusy) return;
+    const trimmed = effectiveRenameDraft.trim();
+    if (!trimmed || trimmed === cat.name) return;
+    const ok = await onRename(cat.id, trimmed);
+    if (ok) {
+      setRenameDraft(null);
+    }
   }
 
   const hintText =
@@ -135,9 +201,18 @@ export function GachaRevealModal({
       ? detaching
         ? "封口已拆开，小猫正在探头…"
         : "沿顶部虚线向右划开猫包 · 拖动袋身可翻转查看"
-      : cardFace === "back"
-        ? "轻点猫卡翻面，看看今天结缘了哪只小猫 ✨"
-        : FRONT_CRAFT_HINTS[cat.craft] ?? FRONT_CRAFT_HINTS.paper;
+      : flippingPromo
+        ? "匠人装裱升阶中，即将揭晓全新卡面 ✨"
+        : cardFace === "back"
+          ? "轻点猫卡翻面，看看今天结缘了哪只小猫 ✨"
+          : cat.hasWaxSeal
+            ? "传世满阶 · 24K 鎏金浮雕与朱砂金边知己火漆章"
+            : FRONT_CRAFT_HINTS[cat.craft] ?? FRONT_CRAFT_HINTS.paper;
+
+  const bondPct = Math.min(100, Math.round((cat.affection / Math.max(1, tierMeta.nextBond)) * 100));
+  const bondReady = nextPromo ? cat.affection >= nextPromo.current.nextBond : false;
+  const inStudy = catLocation ? catLocation === "study" : isEquipped;
+  const inCafe = catLocation === "cafe";
 
   return (
     <div
@@ -151,7 +226,7 @@ export function GachaRevealModal({
           {muted ? "🔇 已静音" : "🔊 音效开"}
         </button>
         <button type="button" className={styles.overlayChip} onClick={onClose}>
-          ✕ 返回书房
+          ✕ 返回
         </button>
       </div>
 
@@ -171,101 +246,226 @@ export function GachaRevealModal({
         <div className={styles.cardRevealStage}>
           {cardFace === "front" && isDuplicate ? (
             <div className={`${styles.dupBanner} ${flipFlash ? styles.revealActionsDelay : ""}`}>
-              重复结缘！已自动转化为 +{fishBonus || 25} 🐟 小鱼干与 +1 羁绊星（★×{cat.copies}）
+              重复结缘！已自动转化为 +{fishBonus || 25} 🐟 小鱼干与 +15 💛 好感（★×{cat.copies}）
             </div>
           ) : null}
 
-          <div
-            ref={cardWrapRef}
-            className={`${styles.cardStageWrap} ${styles.riseIn}`}
-            onPointerMove={(e) => updateCardTilt(e.clientX, e.clientY)}
-            onPointerLeave={resetCardTilt}
-            onClick={() => {
-              if (cardFace === "back") handleFlipToFront();
-            }}
-          >
-            <div className={styles.cardEdgeAura} data-craft={cat.craft} />
-            <div ref={tiltRigRef} className={styles.cardTiltRig}>
-              <div className={styles.cardFlipper} data-face={cardFace}>
-                <div className={styles.cardThickness} />
+          <div className={styles.inspectLayout}>
+            <div
+              ref={cardWrapRef}
+              className={`${styles.cardStageWrap} ${styles.riseIn}`}
+              onPointerMove={(e) => updateCardTilt(e.clientX, e.clientY)}
+              onPointerLeave={resetCardTilt}
+              onClick={() => {
+                if (cardFace === "back") handleFlipToFront();
+              }}
+            >
+              <div className={styles.cardEdgeAura} data-craft={cat.craft} />
+              <div ref={tiltRigRef} className={styles.cardTiltRig}>
+                <div className={styles.cardFlipper} data-face={cardFace}>
+                  <div className={styles.cardThickness} />
 
-                {/* Card Back (Suspense Face) */}
-                <div className={`${styles.cardFace} ${styles.cardFaceBack}`}>
-                  <div className={styles.backFiligree} />
-                  <div className={styles.backCrest}>
-                    <svg viewBox="-40 -68 80 72" width="76" height="68" aria-hidden="true">
-                      <g
-                        stroke="#fde047"
-                        strokeWidth={1.6}
-                        strokeLinejoin="round"
-                        strokeLinecap="round"
-                        fill="none"
-                      >
-                        <path
-                          d="M-14-22c-4 12 0 22 5 23h18c5-1 8-11 4-23Z"
-                          fill="rgba(217,119,6,0.22)"
-                        />
-                        <ellipse cx="0" cy="-34" rx="16" ry="13" fill="rgba(28,22,18,0.8)" />
-                        <path
-                          d="M-13-42l-4-12 10 5Z M13-42l4-12-10 5Z"
-                          fill="rgba(234,179,8,0.38)"
-                        />
-                        <circle cx="-5.5" cy="-35" r="2" fill="#fef08a" stroke="none" />
-                        <circle cx="5.5" cy="-35" r="2" fill="#fef08a" stroke="none" />
-                        <path d="M-1.5-31l1.5 1.4 1.5-1.4" />
-                      </g>
-                    </svg>
-                  </div>
-                  <div className={styles.backTitle}>今日哈基米</div>
-                  <div className={styles.backTapCue}>轻点翻开猫卡 ✨</div>
-                </div>
-
-                {/* Card Front */}
-                <div
-                  className={`${styles.cardFace} ${styles.cardFaceFront} ${styles.holoCard}`}
-                  data-craft={cat.craft}
-                >
-                  <div className={styles.cardMask}>
-                    <div className={styles.artWindow}>
-                      <GachaCardArtPlanes
-                        template={template}
-                        planeBgClass={`${styles.parallaxPlane} ${styles.planeBg}`}
-                        planeMidClass={`${styles.parallaxPlane} ${styles.planeMid}`}
-                        planeEtchClass={`${styles.parallaxPlane} ${styles.planeEtch}`}
-                        planeFgClass={`${styles.parallaxPlane} ${styles.planeFg}`}
-                        filigreeClass={styles.cornerFiligree}
-                      />
+                  {/* Card Back (Suspense / Promotion Flip Face) */}
+                  <div className={`${styles.cardFace} ${styles.cardFaceBack}`}>
+                    <div className={styles.backFiligree} />
+                    <div className={styles.backCrest}>
+                      <svg viewBox="-40 -68 80 72" width="76" height="68" aria-hidden="true">
+                        <g
+                          stroke="#fde047"
+                          strokeWidth={1.6}
+                          strokeLinejoin="round"
+                          strokeLinecap="round"
+                          fill="none"
+                        >
+                          <path
+                            d="M-14-22c-4 12 0 22 5 23h18c5-1 8-11 4-23Z"
+                            fill="rgba(217,119,6,0.22)"
+                          />
+                          <ellipse cx="0" cy="-34" rx="16" ry="13" fill="rgba(28,22,18,0.8)" />
+                          <path
+                            d="M-13-42l-4-12 10 5Z M13-42l4-12-10 5Z"
+                            fill="rgba(234,179,8,0.38)"
+                          />
+                          <circle cx="-5.5" cy="-35" r="2" fill="#fef08a" stroke="none" />
+                          <circle cx="5.5" cy="-35" r="2" fill="#fef08a" stroke="none" />
+                          <path d="M-1.5-31l1.5 1.4 1.5-1.4" />
+                        </g>
+                      </svg>
                     </div>
-                    <div className={styles.cardPlaque}>
-                      <div className={styles.plaqueTop}>
-                        <span className={styles.plaqueName}>{cat.name}</span>
-                        <div className={styles.plaqueBadges}>
-                          <span className={styles.rarityPill} data-rarity={cat.rarity}>
-                            {template.craftLabel}
-                          </span>
-                          <span className={styles.styleChip}>
-                            {styleMeta.glyph} {styleMeta.label}
-                          </span>
-                        </div>
-                      </div>
-                      <div className={styles.plaqueTraits}>
-                        <span>性格：{cat.natureLabel}</span>
-                        <span>偏爱：{cat.favoriteFood}</span>
-                        <span>节气：{cat.solarTerm}</span>
-                      </div>
-                      <div className={styles.plaqueQuote}>{template.quote}</div>
+                    <div className={styles.backTitle}>今日哈基米</div>
+                    <div className={styles.backTapCue}>
+                      {flippingPromo ? "匠人装裱升阶中…" : "轻点翻开猫卡 ✨"}
                     </div>
                   </div>
-                  <div className={styles.shaderFoil} />
-                  <div className={styles.shaderGlitterA} />
-                  <div className={styles.shaderGlitterB} />
-                  <div className={styles.shaderGlare} />
+
+                  {/* Unified Stage 2 Card Front */}
                   <div
-                    className={`${styles.flipFlashBeam} ${flipFlash ? styles.flipFlashFire : ""}`}
-                  />
+                    className={`${styles.cardFace} ${styles.cardFaceFront} ${styles.holoCard}`}
+                    data-craft={cat.craft}
+                  >
+                    <div className={styles.cardMask}>
+                      <div className={styles.artWindow}>
+                        <GachaCardArtPlanes
+                          template={template}
+                          craftOverride={cat.craft}
+                          planeBgClass={`${styles.parallaxPlane} ${styles.planeBg}`}
+                          planeMidClass={`${styles.parallaxPlane} ${styles.planeMid}`}
+                          planeEtchClass={`${styles.parallaxPlane} ${styles.planeEtch}`}
+                          planeFgClass={`${styles.parallaxPlane} ${styles.planeFg}`}
+                          filigreeClass={styles.cornerFiligree}
+                        />
+                      </div>
+                      <div className={styles.cardPlaque}>
+                        <div className={styles.plaqueTop}>
+                          <span className={styles.plaqueName}>{cat.name}</span>
+                          <div className={styles.plaqueBadges}>
+                            <span className={styles.rarityPill} data-rarity={cat.rarity}>
+                              {craftLabel}
+                            </span>
+                            <span className={styles.styleChip}>
+                              {styleMeta.glyph} {styleMeta.label}
+                            </span>
+                          </div>
+                        </div>
+                        <div className={styles.plaqueTraits}>
+                          <span>性格：{cat.natureLabel}</span>
+                          <span>偏爱：{cat.favoriteFood}</span>
+                          <span>节气：{cat.solarTerm}</span>
+                        </div>
+                        <div className={styles.plaqueQuote}>{template.quote}</div>
+                      </div>
+                    </div>
+                    {cat.hasWaxSeal ? (
+                      <div className={styles.urWaxSeal} aria-label="传世知己火漆章">
+                        <span>🐾</span>
+                        <span>知己</span>
+                      </div>
+                    ) : null}
+                    <div className={styles.shaderFoil} />
+                    <div className={styles.shaderGlitterA} />
+                    <div className={styles.shaderGlitterB} />
+                    <div className={styles.shaderGlare} />
+                    <div
+                      className={`${styles.flipFlashBeam} ${flipFlash ? styles.flipFlashFire : ""}`}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
+
+            {/* On-Demand Promotion & Nickname Drawer (Only in Inspect Mode when expanded) */}
+            {mode === "inspect" && promoteOpen && onPromote ? (
+              <aside className={styles.promoDrawer} aria-label="卡阶装裱晋升与改名">
+                <div className={styles.promoHead}>
+                  <strong className={styles.promoTitle}>✨ 卡阶装裱晋升</strong>
+                  <span className={styles.rarityPill} data-rarity={cat.rarity}>
+                    吧台小费 {tierMeta.tipMult.toFixed(2).replace(/\.00$/, ".0")}×
+                  </span>
+                </div>
+
+                <div className={styles.ladderStrip}>
+                  {CAT_PROMOTION_TIERS.map((node) => (
+                    <span
+                      key={node.idx}
+                      className={styles.ladderNode}
+                      data-done={tierIdx > node.idx ? "true" : "false"}
+                      data-cur={tierIdx === node.idx ? "true" : "false"}
+                    >
+                      {node.shortLabel}
+                    </span>
+                  ))}
+                </div>
+
+                <div className={styles.bondProgress}>
+                  <div className={styles.bondProgressMeta}>
+                    <span>{nextPromo ? "当前阶好感度" : "传世满阶羁绊"}</span>
+                    <span>
+                      {Math.min(tierMeta.nextBond, cat.affection)} / {tierMeta.nextBond} 💛
+                    </span>
+                  </div>
+                  <div className={styles.bondTrack}>
+                    <div className={styles.bondFill} style={{ width: `${bondPct}%` }} />
+                  </div>
+                  <div className={styles.bondHint}>
+                    好感来源：每日陪伴 +8 · 每日写日记 +15 · 书房喂鱼饼 +15~18（每日限 3 次 / 隔 4h）
+                  </div>
+                </div>
+
+                <div className={styles.promoActionBox}>
+                  {nextPromo ? (
+                    <>
+                      <div className={styles.promoNextTitle}>
+                        下一阶：{nextPromo.current.label} → {nextPromo.next.label}
+                      </div>
+                      <div className={styles.promoNextDesc}>
+                        {nextPromo.current.nextDesc}（猫咖小费升至 {nextPromo.next.tipMult}×）
+                      </div>
+                      <button
+                        type="button"
+                        className={styles.promoCta}
+                        disabled={!readyToPromote || promoteBusy || flippingPromo}
+                        onClick={() => {
+                          void handleRunPromotion();
+                        }}
+                      >
+                        {promoteBusy || flippingPromo
+                          ? "匠人装裱中…"
+                          : !bondReady
+                            ? `还差 ${nextPromo.current.nextBond - cat.affection} 💛 好感解锁装裱`
+                            : fish < nextPromo.current.nextFish
+                              ? `小鱼干不足（当前 ${fish} / 需 ${nextPromo.current.nextFish} 🐟）`
+                              : `✨ 举行匠人装裱晋升 (-${nextPromo.current.nextFish} 🐟)`}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className={styles.promoNextTitle}>
+                        🐾 已加冕传世知己（UR + 立体火漆章）
+                      </div>
+                      <div className={styles.promoNextDesc}>
+                        这只小猫已随你的陪伴完成全阶蜕变，永久佩戴朱砂金边知己火漆章与最高 2.2× 吧台小费倍率。
+                      </div>
+                      <button type="button" className={styles.promoCta} disabled>
+                        ✓ 已臻传世满阶
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {onRename ? (
+                  <form className={styles.renameBox} onSubmit={(e) => void handleSaveRename(e)}>
+                    <span className={styles.renameLabel}>
+                      {renameUnlocked
+                        ? "✏️ 专属昵称改名（1–10 字）"
+                        : "🔒 晋升至 R · 压纹后解锁专属昵称改名"}
+                    </span>
+                    <div className={styles.renameRow}>
+                      <input
+                        type="text"
+                        className={styles.renameInput}
+                        maxLength={10}
+                        disabled={!renameUnlocked || renameBusy}
+                        value={effectiveRenameDraft}
+                        onChange={(e) => setRenameDraft(e.target.value)}
+                        aria-label="小猫专属昵称"
+                      />
+                      <button
+                        type="submit"
+                        className={styles.renameBtn}
+                        disabled={
+                          !renameUnlocked ||
+                          renameBusy ||
+                          !effectiveRenameDraft.trim() ||
+                          effectiveRenameDraft.trim() === cat.name
+                        }
+                      >
+                        {renameBusy ? "保存中" : "改名"}
+                      </button>
+                    </div>
+                  </form>
+                ) : null}
+              </aside>
+            ) : null}
           </div>
 
           {cardFace === "front" ? (
@@ -277,9 +477,9 @@ export function GachaRevealModal({
                     className={styles.revealPrimary}
                     onClick={onCollectAndClose}
                   >
-                    {isEquipped ? "📥 收下猫猫 · 返回书房" : "📥 收纳进猫册"}
+                    {inStudy ? "📥 收下猫猫 · 返回书房" : "📥 收纳进猫册"}
                   </button>
-                  {!isEquipped ? (
+                  {!inStudy ? (
                     <button
                       type="button"
                       className={styles.revealSecondary}
@@ -302,21 +502,44 @@ export function GachaRevealModal({
                 </>
               ) : (
                 <>
-                  {!isEquipped ? (
+                  {onPromote ? (
                     <button
                       type="button"
-                      className={styles.revealPrimary}
+                      className={
+                        !promoteOpen && readyToPromote
+                          ? styles.revealPromoteReady
+                          : styles.revealSecondary
+                      }
+                      onClick={() => setPromoteOpen((prev) => !prev)}
+                    >
+                      {promoteOpen
+                        ? "🃏 收起装裱台 · 纯粹赏卡"
+                        : readyToPromote
+                          ? "✨ 可装裱晋升！"
+                          : "✨ 装裱晋升 / 改名"}
+                    </button>
+                  ) : null}
+                  {!inStudy ? (
+                    <button
+                      type="button"
+                      className={styles.revealSecondary}
                       disabled={equipBusy}
                       onClick={() => onEquip(cat.id)}
                     >
-                      {equipBusy ? "切换中…" : "🏡 派去书房伴读"}
+                      {equipBusy ? "切换中…" : "🏡 进书房伴读"}
                     </button>
                   ) : null}
-                  <button
-                    type="button"
-                    className={isEquipped ? styles.revealPrimary : styles.revealSecondary}
-                    onClick={onClose}
-                  >
+                  {onDispatchCafe && !inCafe ? (
+                    <button
+                      type="button"
+                      className={styles.revealSecondary}
+                      disabled={equipBusy}
+                      onClick={() => onDispatchCafe(cat.id)}
+                    >
+                      ☕ 派去猫咖吧台
+                    </button>
+                  ) : null}
+                  <button type="button" className={styles.revealPrimary} onClick={onClose}>
                     ✓ 收起猫卡
                   </button>
                 </>

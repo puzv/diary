@@ -41,6 +41,7 @@ export type RoamingCatSpec = {
   coatId: string;
   rarity: CatRarity;
   craft?: CatCraft;
+  hasWaxSeal?: boolean;
   natureLabel: string;
   spriteUrl?: string;
 };

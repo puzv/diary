@@ -15,18 +15,22 @@ import {
 import {
   DEFAULT_NOTE_TEXT,
   MAX_NOTE_LENGTH,
+  MAX_STUDY_CATS,
   NookCatalog,
   type NookPlacedItem,
   type NookRoomState,
   OBLIQUE_GRID,
   type RoamingCatSpec,
+  STUDY_DAILY_FEED_LIMIT,
+  STUDY_FEED_FISH_COST,
+  type StudyFeedAvailability,
   computeCatDepthZ,
   floorToSvg,
   getCatTemplate,
   getItemRenderTransform,
 } from "@/lib/nook-catalog";
 import styles from "./hachimi.module.css";
-import { type CatVisualState, type FloatingFx, INITIAL_CAT_POS } from "./use-companion-cat";
+import type { FloatingFx, StudyCatsVisualState } from "./use-companion-cat";
 import type { NookZoomMode } from "./use-nook-camera";
 import type { DragUiState } from "./use-nook-drag";
 
@@ -67,16 +71,27 @@ function WallNoteForm({
   );
 }
 
+function formatCooldownShort(ms: number): string {
+  const mins = Math.max(1, Math.ceil(ms / 60_000));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h > 0 ? `${h}h${m > 0 ? `${m}m` : ""}` : `${m}m`;
+}
+
 type NookStageProps = {
   stageRef: React.RefObject<HTMLDivElement | null>;
   svgRef: React.RefObject<SVGSVGElement | null>;
-  catGroupRef: React.RefObject<SVGGElement | null>;
+  registerCatGroupRef: (catId: string, node: SVGGElement | null) => void;
   roomState: NookRoomState;
-  residentCat: RoamingCatSpec;
-  hasOwnedActiveCat: boolean;
+  displayCats: readonly RoamingCatSpec[];
+  hasOwnedCats: boolean;
+  studyCatCount: number;
+  cafeJarFish: number;
   unopenedPacks: number;
-  catVisual: CatVisualState;
+  catsVisual: StudyCatsVisualState;
   fxItems: readonly FloatingFx[];
+  feedAvailability: StudyFeedAvailability;
+  feedBusy: boolean;
   isDark: boolean;
   arranging: boolean;
   saveStatus: "idle" | "saving" | "saved" | "error";
@@ -88,6 +103,7 @@ type NookStageProps = {
   selectedItem: NookPlacedItem | null;
   dragUi: DragUiState | null;
   toast: { msg: string; tone: "neutral" | "ok" | "error" } | null;
+  onSwitchScene: (scene: "study" | "cafe") => void;
   onStagePointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
   onSelectZoomMode: (mode: NookZoomMode) => void;
   onToggleArrange: () => void;
@@ -96,8 +112,8 @@ type NookStageProps = {
   onFlipItem: (id: string) => void;
   onStashItem: (id: string) => void;
   onSaveWallNote: (id: string, text: string) => void;
-  onPetCat: () => void;
-  onFeedPreview: () => void;
+  onPetCat: (catId: string) => void;
+  onFeedStudy: () => void;
   onTriggerTeaser: () => void;
   onInspectActiveCat: () => void;
   onQuickOpenPack: () => void;
@@ -105,20 +121,22 @@ type NookStageProps = {
 
 type RenderEntry =
   | { key: string; kind: "item"; item: NookPlacedItem; x: number; y: number; z: number }
-  | { key: string; kind: "cat"; x: number; y: number; z: number };
-
-const INITIAL_CAT_SVG = floorToSvg(INITIAL_CAT_POS.gx, INITIAL_CAT_POS.gy);
+  | { key: string; kind: "cat"; cat: RoamingCatSpec; x: number; y: number; z: number };
 
 export function NookStage({
   stageRef,
   svgRef,
-  catGroupRef,
+  registerCatGroupRef,
   roomState,
-  residentCat,
-  hasOwnedActiveCat,
+  displayCats,
+  hasOwnedCats,
+  studyCatCount,
+  cafeJarFish,
   unopenedPacks,
-  catVisual,
+  catsVisual,
   fxItems,
+  feedAvailability,
+  feedBusy,
   isDark,
   arranging,
   saveStatus,
@@ -130,6 +148,7 @@ export function NookStage({
   selectedItem,
   dragUi,
   toast,
+  onSwitchScene,
   onStagePointerDown,
   onSelectZoomMode,
   onToggleArrange,
@@ -139,32 +158,34 @@ export function NookStage({
   onStashItem,
   onSaveWallNote,
   onPetCat,
-  onFeedPreview,
+  onFeedStudy,
   onTriggerTeaser,
   onInspectActiveCat,
   onQuickOpenPack,
 }: NookStageProps) {
-  const catTemplate = useMemo(
-    () => getCatTemplate(residentCat.templateCode),
-    [residentCat.templateCode],
-  );
-
   const sortedEntries = useMemo(() => {
     const list: RenderEntry[] = [];
     for (const item of roomState.placed) {
       const pos = getItemRenderTransform(item, roomState.placed);
       if (pos) list.push({ key: item.id, kind: "item", item, ...pos });
     }
-    list.push({
-      key: "__companion_cat__",
-      kind: "cat",
-      x: INITIAL_CAT_SVG.x,
-      y: INITIAL_CAT_SVG.y,
-      z: computeCatDepthZ(roomState.placed, catVisual.depthGx, catVisual.depthGy),
-    });
+    for (const cat of displayCats) {
+      const vis = catsVisual.byId[cat.id];
+      const gx = vis?.depthGx ?? 2.25;
+      const gy = vis?.depthGy ?? 3.22;
+      const svgPt = floorToSvg(gx, gy);
+      list.push({
+        key: `cat:${cat.id}`,
+        kind: "cat",
+        cat,
+        x: svgPt.x,
+        y: svgPt.y,
+        z: computeCatDepthZ(roomState.placed, gx, gy),
+      });
+    }
     list.sort((a, b) => a.z - b.z);
     return list;
-  }, [catVisual.depthGx, catVisual.depthGy, roomState.placed]);
+  }, [catsVisual.byId, displayCats, roomState.placed]);
 
   const idleSelectionFootprint = useMemo(() => {
     if (!arranging || !selectedItem || dragUi?.preview) return null;
@@ -206,22 +227,45 @@ export function NookStage({
   }, [arranging, selectedItem, dragUi?.preview, roomState.placed]);
 
   const catStatusText = useMemo(() => {
-    const nameLabel = hasOwnedActiveCat ? residentCat.name : `${residentCat.name} · 试住`;
-    if (catVisual.eyeState === "happy" && catVisual.pose !== "play") {
-      return `${nameLabel} · 眯眼打呼噜中`;
+    if (!hasOwnedCats) {
+      return `${displayCats[0]?.name ?? "糯米"} · 试住陪伴中`;
+    }
+    if (displayCats.length === 0) {
+      return "书房暂时安静 · 小猫去猫咖当班啦";
+    }
+    if (displayCats.length > 1) {
+      return `${displayCats.map((c) => c.name).join(" · ")}（${displayCats.length} 只伴读中）`;
+    }
+    const lead = displayCats[0];
+    const vis = catsVisual.byId[lead.id];
+    if (vis?.eyeState === "happy" && vis.pose !== "play") {
+      return `${lead.name} · 眯眼打呼噜中`;
     }
     const poseLabel =
-      catVisual.pose === "sleep"
+      vis?.pose === "sleep"
         ? "趴垫小憩中"
-        : catVisual.pose === "eat"
+        : vis?.pose === "eat"
           ? "低头吃鱼饼"
-          : catVisual.pose === "play"
+          : vis?.pose === "play"
             ? "追羽毛逗猫棒"
-            : catVisual.pose === "walk"
+            : vis?.pose === "walk"
               ? "巡视书房中"
               : "窗光陪伴中";
-    return `${nameLabel} · ${poseLabel}`;
-  }, [catVisual.eyeState, catVisual.pose, hasOwnedActiveCat, residentCat.name]);
+    return `${lead.name} · ${poseLabel}`;
+  }, [catsVisual.byId, displayCats, hasOwnedCats]);
+
+  const feedBtnLabel = useMemo(() => {
+    if (!hasOwnedCats) return "🐟 喂鱼饼 (试住)";
+    if (studyCatCount === 0) return "🐟 喂鱼饼";
+    if (feedBusy) return "投喂中…";
+    if (feedAvailability.reason === "daily_limit") {
+      return `✓ 已喂饱 (${STUDY_DAILY_FEED_LIMIT}/${STUDY_DAILY_FEED_LIMIT})`;
+    }
+    if (feedAvailability.reason === "cooldown") {
+      return `⏳ ${formatCooldownShort(feedAvailability.cooldownRemainingMs)} (${feedAvailability.usedToday}/${STUDY_DAILY_FEED_LIMIT})`;
+    }
+    return `🐟 喂鱼饼 -${STUDY_FEED_FISH_COST}🐟 (${feedAvailability.usedToday}/${STUDY_DAILY_FEED_LIMIT})`;
+  }, [feedAvailability, feedBusy, hasOwnedCats, studyCatCount]);
 
   return (
     <section className={styles.stageCol} aria-label="手账风书房小窝画布区">
@@ -262,7 +306,7 @@ export function NookStage({
                 mode="floor"
               />
 
-              {/* Dashed Selection / Drag Snap Footprint Layer (Renders flat UNDER furniture) */}
+              {/* Dashed Selection / Drag Snap Footprint Layer */}
               <g pointerEvents="none">
                 {dragUi?.preview ? (
                   dragUi.preview.previewType === "poly" ? (
@@ -336,14 +380,16 @@ export function NookStage({
                 ) : null}
               </g>
 
-              {/* Y-Sorted Furniture & Resident Companion Cat */}
+              {/* Y-Sorted Furniture & Up to 3 Co-Living Companion Cats */}
               <g stroke="#46392e" strokeWidth={1.3} strokeLinejoin="round" strokeLinecap="round">
                 {sortedEntries.map((entry) => {
                   if (entry.kind === "cat") {
+                    const vis = catsVisual.byId[entry.cat.id];
+                    const tpl = getCatTemplate(entry.cat.templateCode);
                     return (
                       <g
                         key={entry.key}
-                        ref={catGroupRef}
+                        ref={(node) => registerCatGroupRef(entry.cat.id, node)}
                         className={styles.svgItem}
                         pointerEvents={arranging ? "none" : "auto"}
                         opacity={arranging ? 0.78 : 1}
@@ -351,18 +397,18 @@ export function NookStage({
                         onPointerDown={(e) => {
                           if (arranging) return;
                           e.stopPropagation();
-                          onPetCat();
+                          onPetCat(entry.cat.id);
                         }}
                       >
                         <NookCatGraphic
-                          pose={catVisual.pose}
-                          eyeState={catVisual.eyeState}
-                          dir={catVisual.dir}
-                          artStyle={residentCat.artStyle}
-                          coat={catTemplate.coat}
-                          craft={residentCat.craft ?? catTemplate.craft}
-                          showTeaser={catVisual.teaserActive}
-                          spriteUrl={residentCat.spriteUrl}
+                          pose={vis?.pose ?? "sit"}
+                          eyeState={vis?.eyeState ?? "open"}
+                          dir={vis?.dir ?? 1}
+                          artStyle={entry.cat.artStyle}
+                          coat={tpl.coat}
+                          craft={entry.cat.craft ?? tpl.craft}
+                          showTeaser={Boolean(vis?.teaserActive)}
+                          spriteUrl={entry.cat.spriteUrl}
                         />
                       </g>
                     );
@@ -387,7 +433,7 @@ export function NookStage({
                         prefix="nook-room"
                         isDark={isDark}
                         lit={item.lit !== false}
-                        bowlFish={item.kind === "ceramic_bowl" ? catVisual.bowlFishVisual : 0}
+                        bowlFish={item.kind === "ceramic_bowl" ? catsVisual.bowlFishVisual : 0}
                       />
                       {isSurfaceTarget ? (
                         <ellipse
@@ -434,38 +480,80 @@ export function NookStage({
             </svg>
           </div>
 
-          {/* Minimal Top-Corner Controls */}
-          <div className={styles.stageCorners}>
-            <div className={styles.camSeg} role="group" aria-label="镜头缩放切换">
+          {/* Empty Study Guidance Banner when all owned cats are dispatched away */}
+          {hasOwnedCats && studyCatCount === 0 && !arranging ? (
+            <div className={styles.emptyStudyBanner}>
+              <span>☕ 小猫们去街角吧台当班啦</span>
               <button
                 type="button"
-                className={styles.camOpt}
-                data-active={zoomMode === "closeup" ? "true" : "false"}
+                className={styles.emptyStudyBtn}
                 onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => onSelectZoomMode("closeup")}
+                onClick={() => onSwitchScene("cafe")}
               >
-                近景
+                去吧台看看
+              </button>
+            </div>
+          ) : null}
+
+          {/* Top-Corner Controls: Dual-Scene Switcher + Camera & Arrange */}
+          <div className={styles.stageCorners}>
+            <div className={styles.sceneSwitch} role="tablist" aria-label="书房与街角猫咖切换">
+              <button
+                type="button"
+                className={styles.sceneOpt}
+                data-active="true"
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <span>
+                  🏡 <span className={styles.hideSmInline}>伴读</span>书房 ({studyCatCount}/{MAX_STUDY_CATS})
+                </span>
               </button>
               <button
                 type="button"
-                className={styles.camOpt}
-                data-active={zoomMode === "overview" ? "true" : "false"}
+                className={styles.sceneOpt}
+                data-active="false"
                 onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => onSelectZoomMode("overview")}
+                onClick={() => onSwitchScene("cafe")}
               >
-                全景
+                <span>
+                  ☕ <span className={styles.hideSmInline}>街角</span>猫咖
+                </span>
+                {cafeJarFish > 0 ? <span className={styles.jarDot}>+{cafeJarFish}🐟</span> : null}
               </button>
             </div>
 
-            <button
-              type="button"
-              className={styles.arrangeChip}
-              data-active={arranging ? "true" : "false"}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={onToggleArrange}
-            >
-              {arranging ? "✓ 完成布置" : "✨ 布置"}
-            </button>
+            <div className={styles.studyRightCtrls}>
+              <div className={styles.camSeg} role="group" aria-label="镜头缩放切换">
+                <button
+                  type="button"
+                  className={styles.camOpt}
+                  data-active={zoomMode === "closeup" ? "true" : "false"}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => onSelectZoomMode("closeup")}
+                >
+                  近景
+                </button>
+                <button
+                  type="button"
+                  className={styles.camOpt}
+                  data-active={zoomMode === "overview" ? "true" : "false"}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => onSelectZoomMode("overview")}
+                >
+                  全景
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className={styles.arrangeChip}
+                data-active={arranging ? "true" : "false"}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={onToggleArrange}
+              >
+                {arranging ? "✓ 完成" : "✨ 布置"}
+              </button>
+            </div>
           </div>
 
           {toast ? (
@@ -484,7 +572,7 @@ export function NookStage({
           ) : null}
         </div>
 
-        {/* Clean Bottom Companion Dock */}
+        {/* Bottom Companion Dock */}
         <figcaption className={styles.playDock}>
           <div className={styles.statusMeta}>
             <span className={styles.statusDot} />
@@ -497,13 +585,19 @@ export function NookStage({
             </span>
           </div>
           <div className={styles.dockBtns}>
-            <button type="button" className={styles.dockActionBtn} onClick={onFeedPreview}>
-              🐟 喂鱼饼
+            <button
+              type="button"
+              className={styles.dockActionBtn}
+              disabled={feedBusy || (hasOwnedCats && (studyCatCount === 0 || !feedAvailability.canFeed))}
+              onClick={onFeedStudy}
+              title="每日限喂 3 次，间隔 4 小时，给书房所有小猫增加好感度"
+            >
+              {feedBtnLabel}
             </button>
             <button type="button" className={styles.dockActionBtn} onClick={onTriggerTeaser}>
               🪶 逗猫
             </button>
-            {hasOwnedActiveCat ? (
+            {hasOwnedCats ? (
               <button type="button" className={styles.dockActionBtn} onClick={onInspectActiveCat}>
                 🃏 猫卡
               </button>

@@ -3,6 +3,119 @@ import type { CatArtStyle, CatCraft, CatRarity, RoamingCatSpec } from "./catalog
 export const STAMP_PACK_COST = 7;
 export const DUPLICATE_CAT_FISH_BONUS = 25;
 
+// Stage 3 Study Companionship & Feeding Economy Constants (single source of truth for easy tuning)
+export const MAX_STUDY_CATS = 3;
+export const DAILY_CHECKIN_STUDY_BOND = 8;
+export const DAILY_DIARY_STUDY_BOND = 15;
+export const STUDY_FEED_FISH_COST = 5;
+export const STUDY_DAILY_FEED_LIMIT = 3;
+export const STUDY_FEED_COOLDOWN_HOURS = 4;
+export const STUDY_FEED_COOLDOWN_MS = STUDY_FEED_COOLDOWN_HOURS * 60 * 60 * 1000;
+export const STUDY_FEED_BASE_BOND = 15;
+export const STUDY_FEED_BOWL_BONUS = 3;
+
+export type CatPromotionTier = {
+  idx: number;
+  rarity: CatRarity;
+  craft: CatCraft;
+  hasWaxSeal: boolean;
+  label: string;
+  shortLabel: string;
+  tipMult: number;
+  nextBond: number;
+  nextFish: number;
+  nextDesc: string;
+};
+
+export const CAT_PROMOTION_TIERS: readonly CatPromotionTier[] = [
+  {
+    idx: 0,
+    rarity: "N",
+    craft: "linen",
+    hasWaxSeal: false,
+    label: "N · 素笺",
+    shortLabel: "N",
+    tipMult: 1.0,
+    nextBond: 40,
+    nextFish: 30,
+    nextDesc: "棉纸压纹装裱 + 解锁专属昵称改名",
+  },
+  {
+    idx: 1,
+    rarity: "R",
+    craft: "paper",
+    hasWaxSeal: false,
+    label: "R · 压纹",
+    shortLabel: "R",
+    tipMult: 1.15,
+    nextBond: 80,
+    nextFish: 60,
+    nextDesc: "拉丝星芒烫银装裱 + 菱格冰晶蚀刻",
+  },
+  {
+    idx: 2,
+    rarity: "SR",
+    craft: "silver",
+    hasWaxSeal: false,
+    label: "SR · 烫银",
+    shortLabel: "SR",
+    tipMult: 1.35,
+    nextBond: 140,
+    nextFish: 100,
+    nextDesc: "全息彩虹光栅装裱 + 七彩折射视差",
+  },
+  {
+    idx: 3,
+    rarity: "SSR",
+    craft: "holo",
+    hasWaxSeal: false,
+    label: "SSR · 全息",
+    shortLabel: "SSR",
+    tipMult: 1.6,
+    nextBond: 220,
+    nextFish: 150,
+    nextDesc: "24K 浮雕鎏金装裱 + 双层碎金星砂",
+  },
+  {
+    idx: 4,
+    rarity: "UR",
+    craft: "gold",
+    hasWaxSeal: false,
+    label: "UR · 鎏金",
+    shortLabel: "UR",
+    tipMult: 1.9,
+    nextBond: 300,
+    nextFish: 180,
+    nextDesc: "加盖立体朱砂金边「🐾 知己火漆章」与纪念来信",
+  },
+  {
+    idx: 5,
+    rarity: "UR",
+    craft: "gold",
+    hasWaxSeal: true,
+    label: "UR · 传世火漆",
+    shortLabel: "🐾UR",
+    tipMult: 2.2,
+    nextBond: 300,
+    nextFish: 0,
+    nextDesc: "已臻传世满阶 · 永久佩戴知己火漆章",
+  },
+] as const;
+
+export type StudyFeedState = {
+  date: string;
+  count: number;
+  lastFedAtMs: number;
+};
+
+export type StudyFeedAvailability = {
+  usedToday: number;
+  remainingToday: number;
+  cooldownRemainingMs: number;
+  canFeed: boolean;
+  reason: "ok" | "daily_limit" | "cooldown";
+};
+
 export type CatCoatPalette = {
   body: string;
   ear: string;
@@ -36,6 +149,7 @@ export type OwnedCompanionCat = {
   artStyle: CatArtStyle;
   rarity: CatRarity;
   craft: CatCraft;
+  hasWaxSeal: boolean;
   natureLabel: string;
   favoriteFood: string;
   solarTerm: string;
@@ -268,14 +382,18 @@ export function normalizeOwnedCat(raw: unknown): OwnedCompanionCat | null {
 
   const copiesNum = Number(obj.copies);
   const affectionNum = Number(obj.affection);
+  const rawWax = obj.hasWaxSeal ?? obj.has_wax_seal;
+  const resolvedRarity = isValidRarity(rawRarity) ? rawRarity : tpl.rarity;
+  const resolvedCraft = isValidCraft(rawCraft) ? rawCraft : tpl.craft;
 
   return {
     id: obj.id,
     templateCode,
     name: rawName,
     artStyle: isValidArtStyle(rawArtStyle) ? rawArtStyle : tpl.artStyle,
-    rarity: isValidRarity(rawRarity) ? rawRarity : tpl.rarity,
-    craft: isValidCraft(rawCraft) ? rawCraft : tpl.craft,
+    rarity: resolvedRarity,
+    craft: resolvedCraft,
+    hasWaxSeal: Boolean(rawWax) && resolvedRarity === "UR",
     natureLabel: typeof rawNature === "string" && rawNature.trim() ? rawNature.trim() : tpl.natureLabel,
     favoriteFood: typeof rawFood === "string" && rawFood.trim() ? rawFood.trim() : tpl.favoriteFood,
     solarTerm: typeof rawTerm === "string" && rawTerm.trim() ? rawTerm.trim() : "冬至",
@@ -298,6 +416,136 @@ export function normalizeOwnedCats(raw: unknown): OwnedCompanionCat[] {
   return out;
 }
 
+export function getCatTierIndex(rarity: CatRarity, hasWaxSeal = false): number {
+  if (rarity === "UR" && hasWaxSeal) return 5;
+  if (rarity === "UR") return 4;
+  if (rarity === "SSR") return 3;
+  if (rarity === "SR") return 2;
+  if (rarity === "R") return 1;
+  return 0;
+}
+
+export function getCatTierMeta(cat: Pick<OwnedCompanionCat, "rarity" | "hasWaxSeal">): CatPromotionTier {
+  return CAT_PROMOTION_TIERS[getCatTierIndex(cat.rarity, cat.hasWaxSeal)] ?? CAT_PROMOTION_TIERS[0];
+}
+
+export function getCatCraftDisplayLabel(
+  rarity: CatRarity,
+  craft: CatCraft,
+  hasWaxSeal = false,
+): string {
+  if (rarity === "UR" && hasWaxSeal) return "UR · 传世火漆";
+  return CAT_CRAFT_LABELS[craft] ?? CAT_CRAFT_LABELS.linen;
+}
+
+export function getNextPromotionSpec(
+  cat: Pick<OwnedCompanionCat, "rarity" | "hasWaxSeal">,
+): { current: CatPromotionTier; next: CatPromotionTier } | null {
+  const idx = getCatTierIndex(cat.rarity, cat.hasWaxSeal);
+  if (idx >= CAT_PROMOTION_TIERS.length - 1) return null;
+  return {
+    current: CAT_PROMOTION_TIERS[idx],
+    next: CAT_PROMOTION_TIERS[idx + 1],
+  };
+}
+
+export function canPromoteCat(
+  cat: Pick<OwnedCompanionCat, "rarity" | "hasWaxSeal" | "affection">,
+  fish: number,
+): boolean {
+  const spec = getNextPromotionSpec(cat);
+  if (!spec) return false;
+  return cat.affection >= spec.current.nextBond && fish >= spec.current.nextFish;
+}
+
+export function canRenameCat(cat: Pick<OwnedCompanionCat, "rarity" | "hasWaxSeal">): boolean {
+  return getCatTierIndex(cat.rarity, cat.hasWaxSeal) >= 1;
+}
+
+export function sanitizeCatNickname(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const cleaned = raw
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 10);
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+export function normalizeStudyFeedState(raw: unknown, today: string): StudyFeedState {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { date: today, count: 0, lastFedAtMs: 0 };
+  }
+  const obj = raw as Record<string, unknown>;
+  const date = typeof obj.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(obj.date) ? obj.date : today;
+  const rawCount = Number(obj.count);
+  const rawLast = Number(obj.lastFedAtMs);
+  const lastFedAtMs = Number.isFinite(rawLast) && rawLast > 0 ? Math.floor(rawLast) : 0;
+  const count =
+    date === today && Number.isFinite(rawCount) && rawCount > 0
+      ? Math.min(STUDY_DAILY_FEED_LIMIT, Math.floor(rawCount))
+      : 0;
+  return { date: today, count, lastFedAtMs };
+}
+
+export function getStudyFeedAvailability(
+  feedState: StudyFeedState,
+  today: string,
+  nowMs: number,
+): StudyFeedAvailability {
+  const normalized = normalizeStudyFeedState(feedState, today);
+  const usedToday = normalized.count;
+  const remainingToday = Math.max(0, STUDY_DAILY_FEED_LIMIT - usedToday);
+  const elapsed = normalized.lastFedAtMs > 0 ? Math.max(0, nowMs - normalized.lastFedAtMs) : STUDY_FEED_COOLDOWN_MS;
+  const cooldownRemainingMs =
+    normalized.lastFedAtMs > 0 && elapsed < STUDY_FEED_COOLDOWN_MS
+      ? STUDY_FEED_COOLDOWN_MS - elapsed
+      : 0;
+
+  if (remainingToday <= 0) {
+    return { usedToday, remainingToday: 0, cooldownRemainingMs, canFeed: false, reason: "daily_limit" };
+  }
+  if (cooldownRemainingMs > 0) {
+    return { usedToday, remainingToday, cooldownRemainingMs, canFeed: false, reason: "cooldown" };
+  }
+  return { usedToday, remainingToday, cooldownRemainingMs: 0, canFeed: true, reason: "ok" };
+}
+
+export function normalizeStudyCatIds(
+  rawStudyIds: unknown,
+  roamingCatId: string | null,
+  ownedCats: readonly OwnedCompanionCat[],
+  excludedCafeCatIds: ReadonlySet<string>,
+): string[] {
+  const validIds = new Set(ownedCats.map((c) => c.id));
+  const out: string[] = [];
+  const seen = new Set<string>();
+
+  if (Array.isArray(rawStudyIds)) {
+    for (const item of rawStudyIds) {
+      if (typeof item !== "string" || !validIds.has(item) || excludedCafeCatIds.has(item) || seen.has(item)) {
+        continue;
+      }
+      seen.add(item);
+      out.push(item);
+      if (out.length >= MAX_STUDY_CATS) break;
+    }
+  }
+
+  // Fallback for legacy pre-Stage-3 profiles whose study_cat_ids is unset and cafe bar is empty.
+  if (
+    out.length === 0 &&
+    !Array.isArray(rawStudyIds) &&
+    excludedCafeCatIds.size === 0 &&
+    ownedCats.length > 0
+  ) {
+    const fallback = roamingCatId && validIds.has(roamingCatId) ? roamingCatId : ownedCats[0].id;
+    out.push(fallback);
+  }
+
+  return out;
+}
+
 export function toRoamingCatSpec(cat: OwnedCompanionCat): RoamingCatSpec {
   return {
     id: cat.id,
@@ -307,6 +555,7 @@ export function toRoamingCatSpec(cat: OwnedCompanionCat): RoamingCatSpec {
     coatId: cat.templateCode,
     rarity: cat.rarity,
     craft: cat.craft,
+    hasWaxSeal: cat.hasWaxSeal,
     natureLabel: cat.natureLabel,
   };
 }
