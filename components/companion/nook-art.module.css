@@ -3,15 +3,56 @@
   50% { transform: rotate(1.8deg); }
 }
 
+@keyframes beamBreathe {
+  0%, 100% { opacity: 0.92; }
+  50% { opacity: 1; }
+}
+
 @keyframes floatDust {
-  0% { transform: translate(0px, 0px); opacity: 0.18; }
-  50% { transform: translate(-7px, -9px); opacity: 0.72; }
-  100% { transform: translate(-14px, -20px); opacity: 0.08; }
+  0% { transform: translate(0px, 0px); opacity: 0.14; }
+  45% { transform: translate(-7px, -9px); opacity: 0.72; }
+  100% { transform: translate(-15px, -21px); opacity: 0.06; }
+}
+
+@keyframes floatDustAlt {
+  0% { transform: translate(0px, 0px); opacity: 0.12; }
+  50% { transform: translate(-5px, -11px); opacity: 0.64; }
+  100% { transform: translate(-11px, -22px); opacity: 0.05; }
+}
+
+@keyframes floatMoonMote {
+  0% { transform: translate(0px, 0px); opacity: 0.08; }
+  50% { transform: translate(-4px, -7px); opacity: 0.44; }
+  100% { transform: translate(-9px, -15px); opacity: 0.04; }
 }
 
 @keyframes breatheLamp {
-  0%, 100% { opacity: 0.86; }
+  0%, 100% { opacity: 0.84; }
   50% { opacity: 1; }
+}
+
+@keyframes lampIgniteA {
+  0% { transform: scale(0.58); opacity: 0; }
+  26% { transform: scale(1.06); opacity: 0.82; }
+  100% { transform: scale(1.32); opacity: 0; }
+}
+
+@keyframes lampIgniteB {
+  0% { transform: scale(0.58); opacity: 0; }
+  26% { transform: scale(1.06); opacity: 0.82; }
+  100% { transform: scale(1.32); opacity: 0; }
+}
+
+@keyframes bowlSteam {
+  0% { transform: translate(0px, 1px) scaleY(0.85); opacity: 0; }
+  28% { transform: translate(-1.2px, -3.5px) scaleY(1); opacity: 0.56; }
+  72% { transform: translate(1.4px, -8.5px) scaleY(1.06); opacity: 0.32; }
+  100% { transform: translate(0px, -13px) scaleY(0.95); opacity: 0; }
+}
+
+@keyframes bowlShimmer {
+  0%, 100% { transform: scale(0.7); opacity: 0.12; }
+  50% { transform: scale(1.15); opacity: 0.82; }
 }
 
 @keyframes wobblePack {
@@ -21,19 +62,170 @@
   46% { transform: rotate(-2deg); }
 }
 
+/* Tactile Furniture Damped-Spring Keyframes (anchored at local 0px 0px) */
+@keyframes itemDropA {
+  0% { transform: translateY(-7px) scale(0.95, 1.05); }
+  38% { transform: translateY(1px) scale(1.06, 0.92); }
+  66% { transform: translateY(-2px) scale(0.985, 1.025); }
+  85% { transform: translateY(0.4px) scale(1.008, 0.992); }
+  100% { transform: translateY(0px) scale(1, 1); }
+}
+
+@keyframes itemDropB {
+  0% { transform: translateY(-7px) scale(0.95, 1.05); }
+  38% { transform: translateY(1px) scale(1.06, 0.92); }
+  66% { transform: translateY(-2px) scale(0.985, 1.025); }
+  85% { transform: translateY(0.4px) scale(1.008, 0.992); }
+  100% { transform: translateY(0px) scale(1, 1); }
+}
+
+@keyframes itemFlipA {
+  0% { transform: scale(0.68, 1.06); }
+  46% { transform: scale(1.07, 0.96); }
+  76% { transform: scale(0.985, 1.012); }
+  100% { transform: scale(1, 1); }
+}
+
+@keyframes itemFlipB {
+  0% { transform: scale(0.68, 1.06); }
+  46% { transform: scale(1.07, 0.96); }
+  76% { transform: scale(0.985, 1.012); }
+  100% { transform: scale(1, 1); }
+}
+
+@keyframes itemRejectA {
+  0% { transform: translateX(0px); }
+  25% { transform: translateX(-3.5px); }
+  55% { transform: translateX(3px); }
+  80% { transform: translateX(-1.2px); }
+  100% { transform: translateX(0px); }
+}
+
+@keyframes itemRejectB {
+  0% { transform: translateX(0px); }
+  25% { transform: translateX(-3.5px); }
+  55% { transform: translateX(3px); }
+  80% { transform: translateX(-1.2px); }
+  100% { transform: translateX(0px); }
+}
+
+/* Magnetic Snap-Ring & Footprint Pulses */
+@keyframes snapDashFlow {
+  0% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -18.6; }
+}
+
+@keyframes snapPulseA {
+  0% { opacity: 0.42; stroke-width: 2.8px; }
+  42% { opacity: 1; stroke-width: 2.2px; }
+  100% { opacity: 0.9; stroke-width: 1.9px; }
+}
+
+@keyframes snapPulseB {
+  0% { opacity: 0.42; stroke-width: 2.8px; }
+  42% { opacity: 1; stroke-width: 2.2px; }
+  100% { opacity: 0.9; stroke-width: 1.9px; }
+}
+
+@keyframes snapRingA {
+  0% { transform: scale(0.84); opacity: 0.72; }
+  100% { transform: scale(1.36); opacity: 0; }
+}
+
+@keyframes snapRingB {
+  0% { transform: scale(0.84); opacity: 0.72; }
+  100% { transform: scale(1.36); opacity: 0; }
+}
+
+@keyframes idleSelectionBreathe {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+/* Multi-Cat Micro-Life & Expressive Reactions */
 @keyframes catBreathe {
   0%, 100% { transform: scaleY(1) scaleX(1); }
   50% { transform: scaleY(1.032) scaleX(0.985); }
 }
 
+@keyframes catSleepBreathe {
+  0%, 100% { transform: scaleY(1) scaleX(1); }
+  50% { transform: scaleY(1.046) scaleX(0.982); }
+}
+
 @keyframes catWalkBob {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-2.3px); }
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  25% { transform: translateY(-2.4px) rotate(1.1deg); }
+  50% { transform: translateY(-0.2px) rotate(0deg); }
+  75% { transform: translateY(-2.4px) rotate(-1.1deg); }
+}
+
+@keyframes catPlayHop {
+  0%, 100% { transform: translateY(0px) scale(1.03, 0.96) rotate(0deg); }
+  36% { transform: translateY(-5.5px) scale(0.96, 1.05) rotate(-4.5deg); }
+  68% { transform: translateY(-1px) scale(1.04, 0.95) rotate(2deg); }
+}
+
+@keyframes catEatHead {
+  0%, 100% { transform: translate(4px, 9px) rotate(15deg); }
+  45% { transform: translate(5px, 11.5px) rotate(20deg); }
+  72% { transform: translate(4.2px, 9.6px) rotate(16deg); }
+}
+
+@keyframes catPetA {
+  0% { transform: translateY(0px) scale(1, 1); }
+  26% { transform: translateY(1px) scale(1.11, 0.87); }
+  58% { transform: translateY(-2.6px) scale(0.96, 1.05); }
+  82% { transform: translateY(0.2px) scale(1.02, 0.985); }
+  100% { transform: translateY(0px) scale(1, 1); }
+}
+
+@keyframes catPetB {
+  0% { transform: translateY(0px) scale(1, 1); }
+  26% { transform: translateY(1px) scale(1.11, 0.87); }
+  58% { transform: translateY(-2.6px) scale(0.96, 1.05); }
+  82% { transform: translateY(0.2px) scale(1.02, 0.985); }
+  100% { transform: translateY(0px) scale(1, 1); }
+}
+
+@keyframes catFeedA {
+  0% { transform: translateY(0px) scale(1, 1); }
+  34% { transform: translateY(-4.5px) scale(0.95, 1.06); }
+  70% { transform: translateY(0.6px) scale(1.05, 0.95); }
+  100% { transform: translateY(0px) scale(1, 1); }
+}
+
+@keyframes catFeedB {
+  0% { transform: translateY(0px) scale(1, 1); }
+  34% { transform: translateY(-4.5px) scale(0.95, 1.06); }
+  70% { transform: translateY(0.6px) scale(1.05, 0.95); }
+  100% { transform: translateY(0px) scale(1, 1); }
 }
 
 @keyframes tailWag {
   0%, 100% { transform: rotate(-5deg); }
   50% { transform: rotate(9deg); }
+}
+
+@keyframes earTwitchLeft {
+  0%, 88%, 100% { transform: rotate(0deg); }
+  91% { transform: rotate(-11deg); }
+  94% { transform: rotate(4deg); }
+  97% { transform: rotate(-6deg); }
+}
+
+@keyframes earTwitchRight {
+  0%, 84%, 100% { transform: rotate(0deg); }
+  87% { transform: rotate(10deg); }
+  90% { transform: rotate(-3deg); }
+  93% { transform: rotate(5deg); }
+}
+
+@keyframes sleepZDrift {
+  0% { transform: translate(0px, 2px) scale(0.75); opacity: 0; }
+  24% { opacity: 0.72; }
+  82% { opacity: 0.45; }
+  100% { transform: translate(6px, -11px) scale(1.06); opacity: 0; }
 }
 
 @keyframes teaserSwing {
@@ -42,15 +234,46 @@
 }
 
 @keyframes floatFx {
-  0% { transform: translateY(4px) scale(0.85); opacity: 0; }
-  25% { opacity: 1; }
-  100% { transform: translateY(-24px) scale(1.05); opacity: 0; }
+  0% { transform: translateY(4px) scale(0.84); opacity: 0; }
+  20% { transform: translateY(-3px) scale(1.04); opacity: 1; }
+  100% { transform: translateY(-25px) scale(1.02); opacity: 0; }
 }
 
+@keyframes fxParticleA {
+  0% { transform: translate(0px, 0px) scale(0.5); opacity: 0; }
+  22% { transform: translate(-9px, -8px) scale(1.05); opacity: 0.95; }
+  100% { transform: translate(-18px, -24px) scale(0.7); opacity: 0; }
+}
+
+@keyframes fxParticleB {
+  0% { transform: translate(0px, 0px) scale(0.5); opacity: 0; }
+  24% { transform: translate(10px, -9px) scale(1.08); opacity: 0.92; }
+  100% { transform: translate(19px, -25px) scale(0.68); opacity: 0; }
+}
+
+@keyframes fxParticleC {
+  0% { transform: translate(0px, 0px) scale(0.45); opacity: 0; }
+  26% { transform: translate(2px, -13px) scale(1); opacity: 0.88; }
+  100% { transform: translate(-3px, -31px) scale(0.65); opacity: 0; }
+}
+
+/* Ambient Classes */
 .foliage {
   transform-box: fill-box;
   transform-origin: bottom center;
   animation: swayFoliage 5.5s ease-in-out infinite;
+}
+
+.beamLayer {
+  transition: opacity 420ms ease;
+}
+
+.sunBeam {
+  animation: beamBreathe 6.8s ease-in-out infinite;
+}
+
+.moonBeam {
+  animation: beamBreathe 7.8s ease-in-out infinite;
 }
 
 .dust1 {
@@ -58,15 +281,96 @@
 }
 
 .dust2 {
-  animation: floatDust 7.6s ease-in-out 1.6s infinite;
+  animation: floatDustAlt 7.6s ease-in-out 1.6s infinite;
 }
 
 .dust3 {
   animation: floatDust 5.8s ease-in-out 3.1s infinite;
 }
 
+.dust4 {
+  animation: floatDustAlt 8.2s ease-in-out 0.9s infinite;
+}
+
+.dust5 {
+  animation: floatDust 6.9s ease-in-out 4.2s infinite;
+}
+
+.moonMote1 {
+  animation: floatMoonMote 7.4s ease-in-out infinite;
+}
+
+.moonMote2 {
+  animation: floatMoonMote 8.6s ease-in-out 2.8s infinite;
+}
+
+.lampHaloWrap {
+  transition: opacity 420ms ease;
+}
+
 .lampHalo {
   animation: breatheLamp 4.2s ease-in-out infinite;
+}
+
+.lampDayBloom {
+  transition: opacity 360ms ease;
+}
+
+.lampIgnite {
+  transform-origin: 0px 0px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lampIgnite[data-ignite="a"] {
+  animation: lampIgniteA 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.lampIgnite[data-ignite="b"] {
+  animation: lampIgniteB 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Gouache Sprite & Surface Smooth Transitions */
+.surfaceSprite {
+  transition: filter 400ms ease;
+}
+
+.spriteLayer {
+  transition: filter 380ms ease, opacity 360ms ease;
+}
+
+.spriteOverlay {
+  transition: opacity 360ms ease, filter 380ms ease;
+}
+
+.bowlSteam1 {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: bowlSteam 2.9s ease-in-out infinite;
+}
+
+.bowlSteam2 {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: bowlSteam 3.3s ease-in-out 0.95s infinite;
+}
+
+.bowlSteam3 {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: bowlSteam 2.7s ease-in-out 1.85s infinite;
+}
+
+.bowlShimmer1 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bowlShimmer 2.4s ease-in-out infinite;
+}
+
+.bowlShimmer2 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bowlShimmer 2.8s ease-in-out 1.1s infinite;
 }
 
 .packWobble {
@@ -76,22 +380,147 @@
   cursor: pointer;
 }
 
+/* Tactile Furniture Inner <g> Motion */
+.itemMotion {
+  transform-origin: 0px 0px;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.itemDragging {
+  transform: translateY(-4px) scale(1.03);
+}
+
+.itemMotion[data-pulse="drop-a"] {
+  animation: itemDropA 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.itemMotion[data-pulse="drop-b"] {
+  animation: itemDropB 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.itemMotion[data-pulse="flip-a"] {
+  animation: itemFlipA 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.itemMotion[data-pulse="flip-b"] {
+  animation: itemFlipB 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.itemMotion[data-pulse="reject-a"] {
+  animation: itemRejectA 240ms ease-out both;
+}
+
+.itemMotion[data-pulse="reject-b"] {
+  animation: itemRejectB 240ms ease-out both;
+}
+
+/* Magnetic Snap-Ring & Selection Outlines */
+.snapDash {
+  animation: snapDashFlow 1.25s linear infinite;
+}
+
+.snapPulseA {
+  animation:
+    snapDashFlow 1.25s linear infinite,
+    snapPulseA 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.snapPulseB {
+  animation:
+    snapDashFlow 1.25s linear infinite,
+    snapPulseB 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.snapRingA {
+  transform-origin: 0px 0px;
+  animation: snapRingA 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.snapRingB {
+  transform-origin: 0px 0px;
+  animation: snapRingB 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.idleSelection {
+  animation: idleSelectionBreathe 3.2s ease-in-out infinite;
+}
+
+/* Desynchronized Multi-Cat Micro-Life & Reactions */
+.catMotion {
+  transform-origin: 0px 0px;
+}
+
+.catMotion[data-reaction="pet-a"] {
+  animation: catPetA 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.catMotion[data-reaction="pet-b"] {
+  animation: catPetB 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.catMotion[data-reaction="feed-a"] {
+  animation: catFeedA 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.catMotion[data-reaction="feed-b"] {
+  animation: catFeedB 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .catBreathe {
-  transform-box: fill-box;
-  transform-origin: bottom center;
-  animation: catBreathe 2.8s ease-in-out infinite;
+  transform-origin: 0px 0px;
+  animation: catBreathe var(--cat-breathe-dur, 2.8s) ease-in-out var(--cat-phase-delay, 0s) infinite;
+}
+
+.catSleepBreathe {
+  transform-origin: 0px 0px;
+  animation: catSleepBreathe var(--cat-sleep-dur, 4.1s) ease-in-out var(--cat-phase-delay, 0s) infinite;
 }
 
 .catWalk {
-  transform-box: fill-box;
-  transform-origin: bottom center;
-  animation: catWalkBob 0.42s ease-in-out infinite;
+  transform-origin: 0px 0px;
+  animation: catWalkBob var(--cat-walk-dur, 0.42s) ease-in-out infinite;
+}
+
+.catPlay {
+  transform-origin: 0px 0px;
+  animation: catPlayHop 0.68s ease-in-out var(--cat-phase-delay, 0s) infinite;
+}
+
+.catEatHead {
+  transform-origin: 11px -28px;
+  animation: catEatHead 0.54s ease-in-out infinite;
 }
 
 .catTail {
   transform-box: fill-box;
   transform-origin: 4px 10px;
-  animation: tailWag 2.8s ease-in-out infinite;
+  animation: tailWag var(--cat-tail-dur, 2.8s) ease-in-out var(--cat-tail-delay, 0s) infinite;
+}
+
+.catTailPlay {
+  transform-box: fill-box;
+  transform-origin: 4px 10px;
+  animation: tailWag 0.72s ease-in-out var(--cat-tail-delay, 0s) infinite;
+}
+
+.catEarLeft {
+  transform-box: fill-box;
+  transform-origin: 70% 90%;
+  animation: earTwitchLeft var(--cat-ear-dur, 6.2s) ease-in-out var(--cat-ear-delay, 0s) infinite;
+}
+
+.catEarRight {
+  transform-box: fill-box;
+  transform-origin: 30% 90%;
+  animation: earTwitchRight var(--cat-ear-dur, 6.8s) ease-in-out var(--cat-ear-delay, -1.4s) infinite;
+}
+
+.catSleepZ1 {
+  animation: sleepZDrift 3.2s ease-out var(--cat-phase-delay, 0s) infinite;
+}
+
+.catSleepZ2 {
+  animation: sleepZDrift 3.2s ease-out calc(var(--cat-phase-delay, 0s) + 1.55s) infinite;
 }
 
 .teaserSwing {
@@ -101,21 +530,100 @@
 }
 
 .floatFx {
-  animation: floatFx 1.45s ease-out forwards;
+  animation: floatFx 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.fxParticleA {
+  animation: fxParticleA 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.fxParticleB {
+  animation: fxParticleB 1.22s cubic-bezier(0.22, 1, 0.36, 1) 0.06s forwards;
+}
+
+.fxParticleC {
+  animation: fxParticleC 1.28s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .foliage,
+  .sunBeam,
+  .moonBeam,
   .dust1,
   .dust2,
   .dust3,
+  .dust4,
+  .dust5,
+  .moonMote1,
+  .moonMote2,
   .lampHalo,
+  .lampIgnite,
+  .bowlSteam1,
+  .bowlSteam2,
+  .bowlSteam3,
+  .bowlShimmer1,
+  .bowlShimmer2,
   .packWobble,
+  .itemMotion,
+  .itemMotion[data-pulse],
+  .snapDash,
+  .snapPulseA,
+  .snapPulseB,
+  .snapRingA,
+  .snapRingB,
+  .idleSelection,
+  .catMotion,
+  .catMotion[data-reaction],
   .catBreathe,
+  .catSleepBreathe,
   .catWalk,
+  .catPlay,
+  .catEatHead,
   .catTail,
+  .catTailPlay,
+  .catEarLeft,
+  .catEarRight,
+  .catSleepZ1,
+  .catSleepZ2,
   .teaserSwing,
-  .floatFx {
-    animation: none;
+  .floatFx,
+  .fxParticleA,
+  .fxParticleB,
+  .fxParticleC {
+    animation: none !important;
+  }
+
+  .beamLayer,
+  .lampHaloWrap,
+  .lampDayBloom,
+  .surfaceSprite,
+  .spriteLayer,
+  .spriteOverlay,
+  .itemMotion {
+    transition: none !important;
+  }
+
+  .itemDragging {
+    transform: none;
+  }
+
+  .dust1,
+  .dust2,
+  .dust3,
+  .dust4,
+  .dust5,
+  .moonMote1,
+  .moonMote2,
+  .bowlSteam1,
+  .bowlSteam2,
+  .bowlSteam3,
+  .bowlShimmer1,
+  .bowlShimmer2,
+  .fxParticleA,
+  .fxParticleB,
+  .fxParticleC,
+  .snapRingA,
+  .snapRingB {
+    display: none;
   }
 }

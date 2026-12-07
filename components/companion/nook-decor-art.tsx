@@ -124,6 +124,16 @@ export function NookSvgDefs({ prefix = "nook" }: { prefix?: string }) {
         <stop offset="52%" stopColor="#ffcf78" stopOpacity=".20" />
         <stop offset="100%" stopColor="#ffcf78" stopOpacity="0" />
       </radialGradient>
+      <radialGradient id={id("lamp-day-glow")} cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stopColor="#ffebc0" stopOpacity=".46" />
+        <stop offset="55%" stopColor="#ffd78a" stopOpacity=".16" />
+        <stop offset="100%" stopColor="#ffd78a" stopOpacity="0" />
+      </radialGradient>
+      <radialGradient id={id("lamp-ignite-bloom")} cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stopColor="#fff6d6" stopOpacity=".85" />
+        <stop offset="48%" stopColor="#ffda85" stopOpacity=".36" />
+        <stop offset="100%" stopColor="#ffcf78" stopOpacity="0" />
+      </radialGradient>
 
       {/* Furniture Materials */}
       <linearGradient id={id("oak-front")} x2="0" y2="1">
@@ -246,7 +256,10 @@ export function NookRoomShellGraphic({
           width={408}
           height={146}
           preserveAspectRatio="xMidYMid slice"
-          style={wallNeedsNightTint ? { filter: "brightness(0.76) saturate(0.88)" } : undefined}
+          className={artStyles.surfaceSprite}
+          style={{
+            filter: wallNeedsNightTint ? "brightness(0.76) saturate(0.88)" : "brightness(1) saturate(1)",
+          }}
         />
       ) : (
         <path
@@ -278,7 +291,10 @@ export function NookRoomShellGraphic({
             width={480}
             height={180}
             preserveAspectRatio="xMidYMid slice"
-            style={floorNeedsNightTint ? { filter: "brightness(0.76) saturate(0.88)" } : undefined}
+            className={artStyles.surfaceSprite}
+            style={{
+              filter: floorNeedsNightTint ? "brightness(0.76) saturate(0.88)" : "brightness(1) saturate(1)",
+            }}
           />
         ) : (
           FLOORBOARD_STRIPS.map((strip) => (
@@ -360,11 +376,13 @@ export function NookLightingGraphic({
   placed,
   isDark,
   mode,
+  registerLampIgniteRef,
 }: {
   prefix?: string;
   placed: readonly NookPlacedItem[];
   isDark: boolean;
   mode: "floor" | "halos";
+  registerLampIgniteRef?: (itemId: string, node: SVGCircleElement | null) => void;
 }) {
   const id = (name: string) => `${prefix}-${name}`;
   if (mode === "floor") {
@@ -377,20 +395,32 @@ export function NookLightingGraphic({
           if (!pos) return null;
           const xL = pos.x - 28;
           const xR = pos.x + 30;
+          const beamPath = `M${xL} 212 L${xR} 212 L${xR - 64} 316 L${xL - 68} 316 Z`;
           return (
             <g key={`beam-${item.id}`}>
-              <path
-                d={`M${xL} 212 L${xR} 212 L${xR - 64} 316 L${xL - 68} 316 Z`}
-                fill={`url(#${isDark ? id("moon-beam") : id("sun-beam")})`}
-                opacity={isDark ? ".82" : ".62"}
-              />
-              {!isDark ? (
-                <>
-                  <circle cx={pos.x - 18} cy={248} r={1.4} fill="#fff9df" className={artStyles.dust1} />
-                  <circle cx={pos.x - 36} cy={276} r={1.2} fill="#fff9df" className={artStyles.dust2} />
-                  <circle cx={pos.x - 22} cy={296} r={1.6} fill="#fff9df" className={artStyles.dust3} />
-                </>
-              ) : null}
+              <g className={artStyles.beamLayer} style={{ opacity: isDark ? 0 : 1 }}>
+                <path
+                  d={beamPath}
+                  fill={`url(#${id("sun-beam")})`}
+                  opacity=".62"
+                  className={artStyles.sunBeam}
+                />
+                <circle cx={pos.x - 18} cy={248} r={1.4} fill="#fff9df" className={artStyles.dust1} />
+                <circle cx={pos.x - 36} cy={276} r={1.2} fill="#fff9df" className={artStyles.dust2} />
+                <circle cx={pos.x - 22} cy={296} r={1.6} fill="#fff9df" className={artStyles.dust3} />
+                <circle cx={pos.x - 6} cy={264} r={1.1} fill="#fff4d1" className={artStyles.dust4} />
+                <circle cx={pos.x - 46} cy={294} r={1.25} fill="#fff9df" className={artStyles.dust5} />
+              </g>
+              <g className={artStyles.beamLayer} style={{ opacity: isDark ? 1 : 0 }}>
+                <path
+                  d={beamPath}
+                  fill={`url(#${id("moon-beam")})`}
+                  opacity=".82"
+                  className={artStyles.moonBeam}
+                />
+                <circle cx={pos.x - 24} cy={262} r={1.15} fill="#d9e7ff" className={artStyles.moonMote1} />
+                <circle cx={pos.x - 40} cy={288} r={1.05} fill="#cfe0ff" className={artStyles.moonMote2} />
+              </g>
             </g>
           );
         })}
@@ -398,25 +428,45 @@ export function NookLightingGraphic({
     );
   }
 
-  if (!isDark) return <g pointerEvents="none" />;
-
   return (
     <g pointerEvents="none">
       {placed.map((item) => {
         const spec = NookCatalog[item.kind];
-        if (!spec?.isLamp || item.lit === false) return null;
+        if (!spec?.isLamp) return null;
         const pos = getItemRenderTransform(item, placed);
         if (!pos) return null;
         const cy = item.layer === "wall" ? pos.y - 20 : pos.y - 24;
+        const isLit = item.lit !== false;
         return (
-          <circle
-            key={`halo-${item.id}`}
-            cx={pos.x}
-            cy={cy}
-            r={88}
-            fill={`url(#${id("lamp-halo")})`}
-            className={artStyles.lampHalo}
-          />
+          <g key={`halo-${item.id}`}>
+            <g className={artStyles.lampHaloWrap} style={{ opacity: isDark && isLit ? 1 : 0 }}>
+              <circle
+                cx={pos.x}
+                cy={cy}
+                r={88}
+                fill={`url(#${id("lamp-halo")})`}
+                className={isDark && isLit ? artStyles.lampHalo : undefined}
+              />
+            </g>
+            <circle
+              cx={pos.x}
+              cy={cy}
+              r={46}
+              fill={`url(#${id("lamp-day-glow")})`}
+              className={artStyles.lampDayBloom}
+              style={{ opacity: !isDark && isLit ? 0.56 : 0 }}
+            />
+            <g transform={`translate(${pos.x.toFixed(1)} ${cy.toFixed(1)})`}>
+              <circle
+                ref={registerLampIgniteRef ? (node) => registerLampIgniteRef(item.id, node) : undefined}
+                cx={0}
+                cy={0}
+                r={68}
+                fill={`url(#${id("lamp-ignite-bloom")})`}
+                className={artStyles.lampIgnite}
+              />
+            </g>
+          </g>
         );
       })}
     </g>
@@ -432,23 +482,171 @@ export function NookItemGraphic({
   isDark = false,
   lit = true,
   bowlFish = 0,
+  animated = false,
 }: {
   kind: NookItemKind;
   prefix?: string;
   isDark?: boolean;
   lit?: boolean;
   bowlFish?: number;
+  animated?: boolean;
 }) {
   const spec = NookCatalog[kind];
   const spriteSpec = NOOK_ITEM_SPRITES[kind];
   const spriteBox = spec.spriteBox ?? spriteSpec?.spriteBox;
+  const baseSpriteUrl = spec.spriteUrl || spriteSpec?.spriteUrl;
   const activeSpriteUrl =
     (kind === "ceramic_bowl" && bowlFish > 0 && spriteSpec?.spriteFullUrl) ||
     (spec.isLamp && !lit && spriteSpec?.spriteLitOffUrl) ||
     (isDark && spriteSpec?.spriteNightUrl) ||
-    spec.spriteUrl ||
-    spriteSpec?.spriteUrl;
+    baseSpriteUrl;
   const needsNightTint = Boolean(isDark && activeSpriteUrl && !spriteSpec?.spriteNightUrl);
+
+  if (animated && baseSpriteUrl && spriteBox) {
+    const nightFilter = spec.isLamp
+      ? isDark
+        ? lit
+          ? "brightness(0.96) saturate(1.06)"
+          : "brightness(0.72) saturate(0.84)"
+        : "brightness(1) saturate(1)"
+      : isDark && !spriteSpec?.spriteNightUrl
+        ? "brightness(0.76) saturate(0.88)"
+        : "brightness(1) saturate(1)";
+
+    // Dual-layer opacity cross-fade for window (Day / Night)
+    if (spriteSpec?.spriteNightUrl) {
+      return (
+        <g>
+          <image
+            href={baseSpriteUrl}
+            x={spriteBox.x}
+            y={spriteBox.y}
+            width={spriteBox.width}
+            height={spriteBox.height}
+            preserveAspectRatio="xMidYMax meet"
+          />
+          <image
+            href={spriteSpec.spriteNightUrl}
+            x={spriteBox.x}
+            y={spriteBox.y}
+            width={spriteBox.width}
+            height={spriteBox.height}
+            preserveAspectRatio="xMidYMax meet"
+            className={artStyles.spriteOverlay}
+            style={{ opacity: isDark ? 1 : 0 }}
+          />
+        </g>
+      );
+    }
+
+    // Dual-layer opacity cross-fade for lamps (Lit / Off)
+    if (spec.isLamp && spriteSpec?.spriteLitOffUrl) {
+      return (
+        <g>
+          <image
+            href={baseSpriteUrl}
+            x={spriteBox.x}
+            y={spriteBox.y}
+            width={spriteBox.width}
+            height={spriteBox.height}
+            preserveAspectRatio="xMidYMax meet"
+            className={artStyles.spriteLayer}
+            style={{ filter: nightFilter }}
+          />
+          <image
+            href={spriteSpec.spriteLitOffUrl}
+            x={spriteBox.x}
+            y={spriteBox.y}
+            width={spriteBox.width}
+            height={spriteBox.height}
+            preserveAspectRatio="xMidYMax meet"
+            className={artStyles.spriteOverlay}
+            style={{ opacity: lit ? 0 : 1, filter: nightFilter }}
+          />
+        </g>
+      );
+    }
+
+    // Dual-layer opacity cross-fade + active fish steam/shimmer for ceramic_bowl
+    if (kind === "ceramic_bowl" && spriteSpec?.spriteFullUrl) {
+      const hasFish = bowlFish > 0;
+      return (
+        <g>
+          <image
+            href={baseSpriteUrl}
+            x={spriteBox.x}
+            y={spriteBox.y}
+            width={spriteBox.width}
+            height={spriteBox.height}
+            preserveAspectRatio="xMidYMax meet"
+            className={artStyles.spriteLayer}
+            style={{ filter: nightFilter }}
+          />
+          <image
+            href={spriteSpec.spriteFullUrl}
+            x={spriteBox.x}
+            y={spriteBox.y}
+            width={spriteBox.width}
+            height={spriteBox.height}
+            preserveAspectRatio="xMidYMax meet"
+            className={artStyles.spriteOverlay}
+            style={{ opacity: hasFish ? 1 : 0, filter: nightFilter }}
+          />
+          {hasFish ? (
+            <g pointerEvents="none" fill="none">
+              <path
+                d="M-6 -14.5 q-2.2 -4 0.5 -7.5"
+                stroke="#fff6e2"
+                strokeWidth={1.15}
+                strokeLinecap="round"
+                className={artStyles.bowlSteam1}
+              />
+              <path
+                d="M0.5 -15.5 q2 -4.2 -0.6 -8"
+                stroke="#fff2d6"
+                strokeWidth={1.2}
+                strokeLinecap="round"
+                className={artStyles.bowlSteam2}
+              />
+              <path
+                d="M6.5 -14 q-1.8 -3.6 0.8 -6.8"
+                stroke="#fff6e2"
+                strokeWidth={1.05}
+                strokeLinecap="round"
+                className={artStyles.bowlSteam3}
+              />
+              <path
+                d="M-7.5 -12 l1.3 -2.2 l1.3 2.2 l-1.3 2.2 Z"
+                fill="#ffe6a8"
+                stroke="none"
+                className={artStyles.bowlShimmer1}
+              />
+              <path
+                d="M6.8 -11.5 l1.1 -1.9 l1.1 1.9 l-1.1 1.9 Z"
+                fill="#fff2c8"
+                stroke="none"
+                className={artStyles.bowlShimmer2}
+              />
+            </g>
+          ) : null}
+        </g>
+      );
+    }
+
+    // All other matte gouache sprites: completely still at rest, smooth Day/Night filter
+    return (
+      <image
+        href={baseSpriteUrl}
+        x={spriteBox.x}
+        y={spriteBox.y}
+        width={spriteBox.width}
+        height={spriteBox.height}
+        preserveAspectRatio="xMidYMax meet"
+        className={artStyles.spriteLayer}
+        style={{ filter: nightFilter }}
+      />
+    );
+  }
 
   if (activeSpriteUrl && spriteBox) {
     return (
