@@ -1,8 +1,41 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { EditorDraft } from "../components/editor-draft.ts";
+import {
+  buildDevSandboxSnapshot,
+  simulateSandboxClaimLetterGift,
+  simulateSandboxDispatchCat,
+  simulateSandboxFeedStudy,
+  simulateSandboxPromoteCat,
+  simulateSandboxPullPack,
+  simulateSandboxServeCafe,
+} from "../app/(app)/hachimi/dev-sandbox.ts";
+import {
+  clearEditorRecovery,
+  pendingNewId,
+  readPending,
+  sameFields,
+  writePending,
+} from "../components/editor-recovery.ts";
+import { authPageHref, safeAuthNext } from "../lib/auth-next.ts";
+import {
+  confirmPasswordValidationMessage,
+  normalizeUsername,
+  passwordValidationMessage,
+  usernameValidationMessage,
+} from "../lib/auth-rules.ts";
 import { composeBodyWithChecklist, splitBodyAndChecklist } from "../lib/checklist-body.ts";
 import { CAT_BINDER_COPY, NOOK_ITEM_COPY } from "../lib/copy/hachimi.ts";
+import {
+  entryTitle,
+  formatDiaryDate,
+  isMood,
+  isValidEntryDate,
+  moodLabel,
+  todayInDiaryZone,
+} from "../lib/entries.ts";
+import { beginLoginAttempt, readClientIp } from "../lib/login-rate-limit.ts";
 import {
   CAFE_DAILY_ORDER_LIMIT,
   CAFE_REGULARS,
@@ -23,10 +56,12 @@ import {
   calendarDaysBetween,
   canPromoteCat,
   canRenameCat,
+  cleanCopy,
   computeCatDepthZ,
   computeCafeHourlyRate,
   computeCafeTipJar,
   computeRegularOrderReward,
+  findAutoSpot,
   findCatWalkPath,
   floorToSvg,
   getCatCraftDisplayLabel,
@@ -50,6 +85,12 @@ import {
   validatePlacementCandidate,
   validateRoomStateStructure,
 } from "../lib/nook-catalog.ts";
+import {
+  digestSessionToken,
+  hashPassword,
+  verifyDummyPassword,
+  verifyPassword,
+} from "../lib/password-crypto.ts";
 import { matchesImageMagicBytes } from "../lib/photo-guard.ts";
 import { MAX_TAGS, normalizeTag, parseTagsInput } from "../lib/tags.ts";
 
@@ -501,6 +542,433 @@ describe("Stage 3 promotion ladder, study feeding caps, isolated cafe & letters"
       assert.ok(CAT_BINDER_COPY.templates[code]?.defaultName.trim().length > 0, `missing cat copy for ${code}`);
       assert.ok(CAT_BINDER_COPY.templates[code]?.quote.trim().length > 0, `missing cat quote for ${code}`);
       assert.ok(code in CAT_TEMPLATE_SPRITES, `missing sprite slot for ${code}`);
+    }
+  });
+
+  it("finds auto-placement spots on surfaces first and prevents diagonal cat corner-cutting", () => {
+    const placed = [
+      { id: "t1", kind: "side_table" as const, layer: "floor" as const, flipX: false, gx: 1.0, gy: 1.0 },
+    ];
+    const firstStack = findAutoSpot(placed, "vermilion_diary");
+    assert.deepEqual(firstStack, { layer: "surface", parentId: "t1", slotIdx: 0 });
+
+    // Once side_table's single slot is occupied, next stackable item falls back to floor
+    const withStacked = [
+      ...placed,
+      { id: "d1", kind: "vermilion_diary" as const, layer: "surface" as const, flipX: false, parentId: "t1", slotIdx: 0 },
+    ];
+    const fallbackFloor = findAutoSpot(withStacked, "ceramic_bowl");
+    assert.equal(fallbackFloor?.layer, "floor");
+
+    // Two diagonal solid blocks sharing a corner must not be cut diagonally by BFS
+    const diagonalWall = [
+      { id: "b1", kind: "side_table" as const, layer: "floor" as const, flipX: false, gx: 2.0, gy: 1.5 },
+      { id: "b2", kind: "side_table" as const, layer: "floor" as const, flipX: false, gx: 3.0, gy: 2.5 },
+    ];
+    const path = findCatWalkPath(diagonalWall, 3.5, 1.5, 1.5, 3.0);
+    assert.ok(path.length >= 2);
+    for (const pt of path) {
+      assert.equal(isFloorPointBlockedForCat(diagonalWall, pt.gx, pt.gy), false);
+    }
+  });
+});
+
+describe("auth open-redirect guard, credential rules & scrypt password crypto", () => {
+  it("allows safe internal paths and blocks open-redirect or auth-loop vectors", () => {
+    assert.equal(safeAuthNext("/timeline"), "/timeline");
+    assert.equal(safeAuthNext("/timeline?tab=drafts&day=2026-12-07#reader"), "/timeline?tab=drafts&day=2026-12-07#reader");
+    assert.equal(safeAuthNext("/hachimi"), "/hachimi");
+
+    assert.equal(safeAuthNext(null), null);
+    assert.equal(safeAuthNext("https://evil.example/timeline"), null);
+    assert.equal(safeAuthNext("//evil.example"), null);
+    assert.equal(safeAuthNext("/%2f/evil.example"), null);
+    assert.equal(safeAuthNext("/%2f%2fevil.example"), null);
+    assert.equal(safeAuthNext("/\\evil.example"), null);
+    assert.equal(safeAuthNext("/%5cevil.example"), null);
+    assert.equal(safeAuthNext("javascript:alert(1)"), null);
+    assert.equal(safeAuthNext("/timeline\u0000"), null);
+    assert.equal(safeAuthNext("/timeline\r\nX-Injected: 1"), null);
+    assert.equal(safeAuthNext("/login"), null);
+    assert.equal(safeAuthNext("/register?next=/timeline"), null);
+    assert.equal(safeAuthNext("/timeline/../login"), null);
+
+    assert.equal(authPageHref("/login", "/hachimi?scene=cafe"), "/login?next=%2Fhachimi%3Fscene%3Dcafe");
+    assert.equal(authPageHref("/register", null), "/register");
+  });
+
+  it("validates usernames and UTF-16 / UTF-8 password boundaries", () => {
+    assert.equal(normalizeUsername("  Puzv_2026 "), "puzv_2026");
+    assert.equal(normalizeUsername("ab"), null);
+    assert.equal(normalizeUsername("a".repeat(33)), null);
+    assert.equal(normalizeUsername("bad-name"), null);
+    assert.equal(usernameValidationMessage("ok_user"), null);
+    assert.ok(usernameValidationMessage("x"));
+
+    assert.ok(passwordValidationMessage("short77"));
+    assert.equal(passwordValidationMessage("valid-pass-123"), null);
+    assert.ok(passwordValidationMessage("a".repeat(129)));
+    assert.equal(confirmPasswordValidationMessage("valid-pass-123", ""), "请再次输入密码。");
+    assert.equal(confirmPasswordValidationMessage("valid-pass-123", "mismatch"), "两次输入的密码不一致。");
+    assert.equal(confirmPasswordValidationMessage("valid-pass-123", "valid-pass-123"), null);
+  });
+
+  it("hashes and verifies scrypt$v1 passwords in constant time and fails closed on tampering", async () => {
+    const encoded = await hashPassword("correct-horse-battery-staple");
+    assert.ok(encoded.startsWith("scrypt$v1$32768$8$1$"));
+    assert.equal(await verifyPassword("correct-horse-battery-staple", encoded), true);
+    assert.equal(await verifyPassword("wrong-horse-battery-staple", encoded), false);
+
+    // Malformed / tampered encodings fail closed
+    assert.equal(await verifyPassword("correct-horse-battery-staple", `${encoded}$extra`), false);
+    assert.equal(await verifyPassword("correct-horse-battery-staple", "scrypt$v2$32768$8$1$abc$def"), false);
+    assert.equal(await verifyPassword("correct-horse-battery-staple", "not-a-hash"), false);
+    assert.equal(await verifyDummyPassword("any-password"), false);
+
+    const digest = digestSessionToken("sample-session-token");
+    assert.equal(digest.length, 64);
+    assert.equal(digest, digestSessionToken("sample-session-token"));
+  });
+});
+
+describe("login dual-bucket rate limiter", () => {
+  it("extracts bounded client IPs and enforces concurrent pending + failure lockouts", () => {
+    const h1 = new Headers({ "x-forwarded-for": " 203.0.113.9 , 10.0.0.1 " });
+    assert.equal(readClientIp(h1), "203.0.113.9");
+
+    const h2 = new Headers({ "x-real-ip": "FE80::1" });
+    assert.equal(readClientIp(h2), "fe80::1");
+
+    const hLong = new Headers({ "x-forwarded-for": "1".repeat(200) });
+    assert.equal(readClientIp(hLong), "unknown");
+
+    const runtime = globalThis as typeof globalThis & {
+      hachimiLoginRateLimit?: {
+        usernames: Map<string, unknown>;
+        ips: Map<string, unknown>;
+        nextSweepAt: number;
+      };
+    };
+    runtime.hachimiLoginRateLimit?.usernames.clear();
+    runtime.hachimiLoginRateLimit?.ips.clear();
+
+    try {
+      const user = "rate_limit_unit_user";
+      const ip = "198.51.100.42";
+
+      // 4 recorded failures + 1 in-flight pending reservation must block a 6th concurrent attempt
+      for (let i = 0; i < 4; i++) {
+        const attempt = beginLoginAttempt(user, ip);
+        assert.ok("finish" in attempt);
+        attempt.finish("failure");
+      }
+      const inFlight = beginLoginAttempt(user, ip);
+      assert.ok("finish" in inFlight);
+
+      const blockedConcurrent = beginLoginAttempt(user, ip);
+      assert.ok("retryAfterMinutes" in blockedConcurrent);
+      assert.ok(blockedConcurrent.retryAfterMinutes >= 1);
+
+      // If the 5th attempt succeeds, the username failure bucket resets cleanly
+      inFlight.finish("success");
+      const afterSuccess = beginLoginAttempt(user, ip);
+      assert.ok("finish" in afterSuccess);
+      afterSuccess.finish("ignored");
+    } finally {
+      runtime.hachimiLoginRateLimit?.usernames.clear();
+      runtime.hachimiLoginRateLimit?.ips.clear();
+    }
+  });
+});
+
+describe("diary entry helpers & Asia/Shanghai calendar date boundaries", () => {
+  it("validates calendar dates, extracts fallback titles, and computes Asia/Shanghai today across UTC midnight", () => {
+    assert.equal(isMood(3), true);
+    assert.equal(isMood(0), false);
+    assert.equal(moodLabel(5), "满足");
+    assert.equal(moodLabel(9), null);
+
+    assert.equal(isValidEntryDate("2024-02-29"), true);
+    assert.equal(isValidEntryDate("2026-02-29"), false);
+    assert.equal(isValidEntryDate("2026-04-31"), false);
+    assert.equal(isValidEntryDate("0000-01-01"), false);
+    assert.equal(isValidEntryDate("2026-12-07"), true);
+
+    assert.equal(entryTitle({ title: "  冬夜记  ", body: "正文首行" }), "冬夜记");
+    assert.equal(entryTitle({ title: "   ", body: "\r\n  第一行作为标题 \r\n第二行" }), "第一行作为标题");
+    assert.equal(entryTitle({ title: null, body: " \n\t " }), "无题");
+
+    assert.equal(formatDiaryDate("2026-12-07"), "2026 年 12 月 7 日 · 周一");
+
+    // 15:59:59Z is 23:59:59+08:00 (same day); 16:00:01Z is 00:00:01+08:00 (next day in Shanghai!)
+    assert.equal(todayInDiaryZone(new Date("2026-12-07T15:59:59.000Z")), "2026-12-07");
+    assert.equal(todayInDiaryZone(new Date("2026-12-07T16:00:01.000Z")), "2026-12-08");
+  });
+});
+
+describe("EditorDraft CAS write queue & sessionStorage tab recovery", () => {
+  function withMockBrowserEnv<T>(fn: (storage: Map<string, string>) => Promise<T>): Promise<T> {
+    const backing = new Map<string, string>();
+    const mockStorage = {
+      get length() {
+        return backing.size;
+      },
+      key(index: number) {
+        return Array.from(backing.keys())[index] ?? null;
+      },
+      getItem(k: string) {
+        return backing.has(k) ? backing.get(k)! : null;
+      },
+      setItem(k: string, v: string) {
+        backing.set(k, String(v));
+      },
+      removeItem(k: string) {
+        backing.delete(k);
+      },
+      clear() {
+        backing.clear();
+      },
+    } as Storage;
+
+    const g = globalThis as unknown as Record<string, unknown>;
+    const prevSession = g.sessionStorage;
+    const prevWindow = g.window;
+    g.sessionStorage = mockStorage;
+    g.window = {
+      location: { href: "https://diary.example/entries/new" },
+      history: { replaceState() {} },
+    };
+
+    return fn(backing).finally(() => {
+      if (prevSession === undefined) delete g.sessionStorage;
+      else g.sessionStorage = prevSession;
+      if (prevWindow === undefined) delete g.window;
+      else g.window = prevWindow;
+    });
+  }
+
+  it("defaults new drafts to Asia/Shanghai today, drains queued edits sequentially, and recovers unsynced tab text", async () => {
+    await withMockBrowserEnv(async () => {
+      const calls: Array<{ revision: number; body: string }> = [];
+      let releaseFirstSave: (() => void) | null = null;
+
+      const editor = new EditorDraft(
+        {
+          ownerId: "00000000-0000-4000-8000-000000000010",
+          scope: "scope-a",
+          entryId: null,
+          baseVersion: null,
+          requestedId: null,
+          initial: { date: "", title: "", body: "", mood: "", tags: "" },
+          draft: null,
+        },
+        async (input) => {
+          calls.push({ revision: input.revision, body: input.fields.body });
+          if (calls.length === 1) {
+            await new Promise<void>((resolve) => {
+              releaseFirstSave = resolve;
+            });
+          }
+          return { ok: true, revision: input.revision + 1 };
+        },
+      );
+
+      assert.equal(editor.attach(), null);
+      assert.equal(editor.snapshot().fields.date, todayInDiaryZone());
+
+      editor.change("body", "第一句");
+      const draftId = editor.snapshot().id!;
+      assert.ok(draftId);
+      assert.equal(pendingNewId("scope-a"), draftId);
+
+      // Start flushing first edit, mutate again mid-flight, then release first save
+      const flushing = editor.flush();
+      editor.change("body", "第一句 + 第二句");
+      releaseFirstSave!();
+      assert.equal(await flushing, true);
+
+      assert.equal(calls.length, 2);
+      assert.equal(calls[0].revision, 0);
+      assert.equal(calls[1].revision, 1);
+      assert.equal(calls[1].body, "第一句 + 第二句");
+      assert.equal(editor.snapshot().status, "saved");
+      assert.equal(editor.snapshot().revision, 2);
+      assert.equal(readPending("scope-a", draftId), null);
+
+      // Simulate tab crash recovery when server revision matches vs conflicts
+      const crashedFields = { date: "2026-12-07", title: "断网暂存", body: "还没同步完", mood: "3", tags: "夜记" };
+      assert.equal(
+        writePending("scope-b", {
+          id: draftId,
+          entryId: null,
+          baseVersion: null,
+          revision: 2,
+          fields: crashedFields,
+          sending: null,
+          writer: "old-tab",
+        }),
+        true,
+      );
+      assert.equal(sameFields(crashedFields, { ...crashedFields }), true);
+
+      const conflicted = new EditorDraft(
+        {
+          ownerId: "00000000-0000-4000-8000-000000000010",
+          scope: "scope-b",
+          entryId: null,
+          baseVersion: null,
+          requestedId: draftId,
+          initial: crashedFields,
+          draft: {
+            id: draftId,
+            entryId: null,
+            baseVersion: null,
+            revision: 5, // Server moved ahead in another tab
+            fields: { ...crashedFields, body: "另一标签页已改" },
+          },
+        },
+        async () => ({ ok: true, revision: 6 }),
+      );
+
+      conflicted.attach();
+      assert.equal(conflicted.snapshot().status, "conflict");
+      assert.equal(conflicted.snapshot().fields.body, "还没同步完");
+      const forkedId = conflicted.saveAsNew();
+      assert.ok(forkedId && forkedId !== draftId);
+      assert.equal(readPending("scope-b", forkedId)?.revision, 0);
+
+      clearEditorRecovery();
+      assert.equal(readPending("scope-b", forkedId!), null);
+    });
+  });
+});
+
+describe("cleanCopy emoji stripping & Hachimi pure sandbox simulator", () => {
+  it("strips leading decorative emojis and status glyphs while preserving body text", () => {
+    assert.equal(cleanCopy("🃏 猫包与猫册"), "猫包与猫册");
+    assert.equal(cleanCopy("🛋️ 家具与小铺"), "家具与小铺");
+    assert.equal(cleanCopy("✓ ✨ 🐾 已收下随信小鱼干"), "已收下随信小鱼干");
+    assert.equal(cleanCopy("无前缀文案"), "无前缀文案");
+    // Pure emoji input falls back to original string instead of empty string
+    assert.equal(cleanCopy("🐾"), "🐾");
+  });
+
+  it("simulates sandbox feeding, 5-step promotion, 3-way cat dispatch, pack pulls & cafe milestones purely in memory", () => {
+    const today = "2026-12-07";
+    const t0 = 1_765_100_000_000;
+    const snap = buildDevSandboxSnapshot(today, t0);
+
+    // Spatial exclusivity invariant on initial snapshot
+    const barIds = new Set(snap.cafeState.barSlots.filter(Boolean));
+    for (const studyId of snap.studyCatIds) {
+      assert.equal(barIds.has(studyId), false);
+    }
+
+    // 1. Study feeding with ceramic_bowl floor bonus (+18 affection, -5 fish)
+    const feedRes = simulateSandboxFeedStudy({
+      fish: snap.fish,
+      cats: snap.cats,
+      studyCatIds: snap.studyCatIds,
+      placed: [{ id: "bowl-1", kind: "ceramic_bowl", layer: "floor", gx: 1, gy: 1, flipX: false }],
+      usedToday: 0,
+      today,
+      nowMs: t0 + 1000,
+    });
+    assert.equal(feedRes.ok, true);
+    if (!feedRes.ok) throw new Error("expected sandbox feed ok");
+    assert.equal(feedRes.bondGain, 18);
+    assert.equal(feedRes.fish, snap.fish - 5);
+
+    // 2. Promote Mianmian consecutively from N -> R -> SR -> SSR -> UR -> UR Wax Seal
+    let cats = feedRes.cats;
+    let fish = feedRes.fish;
+    let letters = snap.letters;
+    for (let step = 0; step < 5; step++) {
+      const promo = simulateSandboxPromoteCat({
+        catId: "sandbox-cat-mianmian",
+        fish,
+        cats,
+        letters,
+        today,
+      });
+      assert.equal(promo.ok, true);
+      if (!promo.ok) throw new Error("expected sandbox promote ok");
+      cats = promo.cats;
+      fish = promo.fish;
+      letters = promo.letters;
+    }
+    const maxedMianmian = cats.find((c) => c.id === "sandbox-cat-mianmian")!;
+    assert.equal(maxedMianmian.rarity, "UR");
+    assert.equal(maxedMianmian.hasWaxSeal, true);
+    assert.equal(
+      simulateSandboxPromoteCat({ catId: "sandbox-cat-mianmian", fish, cats, letters, today }).ok,
+      false,
+    );
+
+    // 3. Dispatch cafe cat into Study (up to 3 max, removing it from Cafe barSlots)
+    const disp = simulateSandboxDispatchCat({
+      catId: "sandbox-cat-nuomi",
+      target: "study",
+      cats,
+      studyCatIds: snap.studyCatIds,
+      cafeState: snap.cafeState,
+      nowMs: t0 + 3_600_000,
+    });
+    assert.equal(disp.ok, true);
+    if (!disp.ok) throw new Error("expected sandbox dispatch ok");
+    assert.equal(disp.studyCatIds.includes("sandbox-cat-nuomi"), true);
+    assert.equal(disp.cafeState.barSlots.includes("sandbox-cat-nuomi"), false);
+    assert.ok(disp.cafeState.bankedFish > snap.cafeState.bankedFish);
+
+    // 4th study cat must be rejected when Study already holds 3 cats
+    const overflow = simulateSandboxDispatchCat({
+      catId: "sandbox-cat-yunduo",
+      target: "study",
+      cats,
+      studyCatIds: disp.studyCatIds,
+      cafeState: disp.cafeState,
+      nowMs: t0 + 3_600_000,
+    });
+    assert.equal(overflow.ok, false);
+
+    // 4. Pack pull duplicate awards +25 fish & +15 affection
+    const dupPull = simulateSandboxPullPack({
+      payMode: "pack",
+      rollPercent: 0, // journal_mianmian (already owned)
+      nowMs: t0 + 5000,
+      stamps: snap.stamps,
+      fish,
+      unopenedPacks: 2,
+      cats,
+      studyCatIds: snap.studyCatIds,
+    });
+    assert.equal(dupPull.isDuplicate, true);
+    assert.equal(dupPull.fishBonus, 25);
+    assert.equal(dupPull.unopenedPacks, 1);
+
+    // 5. Serve 3 cafe regulars to unlock cafe_guest_milestone_3 letter & claim its gift
+    const cafeState = { ...snap.cafeState, totalOrdersServed: 2 };
+    const serveRes = simulateSandboxServeCafe({
+      recipeId: "sig_nuomi",
+      fish,
+      cats,
+      cafeState,
+      letters: [],
+      today,
+    });
+    assert.equal(serveRes.ok, true);
+    if (!serveRes.ok) throw new Error("expected sandbox serve ok");
+    assert.equal(serveRes.letters[0]?.id, "cafe_guest_milestone_3");
+
+    const giftRes = simulateSandboxClaimLetterGift({
+      letterId: "cafe_guest_milestone_3",
+      fish: serveRes.fish,
+      letters: serveRes.letters,
+    });
+    assert.equal(giftRes.ok, true);
+    if (giftRes.ok) {
+      assert.equal(giftRes.fish, serveRes.fish + 12);
+      assert.equal(giftRes.letters[0]?.giftClaimed, true);
     }
   });
 });

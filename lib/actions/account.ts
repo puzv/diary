@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 
 import {
@@ -81,6 +82,7 @@ export async function changePasswordAction(
       });
     });
     evictUserCachedSessions(user.id, currentDigest);
+    revalidatePath("/account");
     return { status: "success", message: "登录密码已更新。" };
   } catch {
     return { status: "error", message: "密码暂时没有更新成功，请稍后再试。" };

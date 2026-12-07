@@ -8,8 +8,7 @@ import { solarTermsOfMonth } from "@/lib/solar-terms";
 import { timelineHref } from "./notebook-links";
 import styles from "./calendar.module.css";
 
-const months = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"];
-const sundayWeekdays = ["日", "一", "二", "三", "四", "五", "六"];
+const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
 
 export function monthLabel(month: string) {
   return `${Number(month.slice(0, 4))} 年 ${Number(month.slice(5))} 月`;
@@ -26,8 +25,6 @@ export function NotebookCalendar({ initialMonth, days, onClose, selectedDay }: {
   const monthHeading = useId();
   const [month, setMonth] = useState(initialMonth);
   const { linkPrefetchProps } = useIntentPrefetch();
-  const minimal = true;
-  const weekdays = sundayWeekdays;
   const first = new Date(month + "-01T00:00:00Z");
   const terms = new Map(solarTermsOfMonth(first.getUTCFullYear(), first.getUTCMonth() + 1).map(term => [term.date, term.name]));
   const firstTermDate = Array.from(terms.keys())[0];
@@ -58,33 +55,24 @@ export function NotebookCalendar({ initialMonth, days, onClose, selectedDay }: {
 
   return (
     <dialog ref={dialog} className={styles.sheet} aria-labelledby={heading} onClose={onClose}
-      data-minimal-calendar={minimal ? "" : undefined}>
+      data-minimal-calendar="">
       <header className={styles.top}>
         <h2 id={heading}>按月翻阅</h2>
         <button className={styles.close} type="button" aria-label="关闭日历" onClick={() => dialog.current?.close()}>
-          {minimal
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src="/minimal/calendar-close.svg" alt="" width={18} height={18} />
-            : <span aria-hidden="true">×</span>}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/minimal/calendar-close.svg" alt="" width={18} height={18} />
         </button>
       </header>
       <div className={styles.masthead}>
         <h3 id={monthHeading} className={styles.period} aria-live="polite" aria-atomic="true">
-          {minimal ? (
-            <>{first.getUTCFullYear()}年 {first.getUTCMonth() + 1}月</>
-          ) : (
-            <>
-              <span className={styles.year}>{first.getUTCFullYear()} 年</span>
-              <span className={styles.month}>{months[first.getUTCMonth()]}月</span>
-            </>
-          )}
+          {first.getUTCFullYear()}年 {first.getUTCMonth() + 1}月
         </h3>
         <div className={styles.turn}>
           <button type="button" aria-label="上个月" disabled={month === "0001-01"} onClick={() => moveMonth(-1)}>
-            <span aria-hidden="true">{minimal ? "← 上月" : "←"}</span>
+            <span aria-hidden="true">← 上月</span>
           </button>
           <button type="button" aria-label="下个月" disabled={month === "9999-12"} onClick={() => moveMonth(1)}>
-            <span aria-hidden="true">{minimal ? "下月 →" : "→"}</span>
+            <span aria-hidden="true">下月 →</span>
           </button>
         </div>
       </div>
@@ -99,10 +87,10 @@ export function NotebookCalendar({ initialMonth, days, onClose, selectedDay }: {
                 const day = dates[week * 7 + column - offset];
                 const term = day && terms?.get(day.date);
                 const label = day && `${monthLabel(month)} ${day.number} 日${term ? `，${term}` : ""}`;
-                const current = minimal && day && day.date === selectedDay ? "date" as const : undefined;
+                const current = day && day.date === selectedDay ? "date" as const : undefined;
                 const marker = term && <span className={styles.solarTerm} aria-hidden="true"
-                  data-minimal-calendar-term={minimal ? "" : undefined}
-                  data-minimal-term-mark={minimal && day && (day.count > 0 || day.date === firstTermDate) ? "" : undefined}>{term}</span>;
+                  data-minimal-calendar-term=""
+                  data-minimal-term-mark={day && (day.count > 0 || day.date === firstTermDate) ? "" : undefined}>{term}</span>;
                 return (
                   <td key={weekday} aria-label={term && day?.count === 0 ? label : undefined}>
                     {day && (day.count > 0 ? (
@@ -115,14 +103,14 @@ export function NotebookCalendar({ initialMonth, days, onClose, selectedDay }: {
                         aria-label={`${label}，${day.count} 篇日记`}
                         aria-current={current}
                         data-day={day.date}
-                        transitionTypes={minimal ? ["minimal-read"] : undefined}
+                        transitionTypes={["minimal-read"]}
                         onNavigate={() => dialog.current?.close()}
                       >
                         <span className={styles.stampedNumber}>{day.number}</span>
                         {marker}
                       </Link>
                     ) : <time dateTime={day.date} aria-current={current}>
-                      {minimal ? <span data-minimal-calendar-number="">{day.number}</span> : day.number}{marker}
+                      <span data-minimal-calendar-number="">{day.number}</span>{marker}
                     </time>)}
                   </td>
                 );
@@ -131,10 +119,10 @@ export function NotebookCalendar({ initialMonth, days, onClose, selectedDay }: {
           ))}
         </tbody>
       </table>
-      <p className={styles.foot} data-minimal-calendar-foot={minimal ? "" : undefined}>
+      <p className={styles.foot} data-minimal-calendar-foot="">
         {recordedDays > 0 && <span className={styles.imprint} aria-hidden="true" />}
         {recordedDays
-          ? (minimal ? `有日记的日期 · 本月记录 ${recordedDays} 天` : `有日记 · ${recordedDays} 天`)
+          ? `有日记的日期 · 本月记录 ${recordedDays} 天`
           : "本月暂无日记"}
       </p>
     </dialog>

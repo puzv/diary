@@ -124,13 +124,6 @@
 }
 
 /* Editor capture strip & attachments ------------------------------------- */
-.captureStrip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-
 .captureButton {
   display: inline-flex;
   align-items: center;
@@ -155,61 +148,6 @@
 .captureButton:disabled {
   opacity: 0.48;
   cursor: default;
-}
-
-.tagEditor {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.editableTag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 8px 0 10px;
-  border: 1px solid var(--m-line, rgb(28 28 26 / 8.5%));
-  border-radius: 999px;
-  background: var(--m-inset, #f3f0e9);
-  color: var(--m-ink-2, #55544f);
-  font: 400 12px / 18px var(--font-sans);
-}
-
-.editableTag button {
-  border: 0;
-  padding: 0 2px;
-  background: transparent;
-  color: var(--muted, #66645d);
-  font: inherit;
-  line-height: 1;
-}
-
-.editableTag button:hover {
-  color: var(--ink, #1c1c1a);
-}
-
-.tagInputForm {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.tagInput {
-  width: 112px;
-  min-height: 28px;
-  padding: 2px 0;
-  border: 0;
-  border-bottom: 1px solid var(--line-strong, #cfccc4);
-  background: transparent;
-  color: var(--ink, #1c1c1a);
-  font: 400 12px / 18px var(--font-sans);
-}
-
-.tagInput:focus {
-  outline: none;
-  border-bottom-color: var(--ink, #1c1c1a);
 }
 
 .photoList {

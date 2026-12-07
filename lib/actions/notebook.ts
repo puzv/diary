@@ -75,9 +75,19 @@ async function changeItem(tx: Prisma.TransactionClient, ownerId: string, { id, k
   }
   if (kind === "entry") {
     if (operation === "purge") {
-      const purged = (await tx.entry.deleteMany({ where: { ...where, deletedAt: { not: null } } })).count === 1;
-      if (purged) await tx.entryPhoto.deleteMany({ where: { ownerId, itemId: id } });
-      return purged;
+      const [res] = await tx.$queryRaw<{ purged: boolean }[]>`
+        WITH deleted_entry AS (
+          DELETE FROM entries
+          WHERE id = ${id}::uuid AND owner_id = ${ownerId}::uuid AND deleted_at IS NOT NULL
+          RETURNING id
+        ),
+        deleted_photos AS (
+          DELETE FROM entry_photos
+          WHERE owner_id = ${ownerId}::uuid AND item_id IN (SELECT id FROM deleted_entry)
+        )
+        SELECT EXISTS (SELECT 1 FROM deleted_entry) AS purged
+      `;
+      return Boolean(res?.purged);
     }
     if (operation === "trash") return (await tx.$executeRaw`UPDATE entries SET deleted_at = now()
       WHERE id = ${id}::uuid AND owner_id = ${ownerId}::uuid AND deleted_at IS NULL`) === 1;
@@ -86,9 +96,22 @@ async function changeItem(tx: Prisma.TransactionClient, ownerId: string, { id, k
   } else {
     const standalone = { ...where, entryId: null };
     if (operation === "purge") {
-      const purged = (await tx.entryDraft.deleteMany({ where: { ...standalone, deletedAt: { not: null } } })).count === 1;
-      if (purged) await tx.entryPhoto.deleteMany({ where: { ownerId, itemId: id } });
-      return purged;
+      const [res] = await tx.$queryRaw<{ purged: boolean }[]>`
+        WITH deleted_draft AS (
+          DELETE FROM entry_drafts
+          WHERE id = ${id}::uuid
+            AND owner_id = ${ownerId}::uuid
+            AND entry_id IS NULL
+            AND deleted_at IS NOT NULL
+          RETURNING id
+        ),
+        deleted_photos AS (
+          DELETE FROM entry_photos
+          WHERE owner_id = ${ownerId}::uuid AND item_id IN (SELECT id FROM deleted_draft)
+        )
+        SELECT EXISTS (SELECT 1 FROM deleted_draft) AS purged
+      `;
+      return Boolean(res?.purged);
     }
     if (operation === "trash" || operation === "restore") {
       const trash = operation === "trash";

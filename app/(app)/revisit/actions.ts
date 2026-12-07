@@ -120,16 +120,21 @@ export async function searchJournal(
   }
 }
 
-export async function recallJournal(
-  expectedOwner: string, _previous: MemoryState, form: FormData,
-): Promise<MemoryState> {
-  return readMemory(expectedOwner, form, false);
-}
-
 export async function recallMinimalJournal(
   expectedOwner: string, _previous: MinimalMemoryState, form: FormData,
 ): Promise<MinimalMemoryState> {
-  return readMemory(expectedOwner, form, true);
+  const { prisma, user } = await requireUser();
+  if (expectedOwner !== user.id) return { message: "登录账号已切换，请刷新页面。" };
+  const localDate = form.get("today");
+  const today = typeof localDate === "string" && isValidEntryDate(localDate)
+    ? localDate : todayInDiaryZone();
+  const choice = recallOptions.find(option => option.value === form.get("recall"))?.value ?? "auto";
+
+  try {
+    return await queryMemoryMatch(prisma, user.id, today, choice);
+  } catch {
+    return { message: "旧日记暂时没有取回，请稍后重试。" };
+  }
 }
 
 async function queryMemoryMatch(
@@ -137,13 +142,11 @@ async function queryMemoryMatch(
   ownerId: string,
   today: string,
   choice: (typeof recallOptions)[number]["value"],
-  minimal: boolean,
 ): Promise<MinimalMemoryState> {
   if (choice === "random") {
     const [picked] = await prisma.$queryRaw<(FoundEntry & { body?: string })[]>`
       SELECT ${entryFields}, left(body, 160) ||
-        (CASE WHEN char_length(body) > 160 THEN '…' ELSE '' END) AS excerpt
-        ${minimal ? Prisma.sql`, body` : Prisma.empty}
+        (CASE WHEN char_length(body) > 160 THEN '…' ELSE '' END) AS excerpt, body
       FROM entries
       WHERE owner_id = ${ownerId}::uuid AND deleted_at IS NULL
       ORDER BY (CASE WHEN entry_date < ${today}::date THEN 0 ELSE 1 END), random()
@@ -152,7 +155,7 @@ async function queryMemoryMatch(
       return { message: "还没有可翻阅的日记。" };
     }
     const { body, ...entry } = picked;
-    return minimal ? { entry, label: "随机拾遗", body } : { entry, label: "随机拾遗" };
+    return { entry, label: "随机拾遗", body };
   }
 
   const filter = choice === "anniversary" ? Prisma.sql`WHERE priority = 1`
@@ -177,8 +180,7 @@ async function queryMemoryMatch(
       ORDER BY ${order} entry_date DESC, id DESC LIMIT 1
     )
     SELECT ${entryFields}, priority, left(body, 160) ||
-      (CASE WHEN char_length(body) > 160 THEN '…' ELSE '' END) AS excerpt
-      ${minimal ? Prisma.sql`, body` : Prisma.empty}
+      (CASE WHEN char_length(body) > 160 THEN '…' ELSE '' END) AS excerpt, body
     FROM picked`;
   if (!match) {
     return { message: choice === "anniversary" ? "没有往年今日的日记。"
@@ -187,22 +189,7 @@ async function queryMemoryMatch(
   const { priority, body, ...entry } = match;
   const label = choice === "latest" ? "最近一篇"
     : priority === 1 ? "往年今日" : priority === 2 ? "上月同日" : "最近的旧日记";
-  return minimal ? { entry, label, body } : { entry, label };
-}
-
-async function readMemory(expectedOwner: string, form: FormData, minimal: boolean): Promise<MinimalMemoryState> {
-  const { prisma, user } = await requireUser();
-  if (expectedOwner !== user.id) return { message: "登录账号已切换，请刷新页面。" };
-  const localDate = form.get("today");
-  const today = typeof localDate === "string" && isValidEntryDate(localDate)
-    ? localDate : todayInDiaryZone();
-  const choice = minimal ? recallOptions.find(option => option.value === form.get("recall"))?.value ?? "auto" : "auto";
-
-  try {
-    return await queryMemoryMatch(prisma, user.id, today, choice, minimal);
-  } catch {
-    return { message: "旧日记暂时没有取回，请稍后重试。" };
-  }
+  return { entry, label, body };
 }
 
 type RawRevisitBootstrap = {

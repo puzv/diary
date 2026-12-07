@@ -1,4 +1,4 @@
-import type { DraftFields } from "@/lib/notebook-types";
+import type { DraftFields } from "../lib/notebook-types.ts";
 
 const prefix = "hachimi:pending-draft:";
 
@@ -13,7 +13,7 @@ export type PendingDraft = {
 };
 
 const uuid = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
-export function isDraftId(id: unknown): id is string {
+function isDraftId(id: unknown): id is string {
   return typeof id === "string" && uuid.test(id);
 }
 

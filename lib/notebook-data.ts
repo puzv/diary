@@ -10,32 +10,6 @@ export function isNotebookId(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
-export async function getEditorDraft(ownerId: string, id: string): Promise<DraftView | null> {
-  if (!isNotebookId(id)) return null;
-  const row = await getPrisma().entryDraft.findFirst({
-    where: { id, ownerId, deletedAt: null, OR: [{ entryId: null }, { entry: { ownerId, deletedAt: null } }] },
-  });
-  return row && {
-    id: row.id, entryId: row.entryId, revision: row.revision, baseVersion: row.baseVersion,
-    fields: {
-      date: row.entryDate?.toISOString().slice(0, 10) ?? "",
-      title: row.title,
-      body: row.body,
-      mood: String(row.mood ?? ""),
-      tags: serializeTags(row.tags ?? []),
-    },
-  };
-}
-
-export async function getItemPhotos(ownerId: string, itemId: string): Promise<PhotoMeta[]> {
-  if (!isNotebookId(itemId)) return [];
-  return getPrisma().entryPhoto.findMany({
-    where: { ownerId, itemId },
-    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    select: { id: true, width: true, height: true, caption: true, sortOrder: true },
-  });
-}
-
 function titleSql(titleCol: Prisma.Sql, bodyCol: Prisma.Sql): Prisma.Sql {
   return Prisma.sql`COALESCE(NULLIF(btrim(${titleCol}), ''), NULLIF(left(split_part(
     regexp_replace(${bodyCol}, '^[[:space:]]+', ''), chr(10), 1), 200), ''), '无题')`;

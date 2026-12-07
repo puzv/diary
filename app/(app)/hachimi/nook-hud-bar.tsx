@@ -31,7 +31,6 @@ export type NookHudBarProps = {
   unopenedPacks: number;
   sandboxMode: boolean;
   onSwitchScene: (next: HachimiScene) => void;
-  onBump: () => void;
   onOpenCompendium: () => void;
   onEnterSandbox: () => void;
   onExitSandbox: () => void;
@@ -53,7 +52,6 @@ export function NookHudBar({
   unopenedPacks,
   sandboxMode,
   onSwitchScene,
-  onBump,
   onOpenCompendium,
   onEnterSandbox,
   onExitSandbox,
@@ -144,7 +142,6 @@ export function NookHudBar({
 
     const reveal = () => {
       setNoticeOpen(true);
-      onBump();
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
       hideTimerRef.current = window.setTimeout(() => {
         setNoticeOpen(false);
@@ -167,7 +164,7 @@ export function NookHudBar({
       window.removeEventListener(CHECKIN_CLAIMED_EVENT, onClaimed);
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
     };
-  }, [newlyCheckedIn, today, userId, onBump]);
+  }, [newlyCheckedIn, today, userId]);
 
   async function handleConvert() {
     if (exchanging || stamps < 1) return;

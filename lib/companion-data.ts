@@ -1,3 +1,4 @@
+import { LETTER_TEMPLATES_COPY } from "@/lib/copy/hachimi";
 import { todayInDiaryZone } from "@/lib/entries";
 import {
   type CafeState,
@@ -8,9 +9,6 @@ import {
   type NookRoomState,
   type OwnedCompanionCat,
   type StudyFeedState,
-  buildReunionLetter,
-  buildWelcomeLetter,
-  calendarDaysBetween,
   normalizeCafeState,
   normalizeCompanionLetters,
   normalizeInventory,
@@ -66,14 +64,106 @@ type BootstrapRow = {
 export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSummary> {
   const today = todayInDiaryZone();
   const nowMs = Date.now();
+  const reunionId = `reunion_${today}`;
+  const reunionBodyTemplate = LETTER_TEMPLATES_COPY.reunion.formatBody(999999);
 
   const [row] = await getPrisma().$queryRaw<BootstrapRow[]>`
     WITH prev AS (
       SELECT
         "last_app_checkin_date",
-        to_char("last_nook_visit_date", 'YYYY-MM-DD') AS "prev_nook_visit_date"
+        to_char("last_nook_visit_date", 'YYYY-MM-DD') AS "prev_nook_visit_date",
+        CASE
+          WHEN "last_nook_visit_date" IS NOT NULL THEN (${today}::date - "last_nook_visit_date")::int
+          ELSE 0
+        END AS "days_away",
+        "roaming_cat_id",
+        "study_cat_ids",
+        "cafe_state",
+        "letters"
       FROM "companion_profiles"
       WHERE "owner_id" = ${ownerId}::uuid
+    ), lead_cat AS (
+      SELECT
+        c."id"::text AS "id",
+        c."template_code",
+        c."name"
+      FROM "companion_cats" c
+      LEFT JOIN prev p ON true
+      WHERE c."owner_id" = ${ownerId}::uuid
+      ORDER BY
+        CASE
+          WHEN p."study_cat_ids" IS NOT NULL
+            AND jsonb_typeof(p."study_cat_ids") = 'array'
+            AND p."study_cat_ids"->>0 = c."id"::text
+            AND NOT (
+              COALESCE(p."cafe_state"->'barSlots', '[]'::jsonb) @> jsonb_build_array(c."id"::text)
+            )
+          THEN 0
+          WHEN p."roaming_cat_id" IS NOT NULL AND c."id" = p."roaming_cat_id"
+          THEN 1
+          ELSE 2
+        END ASC,
+        c."created_at" ASC
+      LIMIT 1
+    ), auto_letters AS (
+      SELECT
+        1 AS "ord",
+        'welcome'::text AS "kind",
+        jsonb_build_object(
+          'id', 'welcome_' || lc."template_code",
+          'kind', 'welcome',
+          'tag', ${LETTER_TEMPLATES_COPY.welcome.tag},
+          'title', ${LETTER_TEMPLATES_COPY.welcome.title},
+          'body', ${LETTER_TEMPLATES_COPY.welcome.body},
+          'fromCatId', lc."id",
+          'fromCatName', lc."name",
+          'date', ${`${today} · ${LETTER_TEMPLATES_COPY.welcome.locationSuffix}`},
+          'unread', true,
+          'giftFish', 10,
+          'giftClaimed', false
+        ) AS "letter_obj"
+      FROM lead_cat lc
+      WHERE NOT EXISTS (
+        SELECT 1
+        FROM prev p,
+        LATERAL jsonb_array_elements(
+          CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
+        ) AS elem
+        WHERE elem->>'kind' = 'welcome'
+      )
+      UNION ALL
+      SELECT
+        2 AS "ord",
+        'reunion'::text AS "kind",
+        jsonb_build_object(
+          'id', ${reunionId},
+          'kind', 'reunion',
+          'tag', ${LETTER_TEMPLATES_COPY.reunion.tag},
+          'title', ${LETTER_TEMPLATES_COPY.reunion.title},
+          'body', replace(${reunionBodyTemplate}, '999999', COALESCE((SELECT "days_away" FROM prev), 3)::text),
+          'fromCatId', lc."id",
+          'fromCatName', lc."name",
+          'date', ${`${today} · ${LETTER_TEMPLATES_COPY.reunion.locationSuffix}`},
+          'unread', true,
+          'giftFish', 15,
+          'giftClaimed', false
+        ) AS "letter_obj"
+      FROM lead_cat lc
+      WHERE COALESCE((SELECT "days_away" FROM prev), 0) >= 3
+        AND NOT EXISTS (
+          SELECT 1
+          FROM prev p,
+          LATERAL jsonb_array_elements(
+            CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
+          ) AS elem
+          WHERE elem->>'id' = ${reunionId}
+        )
+    ), auto_letters_json AS (
+      SELECT
+        COALESCE(jsonb_agg("letter_obj" ORDER BY "ord" ASC), '[]'::jsonb) AS "arr",
+        EXISTS(SELECT 1 FROM auto_letters) AS "has_any",
+        EXISTS(SELECT 1 FROM auto_letters WHERE "kind" = 'reunion') AS "has_reunion"
+      FROM auto_letters
     ), upserted AS (
       INSERT INTO "companion_profiles" (
         "owner_id",
@@ -103,9 +193,33 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
         END,
         "last_app_checkin_date" = ${today}::date,
         "last_nook_visit_date" = ${today}::date,
+        "last_reunion_date" = CASE
+          WHEN (SELECT "has_reunion" FROM auto_letters_json) THEN ${today}::date
+          ELSE "companion_profiles"."last_reunion_date"
+        END,
+        "letters" = CASE
+          WHEN (SELECT "has_any" FROM auto_letters_json) THEN (
+            SELECT COALESCE(jsonb_agg(item), '[]'::jsonb)
+            FROM (
+              SELECT item
+              FROM jsonb_array_elements(
+                (SELECT "arr" FROM auto_letters_json) ||
+                CASE
+                  WHEN jsonb_typeof("companion_profiles"."letters") = 'array'
+                  THEN "companion_profiles"."letters"
+                  ELSE '[]'::jsonb
+                END
+              ) WITH ORDINALITY AS merged(item, ord)
+              ORDER BY ord ASC
+              LIMIT ${MAX_COMPANION_LETTERS}
+            ) capped
+          )
+          ELSE "companion_profiles"."letters"
+        END,
         "updated_at" = CASE
           WHEN "companion_profiles"."last_app_checkin_date" IS DISTINCT FROM ${today}::date
             OR "companion_profiles"."last_nook_visit_date" IS DISTINCT FROM ${today}::date
+            OR (SELECT "has_any" FROM auto_letters_json)
           THEN CURRENT_TIMESTAMP
           ELSE "companion_profiles"."updated_at"
         END
@@ -223,40 +337,7 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
   const roamingCatId = studyCatIds[0] ?? null;
   const studyFeedState = normalizeStudyFeedState(row.study_feed_state, today);
 
-  let letters = normalizeCompanionLetters(row.letters);
-  const autoNewLetters: CompanionLetter[] = [];
-
-  if (cats.length > 0) {
-    const leadCat =
-      cats.find((c) => c.id === studyCatIds[0]) ??
-      cats.find((c) => c.id === row.roaming_cat_id) ??
-      cats[0];
-
-    const hasWelcome = letters.some((l) => l.kind === "welcome");
-    if (!hasWelcome) {
-      autoNewLetters.push(buildWelcomeLetter(leadCat, today));
-    }
-
-    const daysAway = calendarDaysBetween(row.prev_nook_visit_date, today);
-    if (daysAway >= 3 && !letters.some((l) => l.id === `reunion_${today}`)) {
-      autoNewLetters.push(buildReunionLetter(leadCat, today, daysAway));
-    }
-  }
-
-  if (autoNewLetters.length > 0) {
-    letters = [...autoNewLetters, ...letters].slice(0, MAX_COMPANION_LETTERS);
-    await getPrisma().$executeRaw`
-      UPDATE "companion_profiles"
-      SET
-        "letters" = ${JSON.stringify(letters)}::jsonb,
-        "last_reunion_date" = CASE
-          WHEN ${autoNewLetters.some((l) => l.kind === "reunion")}::boolean THEN ${today}::date
-          ELSE "last_reunion_date"
-        END,
-        "updated_at" = CURRENT_TIMESTAMP
-      WHERE "owner_id" = ${ownerId}::uuid
-    `;
-  }
+  const letters = normalizeCompanionLetters(row.letters);
 
   return {
     stamps: Number(row.stamps),

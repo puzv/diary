@@ -8,6 +8,7 @@ import { getPrisma } from "@/lib/prisma";
 
 const MAX_FILE_BYTES = 600_000;
 const MAX_STAGED_PHOTOS = 6;
+const MAX_ORPHAN_PHOTOS_PER_USER = 30;
 const MAX_DIMENSION = 8192;
 
 type CreatedPhotoRow = {
@@ -62,6 +63,31 @@ export async function POST(request: Request) {
       WITH locked AS (
         SELECT pg_advisory_xact_lock(hashtextextended(${itemId.toLowerCase()}, 0))
       ),
+      orphan_candidates AS (
+        SELECT
+          p.id,
+          p.created_at,
+          row_number() OVER (ORDER BY p.created_at DESC, p.id DESC) AS rn
+        FROM entry_photos p, locked
+        WHERE p.owner_id = ${user.id}::uuid
+          AND p.item_id <> ${itemId}::uuid
+          AND NOT EXISTS (
+            SELECT 1 FROM entries e WHERE e.owner_id = ${user.id}::uuid AND e.id = p.item_id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM entry_drafts d WHERE d.owner_id = ${user.id}::uuid AND d.id = p.item_id
+          )
+      ),
+      pruned_orphans AS (
+        DELETE FROM entry_photos p
+        USING orphan_candidates oc
+        WHERE p.id = oc.id
+          AND p.owner_id = ${user.id}::uuid
+          AND (
+            oc.rn > ${MAX_ORPHAN_PHOTOS_PER_USER - 1}
+            OR oc.created_at < CURRENT_TIMESTAMP - interval '24 hours'
+          )
+      ),
       stats AS (
         SELECT
           COUNT(*)::int AS total,
@@ -84,7 +110,10 @@ export async function POST(request: Request) {
       RETURNING id, width, height, caption, sort_order AS "sortOrder"
     `;
     if (rows.length === 0) {
-      return NextResponse.json({ ok: false, message: "每篇最多保留 3 张随手附图。" }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, message: "单篇暂存附图已达上限（6 张），请先保存日记或移除不需要的旧图后再试。" },
+        { status: 400 },
+      );
     }
     revalidatePath("/timeline");
     revalidatePath("/entries/new");

@@ -30,7 +30,7 @@ export function moodLabel(value: number | null): string | null {
   return MOOD_LABELS[value];
 }
 
-export function firstLine(body: string): string {
+function firstLine(body: string): string {
   for (const line of body.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (trimmed) {
@@ -46,16 +46,6 @@ export function entryTitle(entry: {
   body: string;
 }): string {
   return entry.title?.trim() || firstLine(entry.body) || "无题";
-}
-
-export function entryExcerpt(body: string, limit = 110): string {
-  const compact = body.replace(/\s+/g, " ").trim();
-
-  if (compact.length <= limit) {
-    return compact;
-  }
-
-  return `${compact.slice(0, limit)}…`;
 }
 
 export function isValidEntryDate(value: string): boolean {
@@ -81,23 +71,6 @@ export function formatDiaryDate(value: string): string {
   const weekday = WEEKDAYS[date.getUTCDay()];
 
   return `${year} 年 ${Number(month)} 月 ${Number(day)} 日 · 周${weekday}`;
-}
-
-export function dateParts(value: string): {
-  day: string;
-  month: string;
-  year: string;
-} {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) {
-    return { day: "--", month: "--", year: "----" };
-  }
-
-  return {
-    year: match[1],
-    month: String(Number(match[2])),
-    day: String(Number(match[3])),
-  };
 }
 
 export function formatUpdatedAt(value: string): string {

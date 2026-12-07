@@ -14,43 +14,60 @@ function formatCharacterSummary(total: number): string {
   return `约 ${total} 字`;
 }
 
+type AccountAlmanacRow = {
+  recorded_days: number;
+  entry_count: number;
+  total_chars: number;
+  mood_counts: Array<{ mood: number; count: number }>;
+};
+
 export default async function AccountPage() {
   const { prisma, user } = await requireUser();
   const year = Number(todayInDiaryZone().slice(0, 4));
-  const yearStart = new Date(`${year}-01-01T00:00:00.000Z`);
-  const yearEnd = new Date(`${year + 1}-01-01T00:00:00.000Z`);
+  const yearStart = `${year}-01-01`;
+  const yearEnd = `${year + 1}-01-01`;
 
-  const entries = await prisma.entry.findMany({
-    where: {
-      ownerId: user.id,
-      deletedAt: null,
-      entryDate: { gte: yearStart, lt: yearEnd },
-    },
-    select: {
-      entryDate: true,
-      body: true,
-      mood: true,
-    },
-  });
+  const [stats] = await prisma.$queryRaw<AccountAlmanacRow[]>`
+    WITH year_entries AS (
+      SELECT
+        entry_date,
+        mood,
+        char_length(regexp_replace(body, '[[:space:]]+', '', 'g')) AS chars
+      FROM entries
+      WHERE owner_id = ${user.id}::uuid
+        AND deleted_at IS NULL
+        AND entry_date >= ${yearStart}::date
+        AND entry_date < ${yearEnd}::date
+    ),
+    mood_agg AS (
+      SELECT mood::int AS mood, count(*)::int AS count
+      FROM year_entries
+      WHERE mood IS NOT NULL
+      GROUP BY mood
+      ORDER BY count(*) DESC, mood ASC
+    )
+    SELECT
+      COUNT(DISTINCT entry_date)::int AS recorded_days,
+      COUNT(*)::int AS entry_count,
+      COALESCE(SUM(chars), 0)::int AS total_chars,
+      COALESCE((
+        SELECT json_agg(json_build_object('mood', mood, 'count', count))
+        FROM mood_agg
+      ), '[]'::json) AS mood_counts
+    FROM year_entries
+  `;
 
-  const daySet = new Set<string>();
-  let totalChars = 0;
-  const moodCounts = new Map<number, number>();
-  for (const entry of entries) {
-    daySet.add(entry.entryDate.toISOString().slice(0, 10));
-    totalChars += [...entry.body.replace(/\s/g, "")].length;
-    if (entry.mood !== null) {
-      moodCounts.set(entry.mood, (moodCounts.get(entry.mood) ?? 0) + 1);
-    }
-  }
+  const recordedDays = stats?.recorded_days ?? 0;
+  const entryCount = stats?.entry_count ?? 0;
+  const totalChars = stats?.total_chars ?? 0;
+  const sortedMoods = stats?.mood_counts ?? [];
 
-  const totalWithMood = Array.from(moodCounts.values()).reduce((sum, count) => sum + count, 0);
-  const sortedMoods = Array.from(moodCounts.entries()).sort((a, b) => b[1] - a[1]);
-  const topThree = sortedMoods.slice(0, 3).map(([mood, count]) => ({
+  const totalWithMood = sortedMoods.reduce((sum, item) => sum + item.count, 0);
+  const topThree = sortedMoods.slice(0, 3).map(({ mood, count }) => ({
     label: moodLabel(mood) ?? "平静",
     count,
   }));
-  const otherCount = sortedMoods.slice(3).reduce((sum, [, count]) => sum + count, 0);
+  const otherCount = sortedMoods.slice(3).reduce((sum, item) => sum + item.count, 0);
 
   const segments: Array<{ label: string; percent: number }> = [];
   if (totalWithMood > 0) {
@@ -70,8 +87,8 @@ export default async function AccountPage() {
       userId={user.id}
       accountName={user.username ?? user.displayName}
       year={year}
-      recordedDays={daySet.size}
-      entryCount={entries.length}
+      recordedDays={recordedDays}
+      entryCount={entryCount}
       charSummary={formatCharacterSummary(totalChars)}
       segments={segments}
     />

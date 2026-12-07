@@ -7,9 +7,9 @@ import { draftHref, timelineHref } from "./notebook-links";
 import styles from "./notebook.module.css";
 
 type ActionItem = Pick<NotebookItem, "id" | "kind" | "entryId" | "favorite" | "hasDraft">;
-type ActionProps = { item: ActionItem; tab?: NotebookTab; day?: string; minimal?: boolean };
+type ActionProps = { item: ActionItem; tab?: NotebookTab; day?: string };
 
-export function NotebookBookmark({ item, tab = "all", minimal = false }: ActionProps) {
+export function NotebookBookmark({ item, tab = "all" }: ActionProps) {
   if (tab === "trash" || item.kind !== "entry") return null;
   const leavingFavorites = item.favorite && tab === "favorites";
   return (
@@ -18,7 +18,7 @@ export function NotebookBookmark({ item, tab = "all", minimal = false }: ActionP
       destination: leavingFavorites ? timelineHref("favorites") : undefined,
       focus: leavingFavorites ? "tab" : "reader",
     }}>
-      {!minimal && <i className={styles.ribbon} aria-hidden="true" />}{item.favorite ? "已收藏" : "收藏"}
+      {item.favorite ? "已收藏" : "收藏"}
     </NotebookAction>
   );
 }
@@ -28,7 +28,6 @@ export function NotebookEntryActions({
   tab = "all",
   day = "",
   editTransition = "write-journal",
-  minimal = false,
   copyText,
 }: ActionProps & {
   editTransition?: "write-journal" | "open-paper";
@@ -37,7 +36,7 @@ export function NotebookEntryActions({
   const { kind, id } = item;
   if (tab === "trash") {
     return (
-      <div className={styles.paperActions} data-minimal-reading-actions={minimal ? "" : undefined}>
+      <div className={styles.paperActions} data-minimal-reading-actions="">
         <NotebookAction target={{ mutation: { operation: "restore", kind, id },
           destination: timelineHref(kind === "draft" ? "drafts" : "all", id), focus: "reader" }}>恢复</NotebookAction>
         <NotebookAction holdConfirm target={{ mutation: { operation: "purge", kind, id },
@@ -46,10 +45,10 @@ export function NotebookEntryActions({
     );
   }
   return (
-    <div className={styles.paperActions} data-minimal-reading-actions={minimal ? "" : undefined}>
+    <div className={styles.paperActions} data-minimal-reading-actions="">
       <Link data-notebook-continue="" href={kind === "draft" ? draftHref(item) : `/entries/${id}/edit`}
         prefetch transitionTypes={[editTransition]}>
-        {kind === "draft" ? "继续写" : item.hasDraft ? "继续修改" : minimal ? "编辑" : "编辑这一篇"}
+        {kind === "draft" ? "继续写" : item.hasDraft ? "继续修改" : "编辑"}
       </Link>
       {copyText ? <CopyMorphButton variant="inline" getText={copyText} /> : null}
       {kind === "draft" && item.entryId ? (
