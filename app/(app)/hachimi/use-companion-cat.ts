@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { CatEyeState, CatPose } from "@/components/companion/nook-cat-art";
+import type { CatEyeState, CatPose, CatReactionPulse } from "@/components/companion/nook-cat-art";
+import { isMotionEnabled } from "@/components/moments/spring";
 import {
   type NookPlacedItem,
   type RoamingCatSpec,
@@ -17,6 +18,7 @@ export type FloatingFx = {
   x: number;
   y: number;
   text: string;
+  tone?: "pet" | "feed" | "play";
 };
 
 export type SingleCatVisual = {
@@ -27,6 +29,7 @@ export type SingleCatVisual = {
   teaserActive: boolean;
   depthGx: number;
   depthGy: number;
+  reactionPulse?: CatReactionPulse | null;
 };
 
 export type StudyCatsVisualState = {
@@ -65,6 +68,9 @@ type CatSim = {
   teaserUntil: number;
   eatUntil: number;
   nextDecisionAt: number;
+  reactionKind: "pet" | "feed" | null;
+  reactionParity: "a" | "b";
+  reactionUntil: number;
 };
 
 function pickRandomWalkableTarget(
@@ -103,6 +109,7 @@ export function useStudyCats({
   const bowlFishRef = useRef(0);
   const fxSeqRef = useRef(0);
   const clearBowlTimerRef = useRef<number | null>(null);
+  const fxTimersRef = useRef<Set<number>>(new Set());
 
   const catIdsKey = useMemo(() => cats.map((c) => `${c.id}:${c.name}`).join("|"), [cats]);
 
@@ -191,6 +198,9 @@ export function useStudyCats({
         teaserUntil: 0,
         eatUntil: 0,
         nextDecisionAt: now + 3200 + idx * 1700,
+        reactionKind: null,
+        reactionParity: "a",
+        reactionUntil: 0,
       });
     });
   }, [catIdsKey, cats]);
@@ -224,21 +234,29 @@ export function useStudyCats({
     }
   }, [placed]);
 
-  const spawnFx = useCallback((x: number, y: number, text: string) => {
+  const spawnFx = useCallback((x: number, y: number, text: string, tone: "pet" | "feed" | "play" = "pet") => {
     const id = ++fxSeqRef.current;
-    setFxItems((prev) => [...prev.slice(-6), { id, x, y, text }]);
-    window.setTimeout(() => {
+    setFxItems((prev) => [...prev.slice(-6), { id, x, y, text, tone }]);
+    const timerId = window.setTimeout(() => {
+      fxTimersRef.current.delete(timerId);
       setFxItems((prev) => prev.filter((item) => item.id !== id));
     }, 1500);
+    fxTimersRef.current.add(timerId);
   }, []);
 
   const petCat = useCallback(
     (catId: string) => {
       const sim = simsRef.current.get(catId);
       if (!sim) return;
-      sim.happyUntil = Date.now() + 2600;
+      const now = Date.now();
+      sim.happyUntil = now + 2600;
+      if (isMotionEnabled()) {
+        sim.reactionKind = "pet";
+        sim.reactionParity = sim.reactionParity === "a" ? "b" : "a";
+        sim.reactionUntil = now + 420;
+      }
       const pt = floorToSvg(sim.gx, sim.gy);
-      spawnFx(pt.x, pt.y, "💛 呼噜~");
+      spawnFx(pt.x, pt.y, "💛 呼噜~", "pet");
       const line = PURR_LINES[Math.floor(Math.random() * PURR_LINES.length)];
       showToast(`${sim.name}：「${line}」`, "ok");
     },
@@ -252,15 +270,21 @@ export function useStudyCats({
       return;
     }
     const now = Date.now();
+    const motionOn = isMotionEnabled();
     all.forEach((sim, idx) => {
-      sim.teaserUntil = now + 3400;
-      sim.happyUntil = now + 3400;
-      sim.nextDecisionAt = now + 3900 + idx * 600;
+      sim.teaserUntil = now + 3300 + idx * 240;
+      sim.happyUntil = now + 3300 + idx * 240;
+      sim.nextDecisionAt = now + 3900 + idx * 650;
       sim.waypoints = [];
       sim.goalKind = "idle";
       sim.pose = "play";
+      if (motionOn) {
+        sim.reactionKind = "feed";
+        sim.reactionParity = sim.reactionParity === "a" ? "b" : "a";
+        sim.reactionUntil = now + 380;
+      }
       const pt = floorToSvg(sim.gx, sim.gy);
-      spawnFx(pt.x, pt.y, idx === 0 ? "🪶 好耶！" : "✨ 扑扑！");
+      spawnFx(pt.x, pt.y, idx === 0 ? "🪶 好耶！" : "✨ 扑扑！", "play");
     });
   }, [showToast, spawnFx]);
 
@@ -270,6 +294,7 @@ export function useStudyCats({
       const bowl = items.find((p) => p.kind === "ceramic_bowl" && p.layer === "floor");
       const all = Array.from(simsRef.current.values());
       const now = Date.now();
+      const motionOn = isMotionEnabled();
 
       if (bowl) {
         const bowlGx = (bowl.gx ?? 4.0) + 0.5;
@@ -289,9 +314,14 @@ export function useStudyCats({
           sim.pose = "walk";
           sim.eatUntil = now + 6200;
           sim.nextDecisionAt = now + 7000 + idx * 700;
+          if (motionOn) {
+            sim.reactionKind = "feed";
+            sim.reactionParity = sim.reactionParity === "a" ? "b" : "a";
+            sim.reactionUntil = now + 380;
+          }
         });
         const bowlPt = floorToSvg(bowlGx, (bowl.gy ?? 2.0) + 0.72);
-        spawnFx(bowlPt.x, bowlPt.y, `+${bondGain}💛 鱼饼!`);
+        spawnFx(bowlPt.x, bowlPt.y, `+${bondGain}💛 鱼饼!`, "feed");
         if (clearBowlTimerRef.current) window.clearTimeout(clearBowlTimerRef.current);
         clearBowlTimerRef.current = window.setTimeout(() => {
           bowlFishRef.current = 0;
@@ -303,8 +333,13 @@ export function useStudyCats({
           sim.pose = "eat";
           sim.eatUntil = now + 2600;
           sim.waypoints = [];
+          if (motionOn) {
+            sim.reactionKind = "feed";
+            sim.reactionParity = sim.reactionParity === "a" ? "b" : "a";
+            sim.reactionUntil = now + 380;
+          }
           const pt = floorToSvg(sim.gx, sim.gy);
-          spawnFx(pt.x, pt.y, `+${bondGain}💛 真香~`);
+          spawnFx(pt.x, pt.y, `+${bondGain}💛 真香~`, "feed");
         });
       }
     },
@@ -351,7 +386,7 @@ export function useStudyCats({
             if (sim.pose !== "eat") {
               sim.pose = "eat";
               const pt = floorToSvg(sim.gx, sim.gy);
-              spawnFx(pt.x, pt.y, "💛 真香~");
+              spawnFx(pt.x, pt.y, "💛 真香~", "feed");
             }
           } else if (sim.pose === "eat" && now < sim.eatUntil) {
             // Keep hand-fed eating animation briefly
@@ -405,6 +440,10 @@ export function useStudyCats({
           const nextTeaser = sim.teaserUntil > now;
           const depthGx = Math.round(sim.gx * 10) / 10;
           const depthGy = Math.round(sim.gy * 10) / 10;
+          const nextPulse: CatReactionPulse | null =
+            sim.reactionKind && sim.reactionUntil > now
+              ? { kind: sim.reactionKind, parity: sim.reactionParity }
+              : null;
           const old = prev.byId[sim.id];
           if (
             !old ||
@@ -413,7 +452,9 @@ export function useStudyCats({
             old.dir !== sim.dir ||
             old.teaserActive !== nextTeaser ||
             old.depthGx !== depthGx ||
-            old.depthGy !== depthGy
+            old.depthGy !== depthGy ||
+            old.reactionPulse?.kind !== nextPulse?.kind ||
+            old.reactionPulse?.parity !== nextPulse?.parity
           ) {
             changed = true;
           }
@@ -425,6 +466,7 @@ export function useStudyCats({
             teaserActive: nextTeaser,
             depthGx,
             depthGy,
+            reactionPulse: nextPulse,
           };
         }
 
@@ -436,9 +478,14 @@ export function useStudyCats({
     };
 
     rafId = window.requestAnimationFrame(step);
+    const fxTimers = fxTimersRef.current;
     return () => {
       window.cancelAnimationFrame(rafId);
       if (clearBowlTimerRef.current) window.clearTimeout(clearBowlTimerRef.current);
+      for (const timerId of fxTimers) {
+        window.clearTimeout(timerId);
+      }
+      fxTimers.clear();
     };
   }, [spawnFx]);
 

@@ -2,11 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { composeBodyWithChecklist, splitBodyAndChecklist } from "../lib/checklist-body.ts";
+import { CAT_BINDER_COPY, NOOK_ITEM_COPY } from "../lib/copy/hachimi.ts";
 import {
   CAFE_DAILY_ORDER_LIMIT,
   CAFE_REGULARS,
   CAT_CARD_POOL,
   CAT_PROMOTION_TIERS,
+  CAT_TEMPLATE_SPRITES,
+  NOOK_ITEM_SPRITES,
+  NookCatalog,
   STUDY_DAILY_FEED_LIMIT,
   STUDY_FEED_COOLDOWN_MS,
   bankCafeTipJar,
@@ -480,5 +484,23 @@ describe("Stage 3 promotion ladder, study feeding caps, isolated cafe & letters"
     assert.equal(list[2].kind, "wax_seal");
     assert.equal(list[2].giftFish, 25);
     assert.equal(calendarDaysBetween("2026-12-01", "2026-12-07"), 6);
+  });
+
+  it("keeps copy dictionary and sprite manifest in sync with NookCatalog and CAT_CARD_POOL", () => {
+    const itemKeys = Object.keys(NookCatalog) as Array<keyof typeof NookCatalog>;
+    assert.equal(itemKeys.length, 18);
+    for (const kind of itemKeys) {
+      assert.ok(NOOK_ITEM_COPY[kind]?.name.trim().length > 0, `missing copy name for ${kind}`);
+      assert.ok(NOOK_ITEM_COPY[kind]?.tag.trim().length > 0, `missing copy tag for ${kind}`);
+      const sprite = NOOK_ITEM_SPRITES[kind];
+      assert.ok(sprite && sprite.spriteBox.width > 0 && sprite.spriteBox.height > 0, `invalid spriteBox for ${kind}`);
+    }
+
+    for (const tpl of CAT_CARD_POOL) {
+      const code = tpl.templateCode as keyof typeof CAT_BINDER_COPY.templates;
+      assert.ok(CAT_BINDER_COPY.templates[code]?.defaultName.trim().length > 0, `missing cat copy for ${code}`);
+      assert.ok(CAT_BINDER_COPY.templates[code]?.quote.trim().length > 0, `missing cat quote for ${code}`);
+      assert.ok(code in CAT_TEMPLATE_SPRITES, `missing sprite slot for ${code}`);
+    }
   });
 });

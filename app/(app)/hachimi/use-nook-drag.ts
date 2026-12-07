@@ -40,6 +40,8 @@ type DragSession = {
   kind: NookItemKind;
   snapshot?: NookPlacedItem;
   lastCandidate: PlacementCandidate | null;
+  lastSnapKey: string | null;
+  snapSeq: number;
 };
 
 export type DragUiState = {
@@ -47,7 +49,20 @@ export type DragUiState = {
   surfaceParentId: string | null;
   preview: PlacementCandidate | null;
   ghost: { kind: NookItemKind; x: number; y: number } | null;
+  snapKey: string | null;
+  snapSeq: number;
 };
+
+function getCandidateSnapKey(cand: PlacementCandidate | null): string | null {
+  if (!cand) return null;
+  if (cand.layer === "surface") {
+    return `surface:${cand.parentId ?? ""}:${cand.slotIdx ?? -1}:${cand.ok ? 1 : 0}`;
+  }
+  if (cand.layer === "wall") {
+    return `wall:${cand.col ?? ""}:${cand.wallY ?? ""}:${cand.ok ? 1 : 0}`;
+  }
+  return `${cand.layer}:${cand.gx ?? ""}:${cand.gy ?? ""}:${cand.ok ? 1 : 0}`;
+}
 
 type UseNookDragOptions = {
   arranging: boolean;
@@ -108,12 +123,16 @@ export function useNookDrag({
       kind: item.kind,
       snapshot: { ...item },
       lastCandidate: null,
+      lastSnapKey: null,
+      snapSeq: 0,
     };
     setDragUi({
       draggingId: item.id,
       surfaceParentId: null,
       preview: null,
       ghost: null,
+      snapKey: null,
+      snapSeq: 0,
     });
     setDraggingActive(true);
   }
@@ -128,12 +147,16 @@ export function useNookDrag({
       id: newPlacedId(kind),
       kind,
       lastCandidate: null,
+      lastSnapKey: null,
+      snapSeq: 0,
     };
     setDragUi({
       draggingId: "",
       surfaceParentId: null,
       preview: null,
       ghost: { kind, x: e.clientX, y: e.clientY },
+      snapKey: null,
+      snapSeq: 0,
     });
     setDraggingActive(true);
   }
@@ -160,13 +183,19 @@ export function useNookDrag({
         ev.clientY <= rect.bottom;
 
       if (!insideSvg) {
+        const hadSnap = ds.lastSnapKey !== null;
         ds.lastCandidate = null;
-        setDragUi({
-          draggingId: ds.id,
-          surfaceParentId: null,
-          preview: null,
-          ghost: ds.mode === "tray" ? { kind: ds.kind, x: ev.clientX, y: ev.clientY } : null,
-        });
+        ds.lastSnapKey = null;
+        if (hadSnap || ds.mode === "tray") {
+          setDragUi({
+            draggingId: ds.id,
+            surfaceParentId: null,
+            preview: null,
+            ghost: ds.mode === "tray" ? { kind: ds.kind, x: ev.clientX, y: ev.clientY } : null,
+            snapKey: null,
+            snapSeq: ds.snapSeq,
+          });
+        }
         return;
       }
 
@@ -175,7 +204,14 @@ export function useNookDrag({
       const cand = validatePlacementCandidate(roomStateRef.current.placed, ds.kind, svgPt.x, svgPt.y, ignoreId);
       ds.lastCandidate = cand;
 
-      if (ds.mode === "move" && cand.ok) {
+      const nextSnapKey = getCandidateSnapKey(cand);
+      const snapChanged = nextSnapKey !== ds.lastSnapKey;
+      if (snapChanged) {
+        ds.lastSnapKey = nextSnapKey;
+        ds.snapSeq += 1;
+      }
+
+      if (ds.mode === "move" && cand.ok && snapChanged) {
         const prevPlaced = roomStateRef.current.placed;
         const nextPlaced = prevPlaced.map((item) => {
           if (item.id !== ds.id) return item;
@@ -224,20 +260,35 @@ export function useNookDrag({
         setRoomState(nextState);
       }
 
-      setDragUi({
-        draggingId: ds.id,
-        surfaceParentId: cand.ok && cand.layer === "surface" ? cand.parentId : null,
-        preview: cand,
-        ghost: ds.mode === "tray" ? { kind: ds.kind, x: ev.clientX, y: ev.clientY } : null,
-      });
+      if (snapChanged || ds.mode === "tray") {
+        setDragUi({
+          draggingId: ds.id,
+          surfaceParentId: cand.ok && cand.layer === "surface" ? cand.parentId : null,
+          preview: cand,
+          ghost: ds.mode === "tray" ? { kind: ds.kind, x: ev.clientX, y: ev.clientY } : null,
+          snapKey: nextSnapKey,
+          snapSeq: ds.snapSeq,
+        });
+      }
     };
 
-    const onUp = () => {
+    const onUp = (ev: PointerEvent) => {
       const ds = dragSessionRef.current;
       dragSessionRef.current = null;
       setDragUi(null);
       setDraggingActive(false);
       if (!ds) return;
+
+      if (ev.type === "pointercancel") {
+        if (ds.mode === "move" && ds.snapshot) {
+          const restored: NookRoomState = {
+            ...roomStateRef.current,
+            placed: roomStateRef.current.placed.map((p) => (p.id === ds.id ? ds.snapshot! : p)),
+          };
+          commitRoomState(restored, false);
+        }
+        return;
+      }
 
       const cand = ds.lastCandidate;
       if (ds.mode === "move") {

@@ -1,26 +1,42 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import { CHECKIN_CLAIMED_EVENT } from "@/components/companion/daily-supply-beacon";
-import { useEdition } from "@/components/edition/edition";
+import { isMotionEnabled } from "@/components/moments/spring";
 import { convertStampToFishAction } from "@/lib/actions/companion";
-import { clearClientPrefetchCache, useIntentPrefetch } from "@/lib/client-prefetch";
+import { clearClientPrefetchCache } from "@/lib/client-prefetch";
+import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
+import { MAX_STUDY_CATS } from "@/lib/nook-catalog";
+import { IS_DEV_SANDBOX_AVAILABLE } from "./dev-sandbox";
 import styles from "./hachimi.module.css";
+import {
+  NookIcon,
+  OdometerNumber,
+  SceneRockerSwitch,
+  cleanCopy,
+} from "./nook-moments";
+import type { HachimiScene } from "./nook-workbench";
 import { newRequestId } from "./use-nook-drag";
 
-type NookHudBarProps = {
+export type NookHudBarProps = {
   userId: string;
   today: string;
   newlyCheckedIn: boolean;
+  scene: HachimiScene;
+  studyCatCount: number;
+  cafeJarFish: number;
   stamps: number;
   fish: number;
   unopenedPacks: number;
-  bumpKey: number;
-  sandboxMode?: boolean;
+  sandboxMode: boolean;
+  onSwitchScene: (next: HachimiScene) => void;
   onBump: () => void;
-  onSelectPacksTab: () => void;
+  onOpenCompendium: () => void;
+  onEnterSandbox: () => void;
+  onExitSandbox: () => void;
+  onBoostSandbox: () => void;
+  onResetSandboxCooldowns: () => void;
   onConverted: (res: { stamps: number; fish: number; unopenedPacks: number }) => void;
   showToast: (msg: string, tone?: "neutral" | "ok" | "error") => void;
 };
@@ -29,27 +45,88 @@ export function NookHudBar({
   userId,
   today,
   newlyCheckedIn,
+  scene,
+  studyCatCount,
+  cafeJarFish,
   stamps,
   fish,
   unopenedPacks,
-  bumpKey,
-  sandboxMode = false,
+  sandboxMode,
+  onSwitchScene,
   onBump,
-  onSelectPacksTab,
+  onOpenCompendium,
+  onEnterSandbox,
+  onExitSandbox,
+  onBoostSandbox,
+  onResetSandboxCooldowns,
   onConverted,
   showToast,
 }: NookHudBarProps) {
-  const { linkPrefetchProps } = useIntentPrefetch();
-  const { setEdition } = useEdition();
-
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [exchangeOpen, setExchangeOpen] = useState(false);
+  const [sandboxMenuOpen, setSandboxMenuOpen] = useState(false);
   const [exchanging, setExchanging] = useState(false);
   const [exchangeError, setExchangeError] = useState("");
+  const [stampDelta, setStampDelta] = useState<{ key: number; diff: number } | null>(null);
+  const [fishDelta, setFishDelta] = useState<{ key: number; diff: number } | null>(null);
+  const [packDelta, setPackDelta] = useState<{ key: number; diff: number } | null>(null);
   const pendingReqIdRef = useRef<string | null>(null);
   const hideTimerRef = useRef<number | null>(null);
+  const deltaSeqRef = useRef(0);
+  const prevCurrenciesRef = useRef({ stamps, fish, unopenedPacks });
+  const deltaTimersRef = useRef<{
+    stamp: number | null;
+    fish: number | null;
+    pack: number | null;
+  }>({ stamp: null, fish: null, pack: null });
 
-  // Ephemeral check-in toast listener
+  useEffect(() => {
+    const timers = deltaTimersRef.current;
+    return () => {
+      if (timers.stamp) window.clearTimeout(timers.stamp);
+      if (timers.fish) window.clearTimeout(timers.fish);
+      if (timers.pack) window.clearTimeout(timers.pack);
+    };
+  }, []);
+
+  useEffect(() => {
+    const prev = prevCurrenciesRef.current;
+    const dStamps = stamps - prev.stamps;
+    const dFish = fish - prev.fish;
+    const dPacks = unopenedPacks - prev.unopenedPacks;
+    prevCurrenciesRef.current = { stamps, fish, unopenedPacks };
+
+    if (!isMotionEnabled()) return;
+    const timers = deltaTimersRef.current;
+
+    if (dStamps !== 0) {
+      const key = ++deltaSeqRef.current;
+      setStampDelta({ key, diff: dStamps });
+      if (timers.stamp) window.clearTimeout(timers.stamp);
+      timers.stamp = window.setTimeout(() => {
+        setStampDelta((cur) => (cur?.key === key ? null : cur));
+      }, 860);
+    }
+
+    if (dFish !== 0) {
+      const key = ++deltaSeqRef.current;
+      setFishDelta({ key, diff: dFish });
+      if (timers.fish) window.clearTimeout(timers.fish);
+      timers.fish = window.setTimeout(() => {
+        setFishDelta((cur) => (cur?.key === key ? null : cur));
+      }, 940);
+    }
+
+    if (dPacks !== 0) {
+      const key = ++deltaSeqRef.current;
+      setPackDelta({ key, diff: dPacks });
+      if (timers.pack) window.clearTimeout(timers.pack);
+      timers.pack = window.setTimeout(() => {
+        setPackDelta((cur) => (cur?.key === key ? null : cur));
+      }, 860);
+    }
+  }, [fish, stamps, unopenedPacks]);
+
   useEffect(() => {
     const seenKey = `hachimi:checkin:${userId}`;
     const unseenKey = `hachimi:checkin-unseen:${userId}`;
@@ -101,7 +178,7 @@ export function NookHudBar({
         unopenedPacks,
       });
       setExchangeOpen(false);
-      showToast("🧪 沙盒：已用 1 🐾 兑换 +10 🐟 小鱼干（不写库）", "ok");
+      showToast(HACHIMI_STUDY_UI_COPY.hud.exchangeSandboxToast, "ok");
       return;
     }
     setExchanging(true);
@@ -123,13 +200,15 @@ export function NookHudBar({
         unopenedPacks: result.unopenedPacks,
       });
       setExchangeOpen(false);
-      showToast("已用 1 🐾 兑换 +10 🐟 小鱼干", "ok");
+      showToast(HACHIMI_STUDY_UI_COPY.hud.exchangeSuccessToast, "ok");
     } catch {
-      setExchangeError("网络异常，请重试兑换。");
+      setExchangeError(HACHIMI_STUDY_UI_COPY.hud.exchangeNetworkError);
     } finally {
       setExchanging(false);
     }
   }
+
+  const hudCopy = HACHIMI_STUDY_UI_COPY.hud;
 
   return (
     <>
@@ -141,68 +220,183 @@ export function NookHudBar({
         aria-live="polite"
       >
         <div className={styles.checkinBanner}>
-          <span>✓ 今日（{today}）伴读补给到账：+1 🐾 印章 · +10 🐟 小鱼干</span>
-          <span>即将自动收起</span>
+          <span>{cleanCopy(hudCopy.formatCheckinBanner(today))}</span>
+          <span>{hudCopy.checkinAutoHide}</span>
         </div>
       </div>
 
-      {/* Top Currency HUD Bar */}
-      <div className={styles.hudBar}>
-        <Link
-          href="/entries/new"
-          {...linkPrefetchProps("/entries/new")}
-          transitionTypes={["write-journal"]}
-          className={styles.writeLink}
-          onClick={() => setEdition("minimal")}
-        >
-          ← 写日记
-        </Link>
+      {/* Minimalist Gallery Eyebrow Header: 3D Rocker Switch + Odometer Ledger */}
+      <header className={styles.galleryHeader}>
+        <div className={styles.galleryHeaderLeft}>
+          <SceneRockerSwitch
+            scene={scene}
+            studyLabel={`书房 ${studyCatCount}/${MAX_STUDY_CATS}`}
+            cafeLabel="街角猫咖"
+            cafeJarFish={cafeJarFish}
+            onChange={onSwitchScene}
+          />
 
-        <div className={styles.currencyGroup}>
-          <div className={styles.currencyPill} title="猫猫印章">
-            <span>🐾</span>
-            <span key={`stamps-${bumpKey}`} className={`${styles.stampsVal} ${bumpKey > 0 ? styles.bump : ""}`}>
-              {stamps}
-            </span>
+          {IS_DEV_SANDBOX_AVAILABLE ? (
+            <div className={styles.sandboxAnchor}>
+              <button
+                type="button"
+                className={styles.sandboxMicroBtn}
+                data-active={sandboxMode ? "true" : "false"}
+                aria-expanded={sandboxMenuOpen}
+                title={sandboxMode ? "测试沙盒已开启（不写数据库）" : "开发者内存沙盒"}
+                onClick={() => setSandboxMenuOpen((prev) => !prev)}
+              >
+                <NookIcon name="flask" size={13} />
+                {sandboxMode ? <span>沙盒中</span> : null}
+              </button>
+
+              {sandboxMenuOpen ? (
+                <div className={styles.sandboxPopover} role="dialog" aria-label="本地开发内存沙盒">
+                  <div className={styles.sandboxPopTitle}>
+                    {sandboxMode ? "内存沙盒运行中（零写库）" : "本地测试沙盒"}
+                  </div>
+                  <p className={styles.sandboxPopDesc}>
+                    在内存中体验多猫同住、3D 撕包、图鉴书装裱与双栏书信台，退出后恢复真实存档。
+                  </p>
+                  <div className={styles.sandboxPopActions}>
+                    {sandboxMode ? (
+                      <>
+                        <button
+                          type="button"
+                          className={styles.sandboxActionBtn}
+                          onClick={onBoostSandbox}
+                        >
+                          +300 好感 · +1000 鱼干 · +2 包
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.sandboxActionBtn}
+                          onClick={onResetSandboxCooldowns}
+                        >
+                          重置 4h 投喂冷却与猫咖熟客
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.sandboxExitBtn}
+                          onClick={() => {
+                            onExitSandbox();
+                            setSandboxMenuOpen(false);
+                          }}
+                        >
+                          退出沙盒
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className={styles.confirmBtn}
+                        onClick={() => {
+                          onEnterSandbox();
+                          setSandboxMenuOpen(false);
+                        }}
+                      >
+                        开启内存沙盒
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
+        <div className={styles.ledgerBar}>
+          <div
+            className={styles.ledgerItem}
+            data-pulse={stampDelta ? (stampDelta.diff > 0 ? "gain" : "spend") : undefined}
+            title={hudCopy.stampsTitle}
+          >
+            <NookIcon name="stamp" size={14} className={styles.ledgerIconMark} />
+            <OdometerNumber value={stamps} className={styles.ledgerNum} />
+            {stampDelta ? (
+              <span
+                key={stampDelta.key}
+                className={styles.ledgerDeltaChip}
+                data-tone={stampDelta.diff > 0 ? "gain" : "spend"}
+                aria-hidden="true"
+              >
+                {stampDelta.diff > 0 ? `+${stampDelta.diff}` : stampDelta.diff}
+              </span>
+            ) : null}
           </div>
 
-          <div className={styles.currencyPill} title="小鱼干">
-            <span>🐟</span>
-            <span key={`fish-${bumpKey}`} className={`${styles.fishVal} ${bumpKey > 0 ? styles.bump : ""}`}>
-              {fish}
-            </span>
+          <span className={styles.ledgerSep} aria-hidden="true" />
+
+          <div
+            className={styles.ledgerItem}
+            data-pulse={fishDelta ? (fishDelta.diff > 0 ? "gain" : "spend") : undefined}
+            title={hudCopy.fishTitle}
+          >
+            <NookIcon name="fish" size={14} className={styles.ledgerIconAmber} />
+            <OdometerNumber value={fish} className={styles.ledgerNum} />
+            {fishDelta ? (
+              <span
+                key={fishDelta.key}
+                className={styles.ledgerDeltaChip}
+                data-tone={fishDelta.diff > 0 ? "gold" : "spend"}
+                aria-hidden="true"
+              >
+                {fishDelta.diff > 0 ? `+${fishDelta.diff}` : fishDelta.diff}
+              </span>
+            ) : null}
             <button
               type="button"
-              className={styles.exchangeToggle}
+              className={styles.exchangeMicroBtn}
               aria-expanded={exchangeOpen}
-              aria-label="兑换小鱼干（1 枚猫猫印章换 10 条小鱼干）"
+              aria-label={hudCopy.exchangeAriaLabel}
               onClick={() => {
                 setExchangeError("");
                 setExchangeOpen((prev) => !prev);
               }}
             >
-              +
+              <NookIcon name="plus" size={11} />
             </button>
           </div>
 
+          <span className={styles.ledgerSep} aria-hidden="true" />
+
           <button
             type="button"
-            className={`${styles.currencyPill} ${styles.packPillBtn}`}
-            title="未拆猫咪卡包（前往猫包与猫册查看）"
-            onClick={onSelectPacksTab}
+            className={`${styles.ledgerItem} ${styles.ledgerPackBtn}`}
+            data-pulse={packDelta ? (packDelta.diff > 0 ? "gain" : "spend") : undefined}
+            title={hudCopy.packsTitle}
+            onClick={onOpenCompendium}
           >
-            <span>🎁</span>
-            <span className={styles.packsVal}>{unopenedPacks}</span>
+            <NookIcon name="pack" size={14} className={styles.ledgerIconSage} />
+            <OdometerNumber value={unopenedPacks} className={styles.ledgerNum} />
+            {packDelta ? (
+              <span
+                key={packDelta.key}
+                className={styles.ledgerDeltaChip}
+                data-tone={packDelta.diff > 0 ? "sage" : "spend"}
+                aria-hidden="true"
+              >
+                {packDelta.diff > 0 ? `+${packDelta.diff}` : packDelta.diff}
+              </span>
+            ) : null}
           </button>
 
           {exchangeOpen ? (
-            <div className={styles.exchangePopover} role="dialog" aria-label="印章兑换小鱼干">
-              <div className={styles.exchangeTitle}>1 🐾 印章 → 10 🐟 小鱼干</div>
-              <div className={styles.exchangeDesc}>单向兑换，小鱼干可用于在家具铺解锁新墙纸、地板与猫窝家具。</div>
+            <div
+              className={styles.exchangePopover}
+              role="dialog"
+              aria-label={hudCopy.exchangeDialogLabel}
+            >
+              <div className={styles.exchangeTitle}>{cleanCopy(hudCopy.exchangeTitle)}</div>
+              <div className={styles.exchangeDesc}>{hudCopy.exchangeDesc}</div>
               {exchangeError ? <p className={styles.exchangeError}>{exchangeError}</p> : null}
               <div className={styles.exchangeActions}>
-                <button type="button" className={styles.cancelBtn} onClick={() => setExchangeOpen(false)}>
-                  取消
+                <button
+                  type="button"
+                  className={styles.cancelBtn}
+                  onClick={() => setExchangeOpen(false)}
+                >
+                  {hudCopy.exchangeCancel}
                 </button>
                 <button
                   type="button"
@@ -210,13 +404,17 @@ export function NookHudBar({
                   disabled={exchanging || stamps < 1}
                   onClick={handleConvert}
                 >
-                  {exchanging ? "兑换中..." : stamps < 1 ? "印章不足" : "确认兑换"}
+                  {exchanging
+                    ? hudCopy.exchangeBusy
+                    : stamps < 1
+                      ? hudCopy.exchangeInsufficient
+                      : hudCopy.exchangeConfirm}
                 </button>
               </div>
             </div>
           ) : null}
         </div>
-      </div>
+      </header>
     </>
   );
 }
