@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { GachaCardMiniThumb } from "@/components/companion/gacha-card-art";
 import { NookBoosterPackSvg } from "@/components/companion/nook-cat-art";
 import { SlidingTabs } from "@/components/moments/sliding-tabs";
+import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import {
   CAFE_COMBO_RECIPES,
   CAFE_EQUIP_META,
@@ -187,14 +188,16 @@ export function NookWorkbench({
     }
   }
 
+  const wbCopy = HACHIMI_STUDY_UI_COPY.workbench;
+
   return (
-    <section className={styles.workbench} aria-label="哈基米伴读工作台">
+    <section className={styles.workbench} aria-label={wbCopy.sectionAriaLabel}>
       <SlidingTabs
         as="nav"
         className={styles.wbTabs}
         activeSelector='[data-active="true"]'
         dependency={`${activeTab}:${scene}`}
-        aria-label="伴读工作台切换"
+        aria-label={wbCopy.tabsAriaLabel}
       >
         <button
           type="button"
@@ -202,7 +205,7 @@ export function NookWorkbench({
           data-active={activeTab === "packs" ? "true" : "false"}
           onClick={() => onTabChange("packs")}
         >
-          🃏 猫包与猫册
+          {wbCopy.tabPacks}
         </button>
         <button
           type="button"
@@ -210,7 +213,7 @@ export function NookWorkbench({
           data-active={activeTab === "decor" ? "true" : "false"}
           onClick={() => onTabChange("decor")}
         >
-          {scene === "cafe" ? "🍵 特调与吧台" : "🛋️ 家具与小铺"}
+          {scene === "cafe" ? "🍵 特调与吧台" : wbCopy.tabDecorStudy}
         </button>
         <button
           type="button"
@@ -218,7 +221,7 @@ export function NookWorkbench({
           data-active={activeTab === "notes" ? "true" : "false"}
           onClick={() => onTabChange("notes")}
         >
-          📮 手记与来信
+          {wbCopy.tabLetters}
           {unreadLettersCount > 0 ? (
             <span className={styles.unreadBadge}>{unreadLettersCount}</span>
           ) : null}
@@ -234,22 +237,26 @@ export function NookWorkbench({
               className={styles.packVisualBtn}
               disabled={!canPullFree && !canPullStamps}
               onClick={handlePackArtworkClick}
-              title={canPullFree || canPullStamps ? "拆开哈基米伴读猫包" : "印章攒满 7 枚即可兑一包"}
-              aria-label="点击猫包拆开伴读猫包"
+              title={
+                canPullFree || canPullStamps
+                  ? wbCopy.packHero.artworkReadyTitle
+                  : wbCopy.packHero.artworkLockedTitle
+              }
+              aria-label={wbCopy.packHero.artworkAriaLabel}
             >
               <NookBoosterPackSvg className={styles.packSvg} />
             </button>
             <div className={styles.packInfo}>
               <div className={styles.packHeaderRow}>
-                <span className={styles.packTitle}>哈基米伴读猫包</span>
-                <span className={styles.packCountBadge}>🎁 待拆 × {unopenedPacks}</span>
+                <span className={styles.packTitle}>{wbCopy.packHero.title}</span>
+                <span className={styles.packCountBadge}>
+                  {wbCopy.packHero.formatCountBadge(unopenedPacks)}
+                </span>
               </div>
-              <p className={styles.packDesc}>
-                封存着一只书房伴读小猫的收藏猫卡。写日记或每日来坐坐攒满 {STAMP_PACK_COST} 枚印章，就能再拆一包。
-              </p>
+              <p className={styles.packDesc}>{wbCopy.packHero.formatDesc(STAMP_PACK_COST)}</p>
               <div className={styles.stampProgressWrap}>
                 <div className={styles.stampProgressMeta}>
-                  <span>{STAMP_PACK_COST} 🐾 印章兑 1 包</span>
+                  <span>{wbCopy.packHero.formatStampGoal(STAMP_PACK_COST)}</span>
                   <span>
                     {stampProgress} / {STAMP_PACK_COST} 🐾
                   </span>
@@ -266,10 +273,10 @@ export function NookWorkbench({
                   onClick={() => onPullPack("pack")}
                 >
                   {pullingPack
-                    ? "准备猫包…"
+                    ? wbCopy.packHero.pullingBtn
                     : unopenedPacks > 0
-                      ? `🎁 拆开猫包 (×${unopenedPacks})`
-                      : "🎁 暂无待拆猫包"}
+                      ? wbCopy.packHero.formatPullFreeBtn(unopenedPacks)
+                      : wbCopy.packHero.emptyPackBtn}
                 </button>
                 <button
                   type="button"
@@ -277,7 +284,7 @@ export function NookWorkbench({
                   disabled={!canPullStamps}
                   onClick={() => onPullPack("stamps")}
                 >
-                  {STAMP_PACK_COST} 🐾 兑一包
+                  {wbCopy.packHero.formatPullStampsBtn(STAMP_PACK_COST)}
                 </button>
               </div>
             </div>
@@ -285,7 +292,7 @@ export function NookWorkbench({
 
           {/* Collectible Cat Binder + Stage 3 Dispatch & N -> UR Promotion */}
           <div className={styles.sectionHeader}>
-            <span className={styles.sectionTitle}>猫咪图鉴 · N→UR 晋升</span>
+            <span className={styles.sectionTitle}>{wbCopy.binder.title}</span>
             <span className={styles.sectionMeta}>
               书房 {studyCatIds.length}/{MAX_STUDY_CATS} · 吧台 {barSet.size}/2
             </span>
@@ -310,8 +317,10 @@ export function NookWorkbench({
                     <div className={styles.binderThumbLocked} aria-hidden="true">
                       ❓
                     </div>
-                    <div className={styles.binderName}>待结缘猫卡</div>
-                    <div className={styles.binderSub}>拆开盲袋解锁 · {tpl.natureLabel}</div>
+                    <div className={styles.binderName}>{wbCopy.binder.lockedName}</div>
+                    <div className={styles.binderSub}>
+                      {wbCopy.binder.formatLockedSub(tpl.natureLabel)}
+                    </div>
                   </div>
                 );
               }
@@ -337,7 +346,11 @@ export function NookWorkbench({
                       {craftDisplay}
                     </span>
                     <span className={styles.locChip} data-loc={loc}>
-                      {inStudy ? "🏡 书房" : inCafe ? "☕ 吧台" : "🛋️ 休息"}
+                      {inStudy
+                        ? wbCopy.binder.locStudy
+                        : inCafe
+                          ? wbCopy.binder.locCafe
+                          : wbCopy.binder.locRest}
                     </span>
                   </div>
                   <button
@@ -360,7 +373,11 @@ export function NookWorkbench({
                   <div className={styles.binderBondWrap}>
                     <div className={styles.binderBondMeta}>
                       <span>
-                        {ready ? "✨ 可晋升！" : owned.hasWaxSeal ? "🐾 传世满阶" : "💛 好感"}
+                        {ready
+                          ? wbCopy.binder.bondReady
+                          : owned.hasWaxSeal
+                            ? wbCopy.binder.bondMaxed
+                            : wbCopy.binder.bondLabel}
                       </span>
                       <span>
                         {Math.min(tier.nextBond, owned.affection)}/{tier.nextBond}
@@ -376,7 +393,7 @@ export function NookWorkbench({
                       className={`${styles.binderTileBtn} ${ready ? styles.binderTileBtnPromoReady : ""}`}
                       onClick={() => onInspectCat(owned, true)}
                     >
-                      {ready ? "✨晋升" : "晋升"}
+                      {ready ? wbCopy.binder.promoteReadyBtn : wbCopy.binder.promoteBtn}
                     </button>
                     <button
                       type="button"
@@ -384,7 +401,7 @@ export function NookWorkbench({
                       disabled={isBusy}
                       onClick={() => onDispatchCat(owned.id, inStudy ? "rest" : "study")}
                     >
-                      {inStudy ? "✓书房" : "去书房"}
+                      {inStudy ? wbCopy.binder.inStudyBtn : wbCopy.binder.toStudyBtn}
                     </button>
                     <button
                       type="button"
@@ -392,7 +409,7 @@ export function NookWorkbench({
                       disabled={isBusy}
                       onClick={() => onDispatchCat(owned.id, inCafe ? "rest" : "cafe_auto")}
                     >
-                      {inCafe ? "✓吧台" : "上吧台"}
+                      {inCafe ? wbCopy.binder.inCafeBtn : wbCopy.binder.toCafeBtn}
                     </button>
                   </div>
                 </div>
@@ -487,7 +504,7 @@ export function NookWorkbench({
                   data-active={arranging ? "true" : "false"}
                   onClick={onToggleArrange}
                 >
-                  {arranging ? "✓ 完成微调" : "✨ 开启网格拖拽"}
+                  {arranging ? wbCopy.decorBar.finishArrange : wbCopy.decorBar.startArrange}
                 </button>
                 <button
                   type="button"
@@ -495,7 +512,7 @@ export function NookWorkbench({
                   data-active={roomState.activePreset === "read_corner" ? "true" : "false"}
                   onClick={() => onApplyPreset("read_corner")}
                 >
-                  阅读角
+                  {wbCopy.decorBar.presetRead}
                 </button>
                 <button
                   type="button"
@@ -503,20 +520,20 @@ export function NookWorkbench({
                   data-active={roomState.activePreset === "study_corner" ? "true" : "false"}
                   onClick={() => onApplyPreset("study_corner")}
                 >
-                  写作角
+                  {wbCopy.decorBar.presetStudy}
                 </button>
                 <button type="button" className={styles.clearBtn} onClick={onClearRoom}>
-                  清空
+                  {wbCopy.decorBar.clearRoom}
                 </button>
               </div>
               <span className={styles.saveStatus} data-state={saveStatus}>
                 {saveStatus === "saving"
-                  ? "同步中…"
+                  ? wbCopy.decorBar.statusSaving
                   : saveStatus === "saved"
-                    ? "已保存"
+                    ? wbCopy.decorBar.statusSaved
                     : saveStatus === "error"
-                      ? "同步异常"
-                      : `已摆 ${roomState.placed.length} 件`}
+                      ? wbCopy.decorBar.statusError
+                      : wbCopy.decorBar.formatPlacedCount(roomState.placed.length)}
               </span>
             </div>
 
@@ -541,16 +558,14 @@ export function NookWorkbench({
         <div className={styles.wbBody}>
           {/* Top: Paw-Print Typo Postcard Inbox */}
           <div className={styles.sectionHeader}>
-            <span className={styles.sectionTitle}>📮 猫爪错别字来信匣</span>
-            <span className={styles.sectionMeta}>初遇 · 重逢 · 装裱火漆信</span>
+            <span className={styles.sectionTitle}>{wbCopy.inbox.title}</span>
+            <span className={styles.sectionMeta}>{wbCopy.inbox.meta}</span>
           </div>
 
           {letters.length === 0 ? (
             <article className={`${styles.noteCard} ${styles.noteCardMuted}`}>
-              <div className={styles.noteCardTitle}>信箱暂时空空的</div>
-              <p className={styles.noteCardDesc}>
-                拆开猫包结缘第一只伴读小猫后，它会按着小爪印给你寄来第一封问候明信片，随信还附赠小鱼干哦。
-              </p>
+              <div className={styles.noteCardTitle}>{wbCopy.inbox.emptyTitle}</div>
+              <p className={styles.noteCardDesc}>{wbCopy.inbox.emptyDesc}</p>
             </article>
           ) : (
             <div className={styles.letterList}>
@@ -573,7 +588,9 @@ export function NookWorkbench({
                   <div className={styles.letterMeta}>
                     <span>🐾 {l.fromCatName}</span>
                     <span>
-                      {l.giftClaimed || l.giftFish <= 0 ? "已收赠礼" : `🎁 附赠 +${l.giftFish} 🐟`}
+                      {l.giftClaimed || l.giftFish <= 0
+                        ? wbCopy.inbox.giftClaimed
+                        : wbCopy.inbox.formatGiftFish(l.giftFish)}
                     </span>
                   </div>
                 </button>
@@ -584,7 +601,7 @@ export function NookWorkbench({
           {/* Bottom: Preserved Daily Supply & Study/Cafe Notes */}
           <div className={styles.notesList}>
             <article className={styles.noteCard}>
-              <div className={styles.noteCardTitle}>今日伴读补给 · {today}</div>
+              <div className={styles.noteCardTitle}>{wbCopy.inbox.formatDailySupplyTitle(today)}</div>
               <p className={styles.noteCardDesc}>
                 每天打开日记或来书房坐坐，自动攒下 <strong>+1 🐾 印章</strong>、<strong>+10 🐟 小鱼干</strong>
                 与书房在岗小猫 <strong>+8 💛 好感</strong>；每日首次发布日记再送书房小猫 <strong>+15 💛</strong>。
@@ -598,11 +615,12 @@ export function NookWorkbench({
             </article>
 
             <article className={styles.noteCard}>
-              <div className={styles.noteCardTitle}>当前书房与街角猫咖</div>
+              <div className={styles.noteCardTitle}>{wbCopy.inbox.roomSummaryTitle}</div>
               <p className={styles.noteCardDesc}>
                 墙纸「{wallName}」 · 地板「{floorName}」 · 屋内已摆 <strong>{roomState.placed.length}</strong> 件家具。
-                书房伴读：{studyCatNames.length > 0 ? studyCatNames.join(" · ") : "暂空"}；
-                猫咖吧台：{barCatNames.length > 0 ? barCatNames.join(" · ") : "暂空"}（猫咖只赚小鱼干，好感专注书房陪伴）。
+                书房伴读：{studyCatNames.length > 0 ? studyCatNames.join(" · ") : wbCopy.inbox.roomSummaryEmptyCats}；
+                猫咖吧台：{barCatNames.length > 0 ? barCatNames.join(" · ") : wbCopy.inbox.roomSummaryEmptyCats}
+                {wbCopy.inbox.roomSummaryFootnote}
               </p>
             </article>
           </div>

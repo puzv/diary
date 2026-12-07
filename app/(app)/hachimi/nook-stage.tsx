@@ -12,6 +12,7 @@ import {
   NookRoomShellGraphic,
   NookSvgDefs,
 } from "@/components/companion/nook-decor-art";
+import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import {
   DEFAULT_NOTE_TEXT,
   MAX_NOTE_LENGTH,
@@ -61,11 +62,11 @@ function WallNoteForm({
         maxLength={MAX_NOTE_LENGTH}
         value={noteDraft}
         onChange={(e) => setNoteDraft(e.target.value)}
-        placeholder="记一句想挂在墙上的话…"
-        aria-label="墙面日记便签内容"
+        placeholder={HACHIMI_STUDY_UI_COPY.stage.wallNotePlaceholder}
+        aria-label={HACHIMI_STUDY_UI_COPY.stage.wallNoteAriaLabel}
       />
       <button type="submit" className={styles.inspBtn}>
-        更新便签
+        {HACHIMI_STUDY_UI_COPY.stage.wallNoteSaveBtn}
       </button>
     </form>
   );
@@ -226,12 +227,14 @@ export function NookStage({
     return null;
   }, [arranging, selectedItem, dragUi?.preview, roomState.placed]);
 
+  const stageCopy = HACHIMI_STUDY_UI_COPY.stage;
+
   const catStatusText = useMemo(() => {
     if (!hasOwnedCats) {
-      return `${displayCats[0]?.name ?? "糯米"} · 试住陪伴中`;
+      return `${displayCats[0]?.name ?? "糯米"} · ${stageCopy.catStatusPreviewSuffix}`;
     }
     if (displayCats.length === 0) {
-      return "书房暂时安静 · 小猫去猫咖当班啦";
+      return stageCopy.catStatusEmptyStudy;
     }
     if (displayCats.length > 1) {
       return `${displayCats.map((c) => c.name).join(" · ")}（${displayCats.length} 只伴读中）`;
@@ -239,25 +242,25 @@ export function NookStage({
     const lead = displayCats[0];
     const vis = catsVisual.byId[lead.id];
     if (vis?.eyeState === "happy" && vis.pose !== "play") {
-      return `${lead.name} · 眯眼打呼噜中`;
+      return `${lead.name} · ${stageCopy.catStatusPurring}`;
     }
     const poseLabel =
       vis?.pose === "sleep"
-        ? "趴垫小憩中"
+        ? stageCopy.catPoses.sleep
         : vis?.pose === "eat"
-          ? "低头吃鱼饼"
+          ? stageCopy.catPoses.eat
           : vis?.pose === "play"
-            ? "追羽毛逗猫棒"
+            ? stageCopy.catPoses.play
             : vis?.pose === "walk"
-              ? "巡视书房中"
-              : "窗光陪伴中";
+              ? stageCopy.catPoses.walk
+              : stageCopy.catPoses.sit;
     return `${lead.name} · ${poseLabel}`;
-  }, [catsVisual.byId, displayCats, hasOwnedCats]);
+  }, [catsVisual.byId, displayCats, hasOwnedCats, stageCopy]);
 
   const feedBtnLabel = useMemo(() => {
-    if (!hasOwnedCats) return "🐟 喂鱼饼 (试住)";
-    if (studyCatCount === 0) return "🐟 喂鱼饼";
-    if (feedBusy) return "投喂中…";
+    if (!hasOwnedCats) return stageCopy.feedPreviewBtn;
+    if (studyCatCount === 0) return stageCopy.feedEmptyBtn;
+    if (feedBusy) return stageCopy.feedBusyBtn;
     if (feedAvailability.reason === "daily_limit") {
       return `✓ 已喂饱 (${STUDY_DAILY_FEED_LIMIT}/${STUDY_DAILY_FEED_LIMIT})`;
     }
@@ -265,10 +268,10 @@ export function NookStage({
       return `⏳ ${formatCooldownShort(feedAvailability.cooldownRemainingMs)} (${feedAvailability.usedToday}/${STUDY_DAILY_FEED_LIMIT})`;
     }
     return `🐟 喂鱼饼 -${STUDY_FEED_FISH_COST}🐟 (${feedAvailability.usedToday}/${STUDY_DAILY_FEED_LIMIT})`;
-  }, [feedAvailability, feedBusy, hasOwnedCats, studyCatCount]);
+  }, [feedAvailability, feedBusy, hasOwnedCats, stageCopy, studyCatCount]);
 
   return (
-    <section className={styles.stageCol} aria-label="手账风书房小窝画布区">
+    <section className={styles.stageCol} aria-label={stageCopy.sectionAriaLabel}>
       <figure className={styles.paperPlate} data-arranging={arranging ? "true" : "false"}>
         <div
           ref={stageRef}
@@ -286,7 +289,7 @@ export function NookStage({
               className={styles.sceneSvg}
               viewBox="88 50 512 368"
               role="img"
-              aria-label="可布置手绘斜角剖面小屋"
+              aria-label={stageCopy.svgAriaLabel}
             >
               <NookSvgDefs prefix="nook-room" />
 
@@ -483,14 +486,14 @@ export function NookStage({
           {/* Empty Study Guidance Banner when all owned cats are dispatched away */}
           {hasOwnedCats && studyCatCount === 0 && !arranging ? (
             <div className={styles.emptyStudyBanner}>
-              <span>☕ 小猫们去街角吧台当班啦</span>
+              <span>{stageCopy.emptyStudyMsg}</span>
               <button
                 type="button"
                 className={styles.emptyStudyBtn}
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => onSwitchScene("cafe")}
               >
-                去吧台看看
+                {stageCopy.emptyStudyBtn}
               </button>
             </div>
           ) : null}
@@ -523,7 +526,7 @@ export function NookStage({
             </div>
 
             <div className={styles.studyRightCtrls}>
-              <div className={styles.camSeg} role="group" aria-label="镜头缩放切换">
+              <div className={styles.camSeg} role="group" aria-label={stageCopy.zoomAriaLabel}>
                 <button
                   type="button"
                   className={styles.camOpt}
@@ -531,7 +534,7 @@ export function NookStage({
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => onSelectZoomMode("closeup")}
                 >
-                  近景
+                  {stageCopy.zoomCloseup}
                 </button>
                 <button
                   type="button"
@@ -540,7 +543,7 @@ export function NookStage({
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => onSelectZoomMode("overview")}
                 >
-                  全景
+                  {stageCopy.zoomOverview}
                 </button>
               </div>
 
@@ -551,7 +554,7 @@ export function NookStage({
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={onToggleArrange}
               >
-                {arranging ? "✓ 完成" : "✨ 布置"}
+                {arranging ? stageCopy.arrangeDone : stageCopy.arrangeStart}
               </button>
             </div>
           </div>
@@ -579,8 +582,8 @@ export function NookStage({
             <span className={styles.statusText}>
               {arranging
                 ? saveStatus === "saving"
-                  ? "正在保存书房布置…"
-                  : "拖拽家具微调位置 · 小猫会自动让路"
+                  ? stageCopy.savingHint
+                  : stageCopy.arrangingHint
                 : catStatusText}
             </span>
           </div>
@@ -590,20 +593,20 @@ export function NookStage({
               className={styles.dockActionBtn}
               disabled={feedBusy || (hasOwnedCats && (studyCatCount === 0 || !feedAvailability.canFeed))}
               onClick={onFeedStudy}
-              title="每日限喂 3 次，间隔 4 小时，给书房所有小猫增加好感度"
+              title={stageCopy.feedTooltip}
             >
               {feedBtnLabel}
             </button>
             <button type="button" className={styles.dockActionBtn} onClick={onTriggerTeaser}>
-              🪶 逗猫
+              {stageCopy.teaserBtn}
             </button>
             {hasOwnedCats ? (
               <button type="button" className={styles.dockActionBtn} onClick={onInspectActiveCat}>
-                🃏 猫卡
+                {stageCopy.catCardBtn}
               </button>
             ) : unopenedPacks > 0 ? (
               <button type="button" className={styles.dockActionBtn} onClick={onQuickOpenPack}>
-                🎁 拆包
+                {stageCopy.openPackBtn}
               </button>
             ) : null}
           </div>
@@ -619,12 +622,12 @@ export function NookStage({
               <span>{NookCatalog[selectedItem.kind].name}</span>
               <span className={styles.inspectorMeta}>
                 {selectedItem.layer === "wall"
-                  ? "墙面装饰"
+                  ? stageCopy.inspectorLayers.wall
                   : selectedItem.layer === "rug"
-                    ? "编织地毯"
+                    ? stageCopy.inspectorLayers.rug
                     : selectedItem.layer === "surface"
-                      ? "桌面叠放"
-                      : "地面家具"}
+                      ? stageCopy.inspectorLayers.surface
+                      : stageCopy.inspectorLayers.floor}
               </span>
             </div>
             <div className={styles.inspectorActions}>
@@ -634,7 +637,7 @@ export function NookStage({
                   className={styles.inspBtn}
                   onClick={() => onToggleLampLit(selectedItem.id)}
                 >
-                  💡 {selectedItem.lit === false ? "开灯" : "关灯"}
+                  💡 {selectedItem.lit === false ? stageCopy.lampTurnOn : stageCopy.lampTurnOff}
                 </button>
               ) : null}
               <button
@@ -642,14 +645,14 @@ export function NookStage({
                 className={styles.inspBtn}
                 onClick={() => onFlipItem(selectedItem.id)}
               >
-                ↔ 朝向
+                {stageCopy.flipBtn}
               </button>
               <button
                 type="button"
                 className={styles.inspStashBtn}
                 onClick={() => onStashItem(selectedItem.id)}
               >
-                📥 收回
+                {stageCopy.stashBtn}
               </button>
             </div>
           </div>

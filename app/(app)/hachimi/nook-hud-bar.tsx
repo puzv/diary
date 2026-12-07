@@ -7,6 +7,7 @@ import { CHECKIN_CLAIMED_EVENT } from "@/components/companion/daily-supply-beaco
 import { useEdition } from "@/components/edition/edition";
 import { convertStampToFishAction } from "@/lib/actions/companion";
 import { clearClientPrefetchCache, useIntentPrefetch } from "@/lib/client-prefetch";
+import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import styles from "./hachimi.module.css";
 import { newRequestId } from "./use-nook-drag";
 
@@ -101,7 +102,7 @@ export function NookHudBar({
         unopenedPacks,
       });
       setExchangeOpen(false);
-      showToast("🧪 沙盒：已用 1 🐾 兑换 +10 🐟 小鱼干（不写库）", "ok");
+      showToast(HACHIMI_STUDY_UI_COPY.hud.exchangeSandboxToast, "ok");
       return;
     }
     setExchanging(true);
@@ -123,9 +124,9 @@ export function NookHudBar({
         unopenedPacks: result.unopenedPacks,
       });
       setExchangeOpen(false);
-      showToast("已用 1 🐾 兑换 +10 🐟 小鱼干", "ok");
+      showToast(HACHIMI_STUDY_UI_COPY.hud.exchangeSuccessToast, "ok");
     } catch {
-      setExchangeError("网络异常，请重试兑换。");
+      setExchangeError(HACHIMI_STUDY_UI_COPY.hud.exchangeNetworkError);
     } finally {
       setExchanging(false);
     }
@@ -141,8 +142,8 @@ export function NookHudBar({
         aria-live="polite"
       >
         <div className={styles.checkinBanner}>
-          <span>✓ 今日（{today}）伴读补给到账：+1 🐾 印章 · +10 🐟 小鱼干</span>
-          <span>即将自动收起</span>
+          <span>{HACHIMI_STUDY_UI_COPY.hud.formatCheckinBanner(today)}</span>
+          <span>{HACHIMI_STUDY_UI_COPY.hud.checkinAutoHide}</span>
         </div>
       </div>
 
@@ -155,18 +156,18 @@ export function NookHudBar({
           className={styles.writeLink}
           onClick={() => setEdition("minimal")}
         >
-          ← 写日记
+          {HACHIMI_STUDY_UI_COPY.hud.writeDiaryLink}
         </Link>
 
         <div className={styles.currencyGroup}>
-          <div className={styles.currencyPill} title="猫猫印章">
+          <div className={styles.currencyPill} title={HACHIMI_STUDY_UI_COPY.hud.stampsTitle}>
             <span>🐾</span>
             <span key={`stamps-${bumpKey}`} className={`${styles.stampsVal} ${bumpKey > 0 ? styles.bump : ""}`}>
               {stamps}
             </span>
           </div>
 
-          <div className={styles.currencyPill} title="小鱼干">
+          <div className={styles.currencyPill} title={HACHIMI_STUDY_UI_COPY.hud.fishTitle}>
             <span>🐟</span>
             <span key={`fish-${bumpKey}`} className={`${styles.fishVal} ${bumpKey > 0 ? styles.bump : ""}`}>
               {fish}
@@ -175,7 +176,7 @@ export function NookHudBar({
               type="button"
               className={styles.exchangeToggle}
               aria-expanded={exchangeOpen}
-              aria-label="兑换小鱼干（1 枚猫猫印章换 10 条小鱼干）"
+              aria-label={HACHIMI_STUDY_UI_COPY.hud.exchangeAriaLabel}
               onClick={() => {
                 setExchangeError("");
                 setExchangeOpen((prev) => !prev);
@@ -188,7 +189,7 @@ export function NookHudBar({
           <button
             type="button"
             className={`${styles.currencyPill} ${styles.packPillBtn}`}
-            title="未拆猫咪卡包（前往猫包与猫册查看）"
+            title={HACHIMI_STUDY_UI_COPY.hud.packsTitle}
             onClick={onSelectPacksTab}
           >
             <span>🎁</span>
@@ -196,13 +197,17 @@ export function NookHudBar({
           </button>
 
           {exchangeOpen ? (
-            <div className={styles.exchangePopover} role="dialog" aria-label="印章兑换小鱼干">
-              <div className={styles.exchangeTitle}>1 🐾 印章 → 10 🐟 小鱼干</div>
-              <div className={styles.exchangeDesc}>单向兑换，小鱼干可用于在家具铺解锁新墙纸、地板与猫窝家具。</div>
+            <div
+              className={styles.exchangePopover}
+              role="dialog"
+              aria-label={HACHIMI_STUDY_UI_COPY.hud.exchangeDialogLabel}
+            >
+              <div className={styles.exchangeTitle}>{HACHIMI_STUDY_UI_COPY.hud.exchangeTitle}</div>
+              <div className={styles.exchangeDesc}>{HACHIMI_STUDY_UI_COPY.hud.exchangeDesc}</div>
               {exchangeError ? <p className={styles.exchangeError}>{exchangeError}</p> : null}
               <div className={styles.exchangeActions}>
                 <button type="button" className={styles.cancelBtn} onClick={() => setExchangeOpen(false)}>
-                  取消
+                  {HACHIMI_STUDY_UI_COPY.hud.exchangeCancel}
                 </button>
                 <button
                   type="button"
@@ -210,7 +215,11 @@ export function NookHudBar({
                   disabled={exchanging || stamps < 1}
                   onClick={handleConvert}
                 >
-                  {exchanging ? "兑换中..." : stamps < 1 ? "印章不足" : "确认兑换"}
+                  {exchanging
+                    ? HACHIMI_STUDY_UI_COPY.hud.exchangeBusy
+                    : stamps < 1
+                      ? HACHIMI_STUDY_UI_COPY.hud.exchangeInsufficient
+                      : HACHIMI_STUDY_UI_COPY.hud.exchangeConfirm}
                 </button>
               </div>
             </div>

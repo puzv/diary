@@ -22,6 +22,7 @@ import {
   upgradeCafeEquipAction,
 } from "@/lib/actions/companion";
 import { clearClientPrefetchCache } from "@/lib/client-prefetch";
+import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import type { CompanionSummary } from "@/lib/companion-data";
 import {
   ALL_CAFE_RECIPES,
@@ -1478,7 +1479,7 @@ export function HachimiShell({
           className={styles.postcardBackdrop}
           role="dialog"
           aria-modal="true"
-          aria-label="猫爪错别字明信片"
+          aria-label={HACHIMI_STUDY_UI_COPY.postcardModal.dialogAriaLabel}
           onClick={() => setReadingLetterId(null)}
         >
           <div className={styles.postcardCloseBar}>
@@ -1487,7 +1488,7 @@ export function HachimiShell({
               className={styles.postcardCloseBtn}
               onClick={() => setReadingLetterId(null)}
             >
-              ✕ 收好明信片
+              {HACHIMI_STUDY_UI_COPY.postcardModal.closeBtn}
             </button>
           </div>
           <article className={styles.postcardPaper} onClick={(e) => e.stopPropagation()}>
@@ -1499,12 +1500,14 @@ export function HachimiShell({
               </div>
               <div className={styles.postcardStamp}>
                 <span style={{ fontSize: 18 }}>🐾</span>
-                <span>哈基米邮</span>
+                <span>{HACHIMI_STUDY_UI_COPY.postcardModal.stampLabel}</span>
               </div>
             </div>
             <div className={styles.postcardBody}>{readingLetter.body}</div>
             <div className={styles.postcardSign}>
-              <span className={styles.pawInkMark}>🐾 {readingLetter.fromCatName} 按爪印寄出</span>
+              <span className={styles.pawInkMark}>
+                {HACHIMI_STUDY_UI_COPY.postcardModal.formatSignLine(readingLetter.fromCatName)}
+              </span>
               {readingLetter.giftFish > 0 ? (
                 <button
                   type="button"
@@ -1515,10 +1518,10 @@ export function HachimiShell({
                   }}
                 >
                   {readingLetter.giftClaimed
-                    ? "✓ 已收下随信小鱼干"
+                    ? HACHIMI_STUDY_UI_COPY.postcardModal.claimedBtn
                     : claimingLetterGift
-                      ? "领取中…"
-                      : `🎁 收下随信 +${readingLetter.giftFish} 🐟`}
+                      ? HACHIMI_STUDY_UI_COPY.postcardModal.claimingBtn
+                      : HACHIMI_STUDY_UI_COPY.postcardModal.formatClaimBtn(readingLetter.giftFish)}
                 </button>
               ) : null}
             </div>

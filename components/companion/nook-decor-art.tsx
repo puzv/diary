@@ -3,6 +3,8 @@ import React from "react";
 import {
   FLOORINGS,
   type FlooringId,
+  NOOK_ITEM_SPRITES,
+  NOOK_SURFACE_SPRITES,
   NookCatalog,
   type NookItemKind,
   type NookPlacedItem,
@@ -216,6 +218,15 @@ export function NookRoomShellGraphic({
   const edgeStroke = isDark ? "#2a2824" : "#9c8768";
   const baseboardFill = isDark ? "#4f4a40" : "#d5c7a6";
 
+  const wallSprite = NOOK_SURFACE_SPRITES.wallpapers[wallpaperId];
+  const wallSpriteUrl = isDark && wallSprite?.spriteNightUrl ? wallSprite.spriteNightUrl : wallSprite?.spriteUrl;
+  const wallNeedsNightTint = Boolean(isDark && wallSpriteUrl && !wallSprite?.spriteNightUrl);
+
+  const floorSprite = NOOK_SURFACE_SPRITES.floorings[flooringId];
+  const floorSpriteUrl =
+    isDark && floorSprite?.spriteNightUrl ? floorSprite.spriteNightUrl : floorSprite?.spriteUrl;
+  const floorNeedsNightTint = Boolean(isDark && floorSpriteUrl && !floorSprite?.spriteNightUrl);
+
   return (
     <g strokeLinejoin="round" strokeLinecap="round">
       <ellipse cx="344" cy="399" rx="220" ry="12" fill="#463e2e" opacity={isDark ? ".30" : ".10"} />
@@ -227,11 +238,23 @@ export function NookRoomShellGraphic({
       />
       <path d="M512 392v9l72-180v-9Z" fill={isDark ? "#473c2d" : "#b69c73"} stroke={edgeStroke} strokeWidth={1.2} />
       <path d="M176 212V66h408v146Z" fill={`url(#${wallGrad})`} stroke={edgeStroke} strokeWidth={1.25} />
-      <path
-        d="M176 212V66h408v146Z"
-        fill={`url(#${wallpaperId === "wall_sage" ? id("sage-stripes") : id("plaster")})`}
-        opacity={isDark ? ".18" : ".42"}
-      />
+      {wallSpriteUrl ? (
+        <image
+          href={wallSpriteUrl}
+          x={176}
+          y={66}
+          width={408}
+          height={146}
+          preserveAspectRatio="xMidYMid slice"
+          style={wallNeedsNightTint ? { filter: "brightness(0.76) saturate(0.88)" } : undefined}
+        />
+      ) : (
+        <path
+          d="M176 212V66h408v146Z"
+          fill={`url(#${wallpaperId === "wall_sage" ? id("sage-stripes") : id("plaster")})`}
+          opacity={isDark ? ".18" : ".42"}
+        />
+      )}
       <path
         d="M104 392v-60l28-72v-50l26-64v-30l18-50v146Z"
         fill={isDark ? "#2d3039" : "#d5d4bd"}
@@ -247,23 +270,35 @@ export function NookRoomShellGraphic({
       <path d="M176 66h408" stroke={isDark ? "#4e5361" : "#f8f2e3"} strokeWidth={2.8} />
       <path d="M176 212H584L512 392H104Z" fill={`url(#${floorGrad})`} stroke={edgeStroke} strokeWidth={1.25} />
       <g clipPath={`url(#${id("floor-clip")})`}>
-        {FLOORBOARD_STRIPS.map((strip) => (
-          <g key={strip.x}>
-            <path d={`M${strip.x + 72} 212l-72 180`} fill="none" stroke={boardStroke} strokeWidth={0.75} />
-            {strip.joints.map((j) => (
-              <g key={j.key}>
-                <path d={`M${j.a} ${j.y}h40`} fill="none" stroke={boardStroke} strokeWidth={0.65} />
-                <path
-                  d={`M${j.gx} ${j.gy}q-3 7-5 14m6-9-1.6 4`}
-                  fill="none"
-                  stroke={boardStroke}
-                  strokeWidth={0.5}
-                  opacity=".45"
-                />
-              </g>
-            ))}
-          </g>
-        ))}
+        {floorSpriteUrl ? (
+          <image
+            href={floorSpriteUrl}
+            x={104}
+            y={212}
+            width={480}
+            height={180}
+            preserveAspectRatio="xMidYMid slice"
+            style={floorNeedsNightTint ? { filter: "brightness(0.76) saturate(0.88)" } : undefined}
+          />
+        ) : (
+          FLOORBOARD_STRIPS.map((strip) => (
+            <g key={strip.x}>
+              <path d={`M${strip.x + 72} 212l-72 180`} fill="none" stroke={boardStroke} strokeWidth={0.75} />
+              {strip.joints.map((j) => (
+                <g key={j.key}>
+                  <path d={`M${j.a} ${j.y}h40`} fill="none" stroke={boardStroke} strokeWidth={0.65} />
+                  <path
+                    d={`M${j.gx} ${j.gy}q-3 7-5 14m6-9-1.6 4`}
+                    fill="none"
+                    stroke={boardStroke}
+                    strokeWidth={0.5}
+                    opacity=".45"
+                  />
+                </g>
+              ))}
+            </g>
+          ))
+        )}
       </g>
       <path d="M176 212V202h408v10Z" fill={baseboardFill} stroke={edgeStroke} strokeWidth={0.85} />
       <path d="M177 205h406" stroke={isDark ? "#666052" : "#f6ecd7"} strokeWidth={1.3} />
@@ -405,15 +440,26 @@ export function NookItemGraphic({
   bowlFish?: number;
 }) {
   const spec = NookCatalog[kind];
-  if (spec.spriteUrl && spec.spriteBox) {
+  const spriteSpec = NOOK_ITEM_SPRITES[kind];
+  const spriteBox = spec.spriteBox ?? spriteSpec?.spriteBox;
+  const activeSpriteUrl =
+    (kind === "ceramic_bowl" && bowlFish > 0 && spriteSpec?.spriteFullUrl) ||
+    (spec.isLamp && !lit && spriteSpec?.spriteLitOffUrl) ||
+    (isDark && spriteSpec?.spriteNightUrl) ||
+    spec.spriteUrl ||
+    spriteSpec?.spriteUrl;
+  const needsNightTint = Boolean(isDark && activeSpriteUrl && !spriteSpec?.spriteNightUrl);
+
+  if (activeSpriteUrl && spriteBox) {
     return (
       <image
-        href={spec.spriteUrl}
-        x={spec.spriteBox.x}
-        y={spec.spriteBox.y}
-        width={spec.spriteBox.width}
-        height={spec.spriteBox.height}
+        href={activeSpriteUrl}
+        x={spriteBox.x}
+        y={spriteBox.y}
+        width={spriteBox.width}
+        height={spriteBox.height}
         preserveAspectRatio="xMidYMax meet"
+        style={needsNightTint ? { filter: "brightness(0.76) saturate(0.88)" } : undefined}
       />
     );
   }
@@ -809,20 +855,26 @@ export function NookItemGraphic({
 
 export function NookThumbSvg({ kind, className }: { kind: NookItemKind; className?: string }) {
   const spec = NookCatalog[kind];
+  const spriteSpec = NOOK_ITEM_SPRITES[kind];
+  const activeSpriteUrl = spec.spriteUrl ?? spriteSpec?.spriteUrl;
+  const spriteBox = spec.spriteBox ?? spriteSpec?.spriteBox;
   const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const prefix = `thumb-${kind}-${uid}`;
+  const pad = 6;
   const viewBox =
-    spec.layer === "rug"
-      ? "-68 -42 136 84"
-      : kind === "cat_tower"
-        ? "-50 -110 100 116"
-        : kind === "bookcase"
-          ? "-52 -114 104 120"
-          : kind === "win_arch"
-            ? "-50 -92 100 102"
-            : kind === "desk_oak"
-              ? "-74 -72 140 86"
-              : "-48 -84 96 94";
+    activeSpriteUrl && spriteBox
+      ? `${spriteBox.x - pad} ${spriteBox.y - pad} ${spriteBox.width + pad * 2} ${spriteBox.height + pad * 2}`
+      : spec.layer === "rug"
+        ? "-68 -42 136 84"
+        : kind === "cat_tower"
+          ? "-50 -110 100 116"
+          : kind === "bookcase"
+            ? "-52 -114 104 120"
+            : kind === "win_arch"
+              ? "-50 -92 100 102"
+              : kind === "desk_oak"
+                ? "-74 -72 140 86"
+                : "-48 -84 96 94";
 
   return (
     <svg

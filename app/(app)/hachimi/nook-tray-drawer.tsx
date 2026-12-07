@@ -4,6 +4,7 @@ import type React from "react";
 import { useMemo, useState } from "react";
 
 import { NookThumbSvg } from "@/components/companion/nook-decor-art";
+import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import {
   FLOORINGS,
   type FlooringId,
@@ -86,10 +87,12 @@ export function NookTrayDrawer({
 
   if (!visible) return null;
 
+  const trayCopy = HACHIMI_STUDY_UI_COPY.tray;
+
   return (
     <aside
       className={embedded ? styles.trayEmbedded : styles.trayPanel}
-      aria-label="家具与装修收纳盒"
+      aria-label={trayCopy.asideAriaLabel}
     >
       <div className={styles.catBar}>
         {NOOK_CATEGORIES.map((cat) => (
@@ -114,7 +117,7 @@ export function NookTrayDrawer({
             <div key={wp.id} className={styles.trayCard}>
               <div className={styles.trayThumb}>
                 <div className={styles.surfaceSwatch} style={{ background: wp.swatchColor }} />
-                <span className={styles.layerBadge}>墙纸</span>
+                <span className={styles.layerBadge}>{trayCopy.wallBadge}</span>
               </div>
               <div className={styles.trayName}>{wp.name}</div>
               <div className={styles.trayTag}>{wp.desc}</div>
@@ -125,7 +128,7 @@ export function NookTrayDrawer({
                     className={active ? styles.trayPlacedBtn : styles.trayPrimaryBtn}
                     onClick={() => onApplyWallpaper(wp.id, wp.name)}
                   >
-                    {active ? "当前墙纸" : "应用墙纸"}
+                    {active ? trayCopy.activeWallBtn : trayCopy.applyWallBtn}
                   </button>
                 ) : (
                   <button
@@ -134,7 +137,7 @@ export function NookTrayDrawer({
                     disabled={Boolean(buyingKey) || fish < wp.price}
                     onClick={() => onBuyEntry("wall", wp.id, wp.name, wp.price)}
                   >
-                    {isBuying ? "购买中..." : `🐟 ${wp.price} 购买`}
+                    {isBuying ? trayCopy.buyingBtn : trayCopy.formatBuyBtn(wp.price)}
                   </button>
                 )}
               </div>
@@ -150,7 +153,7 @@ export function NookTrayDrawer({
             <div key={fl.id} className={styles.trayCard}>
               <div className={styles.trayThumb}>
                 <div className={styles.surfaceSwatch} style={{ background: fl.swatchColor }} />
-                <span className={styles.layerBadge}>地板</span>
+                <span className={styles.layerBadge}>{trayCopy.floorBadge}</span>
               </div>
               <div className={styles.trayName}>{fl.name}</div>
               <div className={styles.trayTag}>{fl.desc}</div>
@@ -161,7 +164,7 @@ export function NookTrayDrawer({
                     className={active ? styles.trayPlacedBtn : styles.trayPrimaryBtn}
                     onClick={() => onApplyFlooring(fl.id, fl.name)}
                   >
-                    {active ? "当前地板" : "应用地板"}
+                    {active ? trayCopy.activeFloorBtn : trayCopy.applyFloorBtn}
                   </button>
                 ) : (
                   <button
@@ -170,7 +173,7 @@ export function NookTrayDrawer({
                     disabled={Boolean(buyingKey) || fish < fl.price}
                     onClick={() => onBuyEntry("floor", fl.id, fl.name, fl.price)}
                   >
-                    {isBuying ? "购买中..." : `🐟 ${fl.price} 购买`}
+                    {isBuying ? trayCopy.buyingBtn : trayCopy.formatBuyBtn(fl.price)}
                   </button>
                 )}
               </div>
@@ -184,12 +187,12 @@ export function NookTrayDrawer({
           const placedItem = roomState.placed.find((p) => p.kind === kind) ?? null;
           const isBuying = buyingKey === `item:${kind}`;
           const badgeText = spec.stackable
-            ? "可上桌"
+            ? trayCopy.itemBadges.stackable
             : spec.layer === "wall"
-              ? "墙面"
+              ? trayCopy.itemBadges.wall
               : spec.layer === "rug"
-                ? "地毯"
-                : "地面";
+                ? trayCopy.itemBadges.rug
+                : trayCopy.itemBadges.floor;
 
           return (
             <div key={kind} className={styles.trayCard}>
@@ -211,7 +214,7 @@ export function NookTrayDrawer({
                     disabled={Boolean(buyingKey) || fish < spec.price}
                     onClick={() => onBuyEntry("item", kind, spec.name, spec.price)}
                   >
-                    {isBuying ? "购买中..." : `🐟 ${spec.price} 购买`}
+                    {isBuying ? trayCopy.buyingBtn : trayCopy.formatBuyBtn(spec.price)}
                   </button>
                 ) : placedItem ? (
                   <>
@@ -220,14 +223,14 @@ export function NookTrayDrawer({
                       className={styles.trayPlacedBtn}
                       onClick={() => onSelectPlacedItem(placedItem)}
                     >
-                      已摆 · 选中
+                      {trayCopy.placedSelectBtn}
                     </button>
                     <button
                       type="button"
                       className={styles.trayStashMiniBtn}
                       onClick={() => onStashItem(placedItem.id)}
                     >
-                      收回
+                      {trayCopy.stashBtn}
                     </button>
                   </>
                 ) : (
@@ -236,7 +239,7 @@ export function NookTrayDrawer({
                     className={styles.trayPrimaryBtn}
                     onClick={() => onQuickPlace(kind)}
                   >
-                    拖放 · 点击摆
+                    {trayCopy.quickPlaceBtn}
                   </button>
                 )}
               </div>
