@@ -22,9 +22,9 @@ import { PackTearCanvas } from "./pack-tear-canvas";
 
 const FRONT_CRAFT_HINTS: Record<CatCraft, string> = {
   linen: "日常伴读款 · 素笺原纸（拖动卡面可轻转视角）",
-  paper: "稀有伴读款 · 棉纸压纹（拖动卡面可细看纸肌）",
+  paper: "稀有伴读款 · 凸版压纹古铜（倾斜卡面可细看棉纸凹框与铜线折光）",
   silver: "珍藏伴读款 · 星芒烫银（倾斜卡面可映出冰晶银光）",
-  holo: "传世伴读款 · 全息镭射（倾斜卡面可折射七彩霓光）",
+  holo: "传世伴读款 · 黑曜螺钿全息（倾斜卡面可流转贝母偏光虹彩）",
   gold: "典藏伴读款 · 浮雕鎏金（倾斜卡面可流转碎金星芒）",
 };
 
@@ -395,7 +395,11 @@ export function GachaRevealModal({
                 className={styles.revealPrimary}
                 onClick={onCollectAndClose}
               >
-                {isEquipped ? "📥 收下猫猫 · 返回书房" : "📥 收纳进猫册"}
+                {!isDuplicate
+                  ? "📥 收纳进活页猫册"
+                  : isEquipped
+                    ? "📥 收下猫猫 · 返回书房"
+                    : "📥 收纳进猫册"}
               </button>
               {!isEquipped ? (
                 <button

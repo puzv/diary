@@ -2,47 +2,118 @@
 
 import React, { useId } from "react";
 
-import type { CatCardTemplate, CatCraft } from "@/lib/nook-catalog";
+import {
+  CAT_TEMPLATE_SPRITES,
+  type CatCardTemplate,
+  type CatCraft,
+} from "@/lib/nook-catalog";
+
+function CardSpriteForeground({
+  cardUrl,
+  pixelated,
+  craft,
+  artStyle,
+  mini = false,
+}: {
+  cardUrl: string;
+  pixelated: boolean;
+  craft: CatCraft;
+  artStyle: CatCardTemplate["artStyle"];
+  mini?: boolean;
+}) {
+  const shadow =
+    craft === "holo"
+      ? "drop-shadow(0 8px 14px rgba(4, 12, 24, 0.56)) drop-shadow(0 0 10px rgba(153, 246, 228, 0.2))"
+      : craft === "gold"
+        ? "drop-shadow(0 8px 14px rgba(32, 16, 4, 0.52)) drop-shadow(0 0 8px rgba(253, 224, 71, 0.2))"
+        : craft === "silver"
+          ? "drop-shadow(0 8px 12px rgba(15, 23, 42, 0.45))"
+          : artStyle === "collage"
+            ? "drop-shadow(2px 4px 5px rgba(59, 43, 28, 0.34))"
+            : "drop-shadow(0 6px 10px rgba(59, 43, 28, 0.22))";
+
+  return (
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        alignItems: "flex-end",
+        justifyContent: "center",
+        padding: mini ? "4% 4% 0" : "8% 7% 4%",
+        boxSizing: "border-box",
+      }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={cardUrl}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        style={{
+          width: "100%",
+          height: "100%",
+          objectFit: "contain",
+          objectPosition: "center bottom",
+          imageRendering: pixelated ? "pixelated" : undefined,
+          filter: mini ? undefined : shadow,
+          userSelect: "none",
+        }}
+      />
+    </div>
+  );
+}
 
 function PixelLayers({ template, craft }: { template: CatCardTemplate; craft: CatCraft }) {
   const isGold = craft === "gold";
-  const isNight = template.templateCode === "pixel_meiqiu" && !isGold;
+  const isHolo = craft === "holo";
   const isSilver = craft === "silver";
   const isLinen = craft === "linen";
-  const isHolo = craft === "holo";
-  const isWarmDay = template.templateCode === "pixel_youtiao" && !isGold && !isSilver;
+  const isPaper = craft === "paper";
+  const isNight = (template.templateCode === "pixel_meiqiu" || isHolo) && !isGold && !isPaper && !isLinen;
+  const isWarmDay = (template.templateCode === "pixel_youtiao" || isPaper) && !isGold && !isSilver && !isHolo;
   const bgFill = isGold
     ? "#362006"
-    : isNight
-      ? "#1a1f36"
-      : isSilver
-        ? "#263244"
-        : isLinen
-          ? "#ebe3d3"
-          : isHolo
-            ? "#2a2748"
-            : "#f7ecd2";
+    : isHolo
+      ? "#0d1829"
+      : isNight
+        ? "#1a1f36"
+        : isSilver
+          ? "#263244"
+          : isLinen
+            ? "#ebe3d3"
+            : "#f6ecd8";
   const floorFill = isGold
     ? "#59350b"
-    : isNight
-      ? "#2a2736"
-      : isSilver
-        ? "#3b4a5e"
-        : isLinen
-          ? "#d6cab4"
-          : isHolo
-            ? "#413763"
-            : "#dfc292";
+    : isHolo
+      ? "#15273d"
+      : isNight
+        ? "#2a2736"
+        : isSilver
+          ? "#3b4a5e"
+          : isLinen
+            ? "#d6cab4"
+            : "#e3caa0";
   const windowFill = isGold
     ? "#78490e"
-    : isSilver
-      ? "#334155"
-      : isLinen
-        ? "#dfd6c4"
-        : isWarmDay
-          ? "#c9e2d8"
-          : "#273154";
-  const frameFill = isGold ? "#fbbf24" : isSilver ? "#cbd5e1" : isLinen ? "#9c876e" : "#8b6543";
+    : isHolo
+      ? "#091322"
+      : isSilver
+        ? "#334155"
+        : isLinen
+          ? "#dfd6c4"
+          : isWarmDay
+            ? "#d4e6db"
+            : "#273154";
+  const frameFill = isGold
+    ? "#fbbf24"
+    : isHolo
+      ? "#7ce3dc"
+      : isSilver
+        ? "#cbd5e1"
+        : isLinen
+          ? "#9c876e"
+          : "#b57647";
   const coat = template.coat;
 
   return {
@@ -55,13 +126,31 @@ function PixelLayers({ template, craft }: { template: CatCardTemplate; craft: Ca
           y="76"
           width="120"
           height="4"
-          fill={isSilver ? "#94a3b8" : isLinen ? "#b4a38a" : isWarmDay ? "#c39d69" : "#3d394d"}
+          fill={
+            isHolo
+              ? "#52b8b5"
+              : isSilver
+                ? "#94a3b8"
+                : isLinen
+                  ? "#b4a38a"
+                  : isWarmDay
+                    ? "#c48a58"
+                    : "#3d394d"
+          }
         />
         {isLinen ? (
           <>
             <rect x="14" y="20" width="4" height="4" fill="#d8cdb9" />
             <rect x="96" y="26" width="4" height="4" fill="#d8cdb9" />
             <rect x="14" y="88" width="92" height="2" fill="#c7b89f" />
+          </>
+        ) : isHolo ? (
+          <>
+            <rect x="14" y="16" width="4" height="4" fill="#99f6e4" />
+            <rect x="94" y="22" width="4" height="4" fill="#e9d5ff" />
+            <rect x="82" y="12" width="3" height="3" fill="#fbcfe8" />
+            <rect x="26" y="34" width="3" height="3" fill="#a5f3fc" />
+            <rect x="102" y="48" width="3" height="3" fill="#ccfbf1" />
           </>
         ) : (
           <>
@@ -92,6 +181,13 @@ function PixelLayers({ template, craft }: { template: CatCardTemplate; craft: Ca
             <rect x="34" y="26" width="14" height="14" fill="#fde68a" />
             <rect x="70" y="36" width="16" height="8" fill="#ffffff" />
           </>
+        ) : isHolo ? (
+          <>
+            <rect x="70" y="26" width="12" height="12" fill="#ccfbf1" />
+            <rect x="74" y="26" width="8" height="8" fill={windowFill} />
+            <rect x="38" y="32" width="4" height="4" fill="#d8b4fe" />
+            <rect x="46" y="44" width="3" height="3" fill="#fbcfe8" />
+          </>
         ) : (
           <>
             <rect x="70" y="28" width="12" height="12" fill={isSilver ? "#f8fafc" : "#fde047"} />
@@ -103,14 +199,34 @@ function PixelLayers({ template, craft }: { template: CatCardTemplate; craft: Ca
           y="88"
           width="76"
           height="16"
-          fill={isSilver ? "#475569" : isLinen ? "#c4b49a" : isWarmDay ? "#b9644f" : "#5c3b5c"}
+          fill={
+            isHolo
+              ? "#1b3a50"
+              : isSilver
+                ? "#475569"
+                : isLinen
+                  ? "#c4b49a"
+                  : isWarmDay
+                    ? "#b9644f"
+                    : "#5c3b5c"
+          }
         />
         <rect
           x="26"
           y="92"
           width="68"
           height="8"
-          fill={isSilver ? "#cbd5e1" : isLinen ? "#e4d8c3" : isWarmDay ? "#e6c697" : "#7b4f78"}
+          fill={
+            isHolo
+              ? "#63b7b6"
+              : isSilver
+                ? "#cbd5e1"
+                : isLinen
+                  ? "#e4d8c3"
+                  : isWarmDay
+                    ? "#e6c697"
+                    : "#7b4f78"
+          }
         />
       </svg>
     ),
@@ -149,12 +265,15 @@ function PixelLayers({ template, craft }: { template: CatCardTemplate; craft: Ca
 
 function CollageLayers({ template, craft, uid }: { template: CatCardTemplate; craft: CatCraft; uid: string }) {
   const isGold = craft === "gold";
+  const isHolo = craft === "holo";
   const isSilver = craft === "silver";
   const isLinen = craft === "linen";
   const coat = template.coat;
   const alcoveId = `${uid}-ur-alcove`;
+  const holoAlcoveId = `${uid}-ssr-collage-alcove`;
   const silverAlcoveId = `${uid}-sr-collage-alcove`;
   const haloId = `${uid}-ur-halo`;
+  const nacreHaloId = `${uid}-ssr-nacre-halo`;
   const rimId = `${uid}-gold-rim`;
   const shadowId = `${uid}-collage-shadow`;
 
@@ -175,6 +294,23 @@ function CollageLayers({ template, craft, uid }: { template: CatCardTemplate; cr
           opacity="0.88"
         />
         <path d="M-10 160 L44 152 L98 162 L152 150 L215 158 L215 210 L-10 210 Z" fill="#422505" />
+      </svg>
+    ) : isHolo ? (
+      <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <radialGradient id={holoAlcoveId} cx="50%" cy="42%" r="70%">
+            <stop offset="0%" stopColor="#274c63" />
+            <stop offset="46%" stopColor="#14263b" />
+            <stop offset="100%" stopColor="#08101c" />
+          </radialGradient>
+        </defs>
+        <rect width="200" height="200" fill={`url(#${holoAlcoveId})`} />
+        <path
+          d="M-10 134 L34 126 L78 136 L124 124 L168 134 L215 127 L215 210 L-10 210 Z"
+          fill="#163148"
+          opacity="0.92"
+        />
+        <path d="M-10 158 L44 150 L98 160 L152 148 L215 156 L215 210 L-10 210 Z" fill="#0d1d30" />
       </svg>
     ) : isSilver ? (
       <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -229,6 +365,21 @@ function CollageLayers({ template, craft, uid }: { template: CatCardTemplate; cr
         <circle cx="100" cy="94" r="56" fill="none" stroke="#fde047" strokeWidth="0.9" strokeDasharray="4 4" opacity="0.65" />
         <path d="M34 146 Q18 114 44 94 Q58 118 46 146 Z" fill="#b4781c" stroke="#fef08a" strokeWidth="2" />
         <path d="M166 148 Q182 116 156 96 Q142 120 154 148 Z" fill="#b4781c" stroke="#fef08a" strokeWidth="2" />
+      </svg>
+    ) : isHolo ? (
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <linearGradient id={nacreHaloId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#5eead4" />
+            <stop offset="36%" stopColor="#f0fdfa" />
+            <stop offset="64%" stopColor="#d8b4fe" />
+            <stop offset="100%" stopColor="#fbcfe8" />
+          </linearGradient>
+        </defs>
+        <circle cx="100" cy="94" r="64" fill="none" stroke={`url(#${nacreHaloId})`} strokeWidth="2.6" opacity="0.84" />
+        <circle cx="100" cy="94" r="55" fill="none" stroke="#99f6e4" strokeWidth="0.9" strokeDasharray="3 5" opacity="0.58" />
+        <path d="M34 146 Q18 114 44 94 Q58 118 46 146 Z" fill="#1b4d5c" stroke="#ccfbf1" strokeWidth="1.8" />
+        <path d="M166 148 Q182 116 156 96 Q142 120 154 148 Z" fill="#3a2c5a" stroke="#e9d5ff" strokeWidth="1.8" />
       </svg>
     ) : isLinen ? (
       <svg viewBox="0 0 200 200" aria-hidden="true">
@@ -325,11 +476,13 @@ function CollageLayers({ template, craft, uid }: { template: CatCardTemplate; cr
 
 function JournalLayers({ template, craft, uid }: { template: CatCardTemplate; craft: CatCraft; uid: string }) {
   const isGold = craft === "gold";
+  const isHolo = craft === "holo";
   const isSilver = craft === "silver";
   const isLinen = craft === "linen";
   const isMianmian = template.templateCode === "journal_mianmian";
   const coat = template.coat;
   const alcoveId = `${uid}-sr-alcove`;
+  const holoAlcoveId = `${uid}-ssr-journal-alcove`;
   const goldAlcoveId = `${uid}-ur-journal-alcove`;
 
   return {
@@ -345,6 +498,19 @@ function JournalLayers({ template, craft, uid }: { template: CatCardTemplate; cr
         <rect width="200" height="200" fill={`url(#${goldAlcoveId})`} />
         <rect x="0" y="138" width="200" height="62" fill="#3b2205" />
         <line x1="0" y1="138" x2="200" y2="138" stroke="#fde047" strokeWidth="1.6" />
+      </svg>
+    ) : isHolo ? (
+      <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <radialGradient id={holoAlcoveId} cx="50%" cy="42%" r="70%">
+            <stop offset="0%" stopColor="#264b64" />
+            <stop offset="48%" stopColor="#13253a" />
+            <stop offset="100%" stopColor="#070f1b" />
+          </radialGradient>
+        </defs>
+        <rect width="200" height="200" fill={`url(#${holoAlcoveId})`} />
+        <rect x="0" y="138" width="200" height="62" fill="#0d1b2c" />
+        <line x1="0" y1="138" x2="200" y2="138" stroke="#99f6e4" strokeWidth="1.5" opacity="0.82" />
       </svg>
     ) : isSilver ? (
       <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -386,6 +552,17 @@ function JournalLayers({ template, craft, uid }: { template: CatCardTemplate; cr
         <line x1="44" y1="74" x2="156" y2="74" stroke="#f59e0b" strokeWidth="2.2" />
         <polygon points="56,128 144,128 122,188 30,188" fill="#fef08a" opacity="0.2" />
       </svg>
+    ) : isHolo ? (
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <path d="M44 128 V68 A56 56 0 0 1 156 68 V128 Z" fill="#0d1b2c" stroke="#99f6e4" strokeWidth="3.2" />
+        <circle cx="122" cy="54" r="14" fill="#ccfbf1" opacity="0.92" />
+        <circle cx="127" cy="50" r="11" fill="#0d1b2c" />
+        <circle cx="72" cy="46" r="2.2" fill="#e9d5ff" opacity="0.88" />
+        <circle cx="82" cy="60" r="1.5" fill="#fbcfe8" opacity="0.84" />
+        <line x1="100" y1="12" x2="100" y2="128" stroke="#63b7b6" strokeWidth="2" />
+        <line x1="44" y1="74" x2="156" y2="74" stroke="#63b7b6" strokeWidth="2" />
+        <polygon points="56,128 144,128 122,188 30,188" fill="#99f6e4" opacity="0.16" />
+      </svg>
     ) : isSilver ? (
       <svg viewBox="0 0 200 200" aria-hidden="true">
         <path d="M44 128 V68 A56 56 0 0 1 156 68 V128 Z" fill="#1e293b" stroke="#cbd5e1" strokeWidth="3.6" />
@@ -409,11 +586,17 @@ function JournalLayers({ template, craft, uid }: { template: CatCardTemplate; cr
       </svg>
     ) : (
       <svg viewBox="0 0 200 200" aria-hidden="true">
-        <path d="M44 128 V68 A56 56 0 0 1 156 68 V128 Z" fill="#dce9e0" stroke="#8b694a" strokeWidth="4" />
-        <line x1="100" y1="12" x2="100" y2="128" stroke="#8b694a" strokeWidth="2.5" />
-        <line x1="44" y1="74" x2="156" y2="74" stroke="#8b694a" strokeWidth="2.5" />
-        <polygon points="56,128 144,128 122,188 30,188" fill="#fff3c4" opacity="0.45" />
-        <path d="M22 158 L48 146 L78 158 L52 170 Z" fill="#faf5e6" stroke="#5c4738" strokeWidth="1.4" />
+        <path d="M44 128 V68 A56 56 0 0 1 156 68 V128 Z" fill="#dce8de" stroke="#b57647" strokeWidth="3.6" />
+        <path
+          d="M49 124 V69 A51 51 0 0 1 151 69 V124 Z"
+          fill="none"
+          stroke="rgba(255, 250, 240, 0.72)"
+          strokeWidth="1.2"
+        />
+        <line x1="100" y1="12" x2="100" y2="128" stroke="#b57647" strokeWidth="2.2" />
+        <line x1="44" y1="74" x2="156" y2="74" stroke="#b57647" strokeWidth="2.2" />
+        <polygon points="56,128 144,128 122,188 30,188" fill="#fff2c8" opacity="0.46" />
+        <path d="M22 158 L48 146 L78 158 L52 170 Z" fill="#faf5e6" stroke="#7d5336" strokeWidth="1.4" />
         <path d="M48 146 L52 170" stroke="#c84b38" strokeWidth="2.2" />
       </svg>
     ),
@@ -491,14 +674,35 @@ export function GachaCardArtPlanes({
 }) {
   const craft = craftOverride ?? template.craft;
   const layers = useCardLayers(template, craft);
-  const filigreeColor = craft === "gold" ? "#fde047" : "#e2e8f0";
+  const spriteSpec = CAT_TEMPLATE_SPRITES[template.templateCode];
+  const cardUrl = spriteSpec?.cardUrl;
+  const pixelated = Boolean(spriteSpec?.pixelated || template.artStyle === "pixel");
+  const filigreeColor =
+    craft === "gold"
+      ? "#fde047"
+      : craft === "holo"
+        ? "#b2f5ea"
+        : craft === "paper"
+          ? "#c48554"
+          : "#e2e8f0";
 
   return (
     <>
       <div className={planeBgClass}>{layers.bg}</div>
       <div className={planeMidClass}>{layers.mid}</div>
       <div className={planeEtchClass} />
-      <div className={planeFgClass}>{layers.fg}</div>
+      <div className={planeFgClass}>
+        {cardUrl ? (
+          <CardSpriteForeground
+            cardUrl={cardUrl}
+            pixelated={pixelated}
+            craft={craft}
+            artStyle={template.artStyle}
+          />
+        ) : (
+          layers.fg
+        )}
+      </div>
       <svg
         className={filigreeClass}
         viewBox="0 0 260 260"
@@ -506,7 +710,7 @@ export function GachaCardArtPlanes({
         style={{ color: filigreeColor }}
         aria-hidden="true"
       >
-        <g fill="none" stroke="currentColor" strokeWidth={1.4} opacity={0.72}>
+        <g fill="none" stroke="currentColor" strokeWidth={1.4} opacity={0.76}>
           <path d="M8 26 V8 H26 M12 20 V12 H20" />
           <path d="M252 26 V8 H234 M248 20 V12 H240" />
           <path d="M8 234 V252 H26 M12 240 V248 H20" />
@@ -524,11 +728,27 @@ export function GachaCardMiniThumb({
   template: CatCardTemplate;
   craftOverride?: CatCraft;
 }) {
-  const layers = useCardLayers(template, craftOverride);
+  const craft = craftOverride ?? template.craft;
+  const layers = useCardLayers(template, craft);
+  const spriteSpec = CAT_TEMPLATE_SPRITES[template.templateCode];
+  const cardUrl = spriteSpec?.cardUrl;
+  const pixelated = Boolean(spriteSpec?.pixelated || template.artStyle === "pixel");
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}>
       <div style={{ position: "absolute", inset: "-8%", width: "116%", height: "116%" }}>{layers.bg}</div>
-      <div style={{ position: "absolute", inset: 0 }}>{layers.fg}</div>
+      <div style={{ position: "absolute", inset: 0 }}>
+        {cardUrl ? (
+          <CardSpriteForeground
+            cardUrl={cardUrl}
+            pixelated={pixelated}
+            craft={craft}
+            artStyle={template.artStyle}
+            mini
+          />
+        ) : (
+          layers.fg
+        )}
+      </div>
     </div>
   );
 }

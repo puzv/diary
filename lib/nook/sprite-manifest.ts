@@ -38,9 +38,35 @@ export type SurfaceSpriteSpec = {
   spriteNightUrl?: string;
 };
 
+export type CatPoseSpriteKey = "sit" | "happy" | "sleep" | "walk1" | "walk2" | "eat" | "play";
+
 export type CatSpriteSpec = {
-  /** Optional transparent WebP sprite for the cat inside the Study Nook. */
+  /** Legacy/default Study Nook sprite fallback (typically mirrors `poses.sit`). */
   spriteUrl?: string;
+  /** Multi-pose transparent WebP sprites for the Study Nook (`sit`, `happy`, `sleep`, `walk1`, `walk2`, `eat`, `play`). */
+  poses?: Partial<Record<CatPoseSpriteKey, string>>;
+  /** Dedicated high-resolution transparent WebP portrait for 3D Collectible Cards & mini thumbs (`planeFg`). */
+  cardUrl?: string;
+  /** Render sprites with crisp nearest-neighbor pixel grid (`image-rendering: pixelated`). */
+  pixelated?: boolean;
+  /** Optional anchor-relative SVG bounding box overrides per pose (defaults to `DEFAULT_CAT_POSE_BOXES`). */
+  poseBoxes?: Partial<Record<CatPoseSpriteKey, SpriteBox>>;
+  /** Optional night-mode CSS filter override (e.g. gentler dimming for dark coats like `pixel_meiqiu`). */
+  nightFilter?: string;
+};
+
+/**
+ * Calibrated default anchor-relative SVG bounding boxes for Study Nook cat poses,
+ * matching the `OBLIQUE_GRID` (`6×4.5`) furniture scale and `cat_cushion` (`yOffset = -11`) hollow.
+ */
+export const DEFAULT_CAT_POSE_BOXES: Record<CatPoseSpriteKey, SpriteBox> = {
+  sit: { x: -30, y: -58, width: 60, height: 62 },
+  happy: { x: -30, y: -58, width: 60, height: 62 },
+  sleep: { x: -30, y: -35, width: 60, height: 39 },
+  walk1: { x: -32, y: -54, width: 64, height: 58 },
+  walk2: { x: -32, y: -54, width: 64, height: 58 },
+  eat: { x: -32, y: -52, width: 64, height: 56 },
+  play: { x: -32, y: -60, width: 64, height: 64 },
 };
 
 /**
@@ -143,13 +169,84 @@ export const NOOK_SURFACE_SPRITES: {
 
 export const CAT_TEMPLATE_SPRITES: Record<string, CatSpriteSpec> = {
   journal_mianmian: { spriteUrl: undefined },
-  pixel_mantou: { spriteUrl: undefined },
+  pixel_mantou: { spriteUrl: undefined, pixelated: true },
   collage_zhituan: { spriteUrl: undefined },
-  journal_nuomi: { spriteUrl: undefined },
-  pixel_youtiao: { spriteUrl: undefined },
+  journal_nuomi: {
+    spriteUrl: "/nook/cats/journal_nuomi/sit.webp",
+    cardUrl: "/nook/cats/journal_nuomi/card.webp",
+    poses: {
+      sit: "/nook/cats/journal_nuomi/sit.webp",
+      happy: "/nook/cats/journal_nuomi/happy.webp",
+      sleep: "/nook/cats/journal_nuomi/sleep.webp",
+      walk1: "/nook/cats/journal_nuomi/walk1.webp",
+      walk2: "/nook/cats/journal_nuomi/walk2.webp",
+      eat: "/nook/cats/journal_nuomi/eat.webp",
+      play: "/nook/cats/journal_nuomi/play.webp",
+    },
+    poseBoxes: {
+      sit: { x: -29, y: -56, width: 58, height: 58 },
+      happy: { x: -29, y: -56, width: 58, height: 58 },
+      sleep: { x: -28, y: -36, width: 56, height: 42 },
+      walk1: { x: -34, y: -45, width: 68, height: 48 },
+      walk2: { x: -34, y: -45, width: 68, height: 48 },
+      eat: { x: -33, y: -36, width: 66, height: 38 },
+      play: { x: -29, y: -59, width: 58, height: 61 },
+    },
+  },
+  pixel_youtiao: { spriteUrl: undefined, pixelated: true },
   journal_guihua: { spriteUrl: undefined },
-  pixel_zhishi: { spriteUrl: undefined },
-  pixel_meiqiu: { spriteUrl: undefined },
+  pixel_zhishi: { spriteUrl: undefined, pixelated: true },
+  pixel_meiqiu: {
+    spriteUrl: "/nook/cats/pixel_meiqiu/sit.webp",
+    cardUrl: "/nook/cats/pixel_meiqiu/card.webp",
+    pixelated: true,
+    nightFilter: "brightness(0.96) contrast(1.04) saturate(1.02)",
+    poses: {
+      sit: "/nook/cats/pixel_meiqiu/sit.webp",
+      happy: "/nook/cats/pixel_meiqiu/happy.webp",
+      sleep: "/nook/cats/pixel_meiqiu/sleep.webp",
+      walk1: "/nook/cats/pixel_meiqiu/walk1.webp",
+      walk2: "/nook/cats/pixel_meiqiu/walk2.webp",
+      eat: "/nook/cats/pixel_meiqiu/eat.webp",
+      play: "/nook/cats/pixel_meiqiu/play.webp",
+    },
+    poseBoxes: {
+      sit: { x: -28, y: -55, width: 56, height: 58 },
+      happy: { x: -28, y: -55, width: 56, height: 58 },
+      sleep: { x: -27, y: -36, width: 54, height: 42 },
+      walk1: { x: -32, y: -48, width: 64, height: 50 },
+      walk2: { x: -32, y: -48, width: 64, height: 50 },
+      eat: { x: -30, y: -37, width: 60, height: 39 },
+      play: { x: -28, y: -61, width: 56, height: 64 },
+    },
+  },
   collage_yunduo: { spriteUrl: undefined },
-  collage_hupo: { spriteUrl: undefined },
+  collage_hupo: {
+    spriteUrl: "/nook/cats/collage_hupo/sit.webp",
+    cardUrl: "/nook/cats/collage_hupo/card.webp",
+    poses: {
+      sit: "/nook/cats/collage_hupo/sit.webp",
+      happy: "/nook/cats/collage_hupo/happy.webp",
+      sleep: "/nook/cats/collage_hupo/sleep.webp",
+      walk1: "/nook/cats/collage_hupo/walk1.webp",
+      walk2: "/nook/cats/collage_hupo/walk2.webp",
+      eat: "/nook/cats/collage_hupo/eat.webp",
+      play: "/nook/cats/collage_hupo/play.webp",
+    },
+    poseBoxes: {
+      sit: { x: -24, y: -61, width: 48, height: 64 },
+      happy: { x: -24, y: -61, width: 48, height: 64 },
+      sleep: { x: -26, y: -39, width: 52, height: 47 },
+      walk1: { x: -30, y: -53, width: 59, height: 56 },
+      walk2: { x: -30, y: -53, width: 59, height: 56 },
+      eat: { x: -31, y: -39, width: 62, height: 42 },
+      play: { x: -29, y: -63, width: 59, height: 66 },
+    },
+  },
 };
+
+export function hasStudyCatSprites(spec: CatSpriteSpec | undefined): boolean {
+  if (!spec) return false;
+  if (spec.spriteUrl) return true;
+  return Boolean(spec.poses && Object.values(spec.poses).some(Boolean));
+}

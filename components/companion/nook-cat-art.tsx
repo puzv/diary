@@ -1,9 +1,14 @@
-import React from "react";
+"use client";
+
+import React, { useEffect } from "react";
 
 import {
   type CatArtStyle,
   type CatCoatPalette,
   type CatCraft,
+  type CatPoseSpriteKey,
+  type CatSpriteSpec,
+  DEFAULT_CAT_POSE_BOXES,
   getCatTemplate,
 } from "@/lib/nook-catalog";
 import artStyles from "./nook-art.module.css";
@@ -230,9 +235,83 @@ function PixelCatGraphic({
   );
 }
 
+const PRELOADED_CAT_SPRITE_URLS = new Set<string>();
+
+function preloadCatSpriteUrls(urls: readonly (string | undefined)[]) {
+  if (typeof window === "undefined") return;
+  for (const url of urls) {
+    if (!url || PRELOADED_CAT_SPRITE_URLS.has(url)) continue;
+    PRELOADED_CAT_SPRITE_URLS.add(url);
+    const img = new window.Image();
+    img.decoding = "async";
+    img.src = url;
+  }
+}
+
+function resolveCatSpritePose(
+  pose: CatPose,
+  eyeState: CatEyeState,
+  sprites: CatSpriteSpec | undefined,
+  fallbackUrl: string | undefined,
+): {
+  primaryKey: CatPoseSpriteKey;
+  primaryUrl: string;
+  secondaryKey?: CatPoseSpriteKey;
+  secondaryUrl?: string;
+} | null {
+  const poses = sprites?.poses;
+  const baseSit = poses?.sit ?? sprites?.spriteUrl ?? fallbackUrl;
+  if (!baseSit && !poses) return null;
+
+  const pick = (...keys: CatPoseSpriteKey[]): { key: CatPoseSpriteKey; url: string } | null => {
+    for (const k of keys) {
+      const url = poses?.[k];
+      if (url) return { key: k, url };
+    }
+    if (baseSit) return { key: keys[0], url: baseSit };
+    return null;
+  };
+
+  if (pose === "sleep") {
+    const res = pick("sleep", "sit");
+    return res ? { primaryKey: res.key, primaryUrl: res.url } : null;
+  }
+
+  if (pose === "walk") {
+    const f1 = pick("walk1", "sit");
+    if (!f1) return null;
+    const f2Url = poses?.walk2;
+    return {
+      primaryKey: f1.key,
+      primaryUrl: f1.url,
+      secondaryKey: f2Url ? "walk2" : undefined,
+      secondaryUrl: f2Url,
+    };
+  }
+
+  if (pose === "eat") {
+    const res = pick("eat", "walk1", "sit");
+    return res ? { primaryKey: res.key, primaryUrl: res.url } : null;
+  }
+
+  if (pose === "play") {
+    const res = pick("play", "sit");
+    return res ? { primaryKey: res.key, primaryUrl: res.url } : null;
+  }
+
+  if (eyeState === "happy") {
+    const res = pick("happy", "sit");
+    return res ? { primaryKey: res.key, primaryUrl: res.url } : null;
+  }
+
+  const res = pick("sit");
+  return res ? { primaryKey: res.key, primaryUrl: res.url } : null;
+}
+
 /**
  * Multi-style cross-dimensional roaming cat renderer. Supports `journal | pixel | collage`,
- * custom coat palettes, UR golden crown, and optional `spriteUrl` override.
+ * custom coat palettes, UR golden crown, and multi-pose WebP sprites (`sit`, `happy`, `sleep`,
+ * `walk1`/`walk2`, `eat`, `play`) with graceful SVG fallback.
  */
 export function NookCatGraphic({
   pose,
@@ -243,6 +322,8 @@ export function NookCatGraphic({
   craft = "paper",
   showTeaser = false,
   spriteUrl,
+  sprites,
+  isDark = false,
   phaseSeed,
   reactionPulse = null,
 }: {
@@ -254,13 +335,45 @@ export function NookCatGraphic({
   craft?: CatCraft;
   showTeaser?: boolean;
   spriteUrl?: string;
+  sprites?: CatSpriteSpec;
+  isDark?: boolean;
   phaseSeed?: string;
   reactionPulse?: CatReactionPulse | null;
 }) {
   const motionStyle = getCatMotionStyle(phaseSeed);
   const reactionAttr = reactionPulse ? `${reactionPulse.kind}-${reactionPulse.parity}` : undefined;
 
-  if (spriteUrl) {
+  useEffect(() => {
+    if (!sprites && !spriteUrl) return;
+    const p = sprites?.poses;
+    preloadCatSpriteUrls([
+      spriteUrl,
+      sprites?.spriteUrl,
+      p?.sit,
+      p?.happy,
+      p?.sleep,
+      p?.walk1,
+      p?.walk2,
+      p?.eat,
+      p?.play,
+    ]);
+  }, [sprites, spriteUrl]);
+
+  const resolvedSprite = resolveCatSpritePose(pose, eyeState, sprites, spriteUrl);
+
+  if (resolvedSprite) {
+    const isPixel = Boolean(sprites?.pixelated || artStyle === "pixel");
+    const box = sprites?.poseBoxes?.[resolvedSprite.primaryKey] ?? DEFAULT_CAT_POSE_BOXES[resolvedSprite.primaryKey];
+    const box2 = resolvedSprite.secondaryKey
+      ? (sprites?.poseBoxes?.[resolvedSprite.secondaryKey] ?? DEFAULT_CAT_POSE_BOXES[resolvedSprite.secondaryKey])
+      : box;
+    const nightFilter = isDark
+      ? (sprites?.nightFilter ?? "brightness(0.84) saturate(0.92)")
+      : undefined;
+    const imgClass = isPixel
+      ? `${artStyles.catSpriteImage} ${artStyles.catSpritePixel}`
+      : artStyles.catSpriteImage;
+    const facing = pose === "sleep" ? 1 : dir < 0 ? -1 : 1;
     const spriteAnim =
       pose === "sleep"
         ? artStyles.catSleepBreathe
@@ -268,14 +381,87 @@ export function NookCatGraphic({
           ? artStyles.catWalk
           : pose === "play"
             ? artStyles.catPlay
-            : artStyles.catBreathe;
+            : pose === "eat"
+              ? artStyles.catEatSprite
+              : artStyles.catBreathe;
+
     return (
-      <g transform={`scale(${dir < 0 ? -1 : 1} 1)`}>
+      <g transform={pose === "sleep" ? "translate(0 2)" : `scale(${facing} 1)`}>
         <g className={artStyles.catMotion} data-reaction={reactionAttr} style={motionStyle}>
           <g className={spriteAnim}>
-            <image href={spriteUrl} x={-26} y={-52} width={52} height={54} preserveAspectRatio="xMidYMax meet" />
+            <image
+              href={resolvedSprite.primaryUrl}
+              x={box.x}
+              y={box.y}
+              width={box.width}
+              height={box.height}
+              preserveAspectRatio="xMidYMax meet"
+              className={
+                resolvedSprite.secondaryUrl
+                  ? `${imgClass} ${artStyles.catWalkFrameA}`
+                  : imgClass
+              }
+              style={nightFilter ? { filter: nightFilter } : undefined}
+            />
+            {resolvedSprite.secondaryUrl ? (
+              <image
+                href={resolvedSprite.secondaryUrl}
+                x={box2.x}
+                y={box2.y}
+                width={box2.width}
+                height={box2.height}
+                preserveAspectRatio="xMidYMax meet"
+                className={`${imgClass} ${artStyles.catWalkFrameB}`}
+                style={nightFilter ? { filter: nightFilter } : undefined}
+              />
+            ) : null}
           </g>
+          {pose === "sleep" ? (
+            <>
+              <text
+                x="14"
+                y="-24"
+                fontSize="8.5"
+                fontFamily={isPixel ? "monospace" : undefined}
+                fontStyle={isPixel ? undefined : "italic"}
+                fontWeight="700"
+                fill={isDark ? "#d8cbb8" : "#7c6752"}
+                stroke="none"
+                className={artStyles.catSleepZ1}
+              >
+                z
+              </text>
+              <text
+                x="20"
+                y="-30"
+                fontSize="10"
+                fontFamily={isPixel ? "monospace" : undefined}
+                fontStyle={isPixel ? undefined : "italic"}
+                fontWeight="700"
+                fill={isDark ? "#d8cbb8" : "#7c6752"}
+                stroke="none"
+                className={artStyles.catSleepZ2}
+              >
+                Z
+              </text>
+            </>
+          ) : null}
         </g>
+        {showTeaser && pose !== "sleep" ? (
+          isPixel ? (
+            <g transform="translate(20 -48)" className={artStyles.teaserSwing} shapeRendering="crispEdges" stroke="none">
+              <rect x="0" y="-2" width="16" height="2" fill="#8c6a4a" />
+              <rect x="-6" y="0" width="8" height="6" fill="#d97f5c" />
+              <rect x="-4" y="4" width="6" height="4" fill="#e9b86b" />
+            </g>
+          ) : (
+            <g transform="translate(22 -48)" className={artStyles.teaserSwing}>
+              <path d="M22-18L0 0" stroke="#8c6a4a" strokeWidth={1.3} />
+              <path d="M0 0q-6 6-10 3 2-6 8-7Z" fill="#d97f5c" />
+              <path d="M-2 2q-4 8-8 6 1-5 6-7Z" fill="#e9b86b" />
+            </g>
+          )
+        ) : null}
       </g>
     );
   }

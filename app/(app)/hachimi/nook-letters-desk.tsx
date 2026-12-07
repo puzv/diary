@@ -74,10 +74,15 @@ export function NookLettersDesk({
   const [closing, setClosing] = useState(false);
 
   const backdropRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
   const closingRef = useRef(false);
   const closeTimerRef = useRef<number | null>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const ringRef = useRef<HTMLSpanElement | null>(null);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   const selectedIdx = useMemo(() => {
     if (!selectedId) return 0;
@@ -89,17 +94,17 @@ export function NookLettersDesk({
 
   const requestClose = useCallback(() => {
     if (closingRef.current) return;
+    closingRef.current = true;
     if (!isMotionEnabled()) {
-      closingRef.current = true;
-      onClose();
+      onCloseRef.current();
       return;
     }
-    closingRef.current = true;
     setClosing(true);
     closeTimerRef.current = window.setTimeout(() => {
-      onClose();
+      closeTimerRef.current = null;
+      onCloseRef.current();
     }, 160);
-  }, [onClose]);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -108,9 +113,14 @@ export function NookLettersDesk({
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
-      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
     };
   }, [requestClose]);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+    };
+  }, []);
 
   // Sync Plan Picker sliding frame along the left envelope stack
   useEffect(() => {

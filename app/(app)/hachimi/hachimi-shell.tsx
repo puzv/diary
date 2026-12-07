@@ -11,7 +11,11 @@ import { type NookItemKind, STAMP_PACK_COST } from "@/lib/nook-catalog";
 import { CafeBarStage } from "./cafe-bar-stage";
 import { HachimiMobileDock } from "./hachimi-mobile-dock";
 import styles from "./hachimi.module.css";
-import { NookCompendiumBook } from "./nook-compendium-book";
+import {
+  type ArchiveInsertPayload,
+  type CompendiumTab,
+  NookCompendiumBook,
+} from "./nook-compendium-book";
 import { NookDeskCurios } from "./nook-desk-curios";
 import { NookHudBar } from "./nook-hud-bar";
 import { NookLettersDesk } from "./nook-letters-desk";
@@ -38,7 +42,24 @@ export function HachimiShell({
   const [sandboxMode, setSandboxMode] = useState(false);
   const [scene, setScene] = useState<HachimiScene>("study");
   const [activeModule, setActiveModule] = useState<ActiveHachimiModule>("none");
-  const [focusCatCode, setFocusCatCode] = useState<string | undefined>(undefined);
+  const [bookInitialTab, setBookInitialTab] = useState<CompendiumTab>("binder");
+  const [archiveInsert, setArchiveInsert] = useState<ArchiveInsertPayload | null>(null);
+  const [, setFocusCatCode] = useState<string | undefined>(undefined);
+
+  const handleCloseModule = useCallback(() => {
+    setActiveModule("none");
+    setArchiveInsert(null);
+  }, []);
+
+  const handleOpenBook = useCallback((tab: CompendiumTab = "binder") => {
+    setBookInitialTab(tab);
+    setArchiveInsert(null);
+    setActiveModule("book");
+  }, []);
+
+  const handleClearArchiveInsert = useCallback(() => {
+    setArchiveInsert(null);
+  }, []);
 
   const [toast, setToast] = useState<{ msg: string; tone: "neutral" | "ok" | "error" } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -250,7 +271,7 @@ export function HachimiShell({
           unopenedPacks={unopenedPacks}
           sandboxMode={sandboxMode}
           onSwitchScene={handleSwitchScene}
-          onOpenCompendium={() => setActiveModule("book")}
+          onOpenCompendium={() => handleOpenBook(unopenedPacks > 0 ? "altar" : "binder")}
           onEnterSandbox={handleEnterSandbox}
           onExitSandbox={handleExitSandbox}
           onBoostSandbox={handleBoostSandbox}
@@ -392,7 +413,7 @@ export function HachimiShell({
             roomState={roomState}
             feedDisabled={feedDisabled}
             feedMetaBadge={feedMetaBadge}
-            onOpenBook={() => setActiveModule("book")}
+            onOpenBook={() => handleOpenBook("binder")}
             onToggleAtelier={() => handleToggleModule("atelier")}
             onOpenLetters={() => setActiveModule("letters")}
             onFeedStudy={handleFeedStudy}
@@ -403,7 +424,8 @@ export function HachimiShell({
 
       {activeModule === "book" ? (
         <NookCompendiumBook
-          initialTemplateCode={focusCatCode}
+          initialTab={bookInitialTab}
+          archiveInsert={archiveInsert}
           stamps={stamps}
           fish={fish}
           unopenedPacks={unopenedPacks}
@@ -422,7 +444,8 @@ export function HachimiShell({
           }}
           onPromoteCat={handlePromoteCat}
           onRenameCat={handleRenameCat}
-          onClose={() => setActiveModule("none")}
+          onArchiveInsertComplete={handleClearArchiveInsert}
+          onClose={handleCloseModule}
         />
       ) : null}
 
@@ -442,7 +465,7 @@ export function HachimiShell({
           onClaimGift={(letterId) => {
             void handleClaimLetterGift(letterId);
           }}
-          onClose={() => setActiveModule("none")}
+          onClose={handleCloseModule}
         />
       ) : null}
 
@@ -459,12 +482,21 @@ export function HachimiShell({
           equipBusy={dispatchingCatId === liveTearCat.id}
           onClose={() => setTearModal(null)}
           onCollectAndClose={() => {
-            const inStudy = studyCatIds.includes(liveTearCat.id);
+            const isNewCat = !tearModal.isDuplicate;
+            const collectedCat = liveTearCat;
             setTearModal(null);
+            if (isNewCat) {
+              setBookInitialTab("binder");
+              setArchiveInsert({ key: Date.now(), cat: collectedCat });
+              setActiveModule("book");
+              showToast(`新伙伴「${collectedCat.name}」已滑入活页猫册`, "ok");
+              return;
+            }
+            const inStudy = studyCatIds.includes(collectedCat.id);
             showToast(
               inStudy
-                ? `已收下「${liveTearCat.name}」，正在书房陪你`
-                : `已将「${liveTearCat.name}」收录进《图鉴书》`,
+                ? `已收下「${collectedCat.name}」，正在书房陪你`
+                : `已将「${collectedCat.name}」收录进活页猫册`,
               "ok",
             );
           }}
