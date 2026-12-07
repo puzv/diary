@@ -50,76 +50,80 @@ export type CatSpriteSpec = {
  */
 export const NOOK_ITEM_SPRITES: Record<NookItemKind, ItemSpriteSpec> = {
   win_arch: {
-    spriteUrl: undefined,
-    spriteBox: { x: -46, y: -90, width: 92, height: 98 },
+    spriteUrl: "/nook/items/win_arch.webp",
+    spriteNightUrl: "/nook/items/win_arch_night.webp",
+    spriteBox: { x: -59, y: -94, width: 118, height: 104 },
   },
   shelf_wall: {
-    spriteUrl: undefined,
-    spriteBox: { x: -44, y: -18, width: 90, height: 32 },
+    spriteUrl: "/nook/items/shelf_wall.webp",
+    spriteBox: { x: -49.9, y: -15.2, width: 99.7, height: 37.5 },
   },
   lamp_sconce: {
-    spriteUrl: undefined,
-    spriteBox: { x: -16, y: -46, width: 44, height: 42 },
+    spriteUrl: "/nook/items/lamp_sconce.webp",
+    spriteLitOffUrl: "/nook/items/lamp_sconce_off.webp",
+    spriteBox: { x: -19.7, y: -44, width: 54.8, height: 46 },
   },
   wall_note: {
-    spriteUrl: undefined,
-    spriteBox: { x: -22, y: -42, width: 44, height: 44 },
+    spriteUrl: "/nook/items/wall_note.webp",
+    spriteBox: { x: -20.6, y: -42, width: 41.3, height: 44 },
   },
   rug_kilim: {
-    spriteUrl: undefined,
-    spriteBox: { x: -108, y: -40, width: 216, height: 80 },
+    spriteUrl: "/nook/items/rug_kilim.webp",
+    spriteBox: { x: -108.7, y: -44, width: 217.4, height: 88 },
   },
   rug_sage: {
-    spriteUrl: undefined,
-    spriteBox: { x: -108, y: -40, width: 216, height: 80 },
+    spriteUrl: "/nook/items/rug_sage.webp",
+    spriteBox: { x: -108.8, y: -44, width: 217.7, height: 88 },
   },
   bookcase: {
-    spriteUrl: undefined,
-    spriteBox: { x: -46, y: -104, width: 84, height: 108 },
+    spriteUrl: "/nook/items/bookcase.webp",
+    spriteBox: { x: -47.3, y: -99, width: 96.6, height: 115.4 },
   },
   armchair: {
-    spriteUrl: undefined,
-    spriteBox: { x: -40, y: -80, width: 80, height: 84 },
+    spriteUrl: "/nook/items/armchair.webp",
+    spriteBox: { x: -56.4, y: -80, width: 112.7, height: 94.7 },
   },
   desk_oak: {
-    spriteUrl: undefined,
-    spriteBox: { x: -60, y: -74, width: 116, height: 86 },
+    spriteUrl: "/nook/items/desk_oak.webp",
+    spriteBox: { x: -55.8, y: -60.6, width: 111.6, height: 79.6 },
   },
   side_table: {
-    spriteUrl: undefined,
-    spriteBox: { x: -28, y: -52, width: 56, height: 56 },
+    spriteUrl: "/nook/items/side_table.webp",
+    spriteBox: { x: -39.2, y: -49.1, width: 78.5, height: 60 },
   },
   cat_tower: {
-    spriteUrl: undefined,
-    spriteBox: { x: -38, y: -108, width: 76, height: 114 },
+    spriteUrl: "/nook/items/cat_tower.webp",
+    spriteBox: { x: -61, y: -104, width: 122, height: 118.8 },
   },
   cat_cushion: {
-    spriteUrl: undefined,
-    spriteBox: { x: -40, y: -28, width: 80, height: 36 },
+    spriteUrl: "/nook/items/cat_cushion.webp",
+    spriteBox: { x: -48.3, y: -31.4, width: 96.6, height: 51 },
   },
   cardboard_box: {
-    spriteUrl: undefined,
-    spriteBox: { x: -32, y: -44, width: 64, height: 50 },
+    spriteUrl: "/nook/items/cardboard_box.webp",
+    spriteBox: { x: -41.2, y: -39.8, width: 82.5, height: 51.9 },
   },
   vermilion_diary: {
-    spriteUrl: undefined,
-    spriteBox: { x: -18, y: -18, width: 38, height: 22 },
+    spriteUrl: "/nook/items/vermilion_diary.webp",
+    spriteBox: { x: -20.6, y: -11.5, width: 41.1, height: 22 },
   },
   potted_plant: {
-    spriteUrl: undefined,
-    spriteBox: { x: -24, y: -64, width: 48, height: 68 },
+    spriteUrl: "/nook/items/potted_plant.webp",
+    spriteBox: { x: -30.4, y: -54, width: 60.9, height: 64.6 },
   },
   ceramic_bowl: {
-    spriteUrl: undefined,
-    spriteBox: { x: -16, y: -16, width: 32, height: 20 },
+    spriteUrl: "/nook/items/ceramic_bowl.webp",
+    spriteFullUrl: "/nook/items/ceramic_bowl_full.webp",
+    spriteBox: { x: -20.7, y: -18.7, width: 41.4, height: 27.4 },
   },
   yarn_ball: {
-    spriteUrl: undefined,
-    spriteBox: { x: -14, y: -20, width: 58, height: 24 },
+    spriteUrl: "/nook/items/yarn_ball.webp",
+    spriteBox: { x: -16.4, y: -20, width: 51.8, height: 25.6 },
   },
   lamp_desk: {
-    spriteUrl: undefined,
-    spriteBox: { x: -16, y: -44, width: 32, height: 46 },
+    spriteUrl: "/nook/items/lamp_desk.webp",
+    spriteLitOffUrl: "/nook/items/lamp_desk_off.webp",
+    spriteBox: { x: -18.8, y: -41.5, width: 37.6, height: 48.4 },
   },
 };
 
@@ -128,12 +132,12 @@ export const NOOK_SURFACE_SPRITES: {
   floorings: Record<FlooringId, SurfaceSpriteSpec>;
 } = {
   wallpapers: {
-    wall_plaster: { spriteUrl: undefined },
-    wall_sage: { spriteUrl: undefined },
+    wall_plaster: { spriteUrl: "/nook/surfaces/wall_plaster.webp" },
+    wall_sage: { spriteUrl: "/nook/surfaces/wall_sage.webp" },
   },
   floorings: {
-    floor_oak: { spriteUrl: undefined },
-    floor_walnut: { spriteUrl: undefined },
+    floor_oak: { spriteUrl: "/nook/surfaces/floor_oak.webp" },
+    floor_walnut: { spriteUrl: "/nook/surfaces/floor_walnut.webp" },
   },
 };
 
