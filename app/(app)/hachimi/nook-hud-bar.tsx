@@ -18,6 +18,7 @@ type NookHudBarProps = {
   fish: number;
   unopenedPacks: number;
   bumpKey: number;
+  sandboxMode?: boolean;
   onBump: () => void;
   onSelectPacksTab: () => void;
   onConverted: (res: { stamps: number; fish: number; unopenedPacks: number }) => void;
@@ -32,6 +33,7 @@ export function NookHudBar({
   fish,
   unopenedPacks,
   bumpKey,
+  sandboxMode = false,
   onBump,
   onSelectPacksTab,
   onConverted,
@@ -92,6 +94,16 @@ export function NookHudBar({
 
   async function handleConvert() {
     if (exchanging || stamps < 1) return;
+    if (sandboxMode) {
+      onConverted({
+        stamps: stamps - 1,
+        fish: fish + 10,
+        unopenedPacks,
+      });
+      setExchangeOpen(false);
+      showToast("🧪 沙盒：已用 1 🐾 兑换 +10 🐟 小鱼干（不写库）", "ok");
+      return;
+    }
     setExchanging(true);
     setExchangeError("");
     const requestId = pendingReqIdRef.current ?? newRequestId();

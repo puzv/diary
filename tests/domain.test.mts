@@ -3,18 +3,44 @@ import { describe, it } from "node:test";
 
 import { composeBodyWithChecklist, splitBodyAndChecklist } from "../lib/checklist-body.ts";
 import {
+  CAFE_DAILY_ORDER_LIMIT,
+  CAFE_REGULARS,
   CAT_CARD_POOL,
+  CAT_PROMOTION_TIERS,
+  STUDY_DAILY_FEED_LIMIT,
+  STUDY_FEED_COOLDOWN_MS,
+  bankCafeTipJar,
+  buildCafeMilestoneLetter,
+  buildPromotionLetter,
   buildReadCornerPreset,
+  buildReunionLetter,
   buildStudyCornerPreset,
+  buildWelcomeLetter,
+  calendarDaysBetween,
+  canPromoteCat,
+  canRenameCat,
   computeCatDepthZ,
+  computeCafeHourlyRate,
+  computeCafeTipJar,
+  computeRegularOrderReward,
   findCatWalkPath,
   floorToSvg,
+  getCatCraftDisplayLabel,
+  getCatTierIndex,
   getItemRenderTransform,
+  getNextPromotionSpec,
+  getStudyFeedAvailability,
+  getUnlockedCafeRecipes,
   isFloorPointBlockedForCat,
+  normalizeCafeState,
+  normalizeCompanionLetters,
   normalizeInventory,
   normalizeOwnedCats,
   normalizeRoomState,
+  normalizeStudyCatIds,
+  normalizeStudyFeedState,
   rollCatCardTemplate,
+  sanitizeCatNickname,
   svgToFloor,
   toRoamingCatSpec,
   validatePlacementCandidate,
@@ -284,5 +310,175 @@ describe("cat gacha pool and collection helpers", () => {
     assert.equal(roaming.artStyle, "collage");
     assert.equal(roaming.craft, "gold");
     assert.equal(roaming.templateCode, "collage_hupo");
+    assert.equal(roaming.hasWaxSeal, false);
+  });
+});
+
+describe("Stage 3 promotion ladder, study feeding caps, isolated cafe & letters", () => {
+  const sampleCats = normalizeOwnedCats([
+    {
+      id: "00000000-0000-4000-8000-000000000001",
+      templateCode: "journal_mianmian",
+      name: "棉棉",
+      artStyle: "journal",
+      rarity: "N",
+      craft: "linen",
+      hasWaxSeal: false,
+      affection: 40,
+      copies: 1,
+    },
+    {
+      id: "00000000-0000-4000-8000-000000000002",
+      templateCode: "journal_nuomi",
+      name: "糯米",
+      artStyle: "journal",
+      rarity: "R",
+      craft: "paper",
+      hasWaxSeal: false,
+      affection: 85,
+      copies: 1,
+    },
+    {
+      id: "00000000-0000-4000-8000-000000000003",
+      templateCode: "pixel_mantou",
+      name: "馒头",
+      artStyle: "pixel",
+      rarity: "UR",
+      craft: "gold",
+      hasWaxSeal: true,
+      affection: 300,
+      copies: 1,
+    },
+  ]);
+
+  it("enforces 6-step N -> R -> SR -> SSR -> UR -> UR Wax Seal promotion ladder & rename unlock", () => {
+    assert.equal(CAT_PROMOTION_TIERS.length, 6);
+    assert.equal(getCatTierIndex("N", false), 0);
+    assert.equal(getCatTierIndex("UR", false), 4);
+    assert.equal(getCatTierIndex("UR", true), 5);
+    assert.equal(getCatCraftDisplayLabel("UR", "gold", true), "UR · 传世火漆");
+
+    // N cat cannot rename yet, can promote when bond >= 40 and fish >= 30
+    assert.equal(canRenameCat(sampleCats[0]), false);
+    assert.equal(canPromoteCat(sampleCats[0], 29), false);
+    assert.equal(canPromoteCat(sampleCats[0], 30), true);
+    assert.equal(getNextPromotionSpec(sampleCats[0])?.next.rarity, "R");
+
+    // R cat can rename, promotes to SR
+    assert.equal(canRenameCat(sampleCats[1]), true);
+    assert.equal(getNextPromotionSpec(sampleCats[1])?.next.craft, "silver");
+
+    // UR + Wax Seal cat is maxed out
+    assert.equal(getNextPromotionSpec(sampleCats[2]), null);
+    assert.equal(canPromoteCat(sampleCats[2], 999), false);
+
+    // Nickname sanitization
+    assert.equal(sanitizeCatNickname("  小棉花\u0000  "), "小棉花");
+    assert.equal(sanitizeCatNickname("   "), null);
+    assert.equal(sanitizeCatNickname("一二三四五六七八九十十一"), "一二三四五六七八九十");
+  });
+
+  it("enforces Study 3x/day feeding limit and 4-hour cooldown accurately", () => {
+    const today = "2026-12-07";
+    const t0 = Date.parse("2026-12-07T08:00:00+08:00");
+
+    // Fresh day
+    const fresh = normalizeStudyFeedState({}, today);
+    assert.equal(getStudyFeedAvailability(fresh, today, t0).canFeed, true);
+    assert.equal(getStudyFeedAvailability(fresh, today, t0).remainingToday, STUDY_DAILY_FEED_LIMIT);
+
+    // 2 hours after first feed -> blocked by 4h cooldown
+    const afterOne = { date: today, count: 1, lastFedAtMs: t0 };
+    const mid = getStudyFeedAvailability(afterOne, today, t0 + STUDY_FEED_COOLDOWN_MS / 2);
+    assert.equal(mid.canFeed, false);
+    assert.equal(mid.reason, "cooldown");
+    assert.equal(mid.cooldownRemainingMs, STUDY_FEED_COOLDOWN_MS / 2);
+
+    // Exactly 4 hours after first feed -> allowed again
+    const ready = getStudyFeedAvailability(afterOne, today, t0 + STUDY_FEED_COOLDOWN_MS);
+    assert.equal(ready.canFeed, true);
+    assert.equal(ready.remainingToday, 2);
+
+    // 3 feeds today -> blocked by daily limit even after 4h
+    const maxed = getStudyFeedAvailability(
+      { date: today, count: 3, lastFedAtMs: t0 },
+      today,
+      t0 + STUDY_FEED_COOLDOWN_MS * 2,
+    );
+    assert.equal(maxed.canFeed, false);
+    assert.equal(maxed.reason, "daily_limit");
+
+    // Next Shanghai day resets daily count (still respects 4h cooldown if fed 1h before midnight)
+    const nextDay = normalizeStudyFeedState({ date: "2026-12-06", count: 3, lastFedAtMs: t0 }, today);
+    assert.equal(nextDay.count, 0);
+  });
+
+  it("maintains strict spatial exclusivity between Study Nook and Cat Cafe Bar", () => {
+    const cafeSet = new Set([sampleCats[1].id]);
+    const studyIds = normalizeStudyCatIds(
+      [sampleCats[0].id, sampleCats[1].id, sampleCats[2].id],
+      sampleCats[1].id,
+      sampleCats,
+      cafeSet,
+    );
+    assert.deepEqual(studyIds, [sampleCats[0].id, sampleCats[2].id]);
+  });
+
+  it("computes isolated Cat Cafe recipes (named + universal dual combo), tip jar banking & daily cap", () => {
+    const today = "2026-12-07";
+    const t0 = Date.parse("2026-12-07T08:00:00+08:00");
+    const cafe = normalizeCafeState(
+      {
+        barSlots: [sampleCats[1].id, sampleCats[0].id], // nuomi + mianmian -> named combo
+        equipLevels: { espresso: 2, dome: 2, vinyl: 2 },
+        jarUpdatedAtMs: t0,
+        bankedFish: 10,
+        orderDate: today,
+        orderCount: 2,
+      },
+      sampleCats,
+      today,
+      t0,
+    );
+
+    const unlocked = getUnlockedCafeRecipes(cafe.barSlots, sampleCats);
+    assert.equal(unlocked.length, 3);
+    assert.equal(unlocked[2].id, "combo_cloud_latte");
+    assert.equal(unlocked[2].combo, true);
+
+    // Universal dual combo fallback for any non-named pair (mianmian + mantou)
+    const fallbackRecipes = getUnlockedCafeRecipes([sampleCats[0].id, sampleCats[2].id], sampleCats);
+    assert.equal(fallbackRecipes.length, 3);
+    assert.equal(fallbackRecipes[2].id, "combo_house_duet");
+
+    // Tip jar accrual & banking over 4 hours
+    const rate = computeCafeHourlyRate(cafe.barSlots, sampleCats, cafe.equipLevels);
+    assert.equal(rate, Math.round(9 * (1.15 + 1.0))); // 19 fish/h
+    const jarAfter4h = computeCafeTipJar(cafe, sampleCats, t0 + 4 * 3_600_000);
+    assert.equal(jarAfter4h.capHours, 36);
+    assert.equal(jarAfter4h.totalFish, 10 + 4 * rate);
+
+    const banked = bankCafeTipJar(cafe, sampleCats, t0 + 4 * 3_600_000);
+    assert.equal(banked.bankedFish, 10 + 4 * rate);
+    assert.equal(banked.jarUpdatedAtMs, t0 + 4 * 3_600_000);
+
+    // Regular order reward (matches 林同学 wantTag "热饮" -> 2x tip, ZERO affection)
+    const reward = computeRegularOrderReward(unlocked[2], CAFE_REGULARS[0], [sampleCats[1], sampleCats[0]], cafe.equipLevels);
+    assert.equal(reward.isPerfect, true);
+    assert.ok(reward.fishEarned > 40);
+    assert.equal(CAFE_DAILY_ORDER_LIMIT, 3);
+  });
+
+  it("builds and normalizes paw-print typo letters cleanly", () => {
+    const w = buildWelcomeLetter(sampleCats[1], "2026-12-07");
+    const r = buildReunionLetter(sampleCats[1], "2026-12-07", 5);
+    const p = buildPromotionLetter(sampleCats[0], "UR · 传世火漆", true, "2026-12-07");
+    const c = buildCafeMilestoneLetter("糯米", "2026-12-07");
+
+    const list = normalizeCompanionLetters([w, r, p, c, w]);
+    assert.equal(list.length, 4);
+    assert.equal(list[2].kind, "wax_seal");
+    assert.equal(list[2].giftFish, 25);
+    assert.equal(calendarDaysBetween("2026-12-01", "2026-12-07"), 6);
   });
 });

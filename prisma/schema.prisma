@@ -114,7 +114,12 @@ model CompanionProfile {
   lastAppCheckinDate DateTime? @map("last_app_checkin_date") @db.Date
   lastNookVisitDate  DateTime? @map("last_nook_visit_date") @db.Date
   lastReunionDate    DateTime? @map("last_reunion_date") @db.Date
+  lastDiaryBondDate  DateTime? @map("last_diary_bond_date") @db.Date
   roamingCatId       String?   @map("roaming_cat_id") @db.Uuid
+  studyCatIds        Json      @default("[]") @map("study_cat_ids") @db.JsonB
+  studyFeedState     Json      @default("{}") @map("study_feed_state") @db.JsonB
+  cafeState          Json      @default("{}") @map("cafe_state") @db.JsonB
+  letters            Json      @default("[]") @map("letters") @db.JsonB
   roomState          Json      @default("{}") @map("room_state") @db.JsonB
   inventory          Json      @default("{}") @map("inventory") @db.JsonB
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -150,6 +155,7 @@ model CompanionCat {
   solarTerm     String   @map("solar_term") @db.VarChar(16)
   copies        Int      @default(1)
   affection     Int      @default(0)
+  hasWaxSeal    Boolean  @default(false) @map("has_wax_seal")
   customPayload Json     @default("{}") @map("custom_payload") @db.JsonB
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)

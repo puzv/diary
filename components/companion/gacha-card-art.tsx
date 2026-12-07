@@ -2,17 +2,47 @@
 
 import React, { useId } from "react";
 
-import type { CatCardTemplate } from "@/lib/nook-catalog";
+import type { CatCardTemplate, CatCraft } from "@/lib/nook-catalog";
 
-function PixelLayers({ template }: { template: CatCardTemplate }) {
-  const isNight = template.templateCode === "pixel_meiqiu";
-  const isSilver = template.craft === "silver";
-  const isLinen = template.craft === "linen";
-  const isWarmDay = template.templateCode === "pixel_youtiao";
-  const bgFill = isNight ? "#1a1f36" : isSilver ? "#263244" : isLinen ? "#ebe3d3" : "#f7ecd2";
-  const floorFill = isNight ? "#2a2736" : isSilver ? "#3b4a5e" : isLinen ? "#d6cab4" : "#dfc292";
-  const windowFill = isSilver ? "#334155" : isLinen ? "#dfd6c4" : isWarmDay ? "#c9e2d8" : "#273154";
-  const frameFill = isSilver ? "#cbd5e1" : isLinen ? "#9c876e" : "#8b6543";
+function PixelLayers({ template, craft }: { template: CatCardTemplate; craft: CatCraft }) {
+  const isGold = craft === "gold";
+  const isNight = template.templateCode === "pixel_meiqiu" && !isGold;
+  const isSilver = craft === "silver";
+  const isLinen = craft === "linen";
+  const isHolo = craft === "holo";
+  const isWarmDay = template.templateCode === "pixel_youtiao" && !isGold && !isSilver;
+  const bgFill = isGold
+    ? "#362006"
+    : isNight
+      ? "#1a1f36"
+      : isSilver
+        ? "#263244"
+        : isLinen
+          ? "#ebe3d3"
+          : isHolo
+            ? "#2a2748"
+            : "#f7ecd2";
+  const floorFill = isGold
+    ? "#59350b"
+    : isNight
+      ? "#2a2736"
+      : isSilver
+        ? "#3b4a5e"
+        : isLinen
+          ? "#d6cab4"
+          : isHolo
+            ? "#413763"
+            : "#dfc292";
+  const windowFill = isGold
+    ? "#78490e"
+    : isSilver
+      ? "#334155"
+      : isLinen
+        ? "#dfd6c4"
+        : isWarmDay
+          ? "#c9e2d8"
+          : "#273154";
+  const frameFill = isGold ? "#fbbf24" : isSilver ? "#cbd5e1" : isLinen ? "#9c876e" : "#8b6543";
   const coat = template.coat;
 
   return {
@@ -117,11 +147,13 @@ function PixelLayers({ template }: { template: CatCardTemplate }) {
   };
 }
 
-function CollageLayers({ template, uid }: { template: CatCardTemplate; uid: string }) {
-  const isGold = template.craft === "gold";
-  const isLinen = template.craft === "linen";
+function CollageLayers({ template, craft, uid }: { template: CatCardTemplate; craft: CatCraft; uid: string }) {
+  const isGold = craft === "gold";
+  const isSilver = craft === "silver";
+  const isLinen = craft === "linen";
   const coat = template.coat;
   const alcoveId = `${uid}-ur-alcove`;
+  const silverAlcoveId = `${uid}-sr-collage-alcove`;
   const haloId = `${uid}-ur-halo`;
   const rimId = `${uid}-gold-rim`;
   const shadowId = `${uid}-collage-shadow`;
@@ -143,6 +175,23 @@ function CollageLayers({ template, uid }: { template: CatCardTemplate; uid: stri
           opacity="0.88"
         />
         <path d="M-10 160 L44 152 L98 162 L152 150 L215 158 L215 210 L-10 210 Z" fill="#422505" />
+      </svg>
+    ) : isSilver ? (
+      <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <radialGradient id={silverAlcoveId} cx="50%" cy="44%" r="68%">
+            <stop offset="0%" stopColor="#5b6d85" />
+            <stop offset="52%" stopColor="#2c3a4f" />
+            <stop offset="100%" stopColor="#141c29" />
+          </radialGradient>
+        </defs>
+        <rect width="200" height="200" fill={`url(#${silverAlcoveId})`} />
+        <path
+          d="M-10 136 L34 128 L76 138 L124 126 L168 136 L215 129 L215 210 L-10 210 Z"
+          fill="#334155"
+          opacity="0.9"
+        />
+        <path d="M-10 160 L44 152 L98 162 L152 150 L215 158 L215 210 L-10 210 Z" fill="#1e293b" />
       </svg>
     ) : isLinen ? (
       <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -274,15 +323,30 @@ function CollageLayers({ template, uid }: { template: CatCardTemplate; uid: stri
   };
 }
 
-function JournalLayers({ template, uid }: { template: CatCardTemplate; uid: string }) {
-  const isSilver = template.craft === "silver";
-  const isLinen = template.craft === "linen";
+function JournalLayers({ template, craft, uid }: { template: CatCardTemplate; craft: CatCraft; uid: string }) {
+  const isGold = craft === "gold";
+  const isSilver = craft === "silver";
+  const isLinen = craft === "linen";
   const isMianmian = template.templateCode === "journal_mianmian";
   const coat = template.coat;
   const alcoveId = `${uid}-sr-alcove`;
+  const goldAlcoveId = `${uid}-ur-journal-alcove`;
 
   return {
-    bg: isSilver ? (
+    bg: isGold ? (
+      <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <radialGradient id={goldAlcoveId} cx="50%" cy="44%" r="70%">
+            <stop offset="0%" stopColor="#9a6416" />
+            <stop offset="50%" stopColor="#583408" />
+            <stop offset="100%" stopColor="#221203" />
+          </radialGradient>
+        </defs>
+        <rect width="200" height="200" fill={`url(#${goldAlcoveId})`} />
+        <rect x="0" y="138" width="200" height="62" fill="#3b2205" />
+        <line x1="0" y1="138" x2="200" y2="138" stroke="#fde047" strokeWidth="1.6" />
+      </svg>
+    ) : isSilver ? (
       <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
           <radialGradient id={alcoveId} cx="50%" cy="44%" r="70%">
@@ -314,7 +378,15 @@ function JournalLayers({ template, uid }: { template: CatCardTemplate; uid: stri
         <line x1="0" y1="136" x2="200" y2="136" stroke="#b69a74" strokeWidth="1.5" />
       </svg>
     ),
-    mid: isSilver ? (
+    mid: isGold ? (
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <path d="M44 128 V68 A56 56 0 0 1 156 68 V128 Z" fill="#3a2206" stroke="#fde047" strokeWidth="3.6" />
+        <circle cx="100" cy="70" r="24" fill="#fef08a" opacity="0.22" />
+        <line x1="100" y1="12" x2="100" y2="128" stroke="#f59e0b" strokeWidth="2.2" />
+        <line x1="44" y1="74" x2="156" y2="74" stroke="#f59e0b" strokeWidth="2.2" />
+        <polygon points="56,128 144,128 122,188 30,188" fill="#fef08a" opacity="0.2" />
+      </svg>
+    ) : isSilver ? (
       <svg viewBox="0 0 200 200" aria-hidden="true">
         <path d="M44 128 V68 A56 56 0 0 1 156 68 V128 Z" fill="#1e293b" stroke="#cbd5e1" strokeWidth="3.6" />
         <circle cx="122" cy="54" r="14" fill="#f8fafc" opacity="0.92" />
@@ -392,15 +464,17 @@ function JournalLayers({ template, uid }: { template: CatCardTemplate; uid: stri
   };
 }
 
-function useCardLayers(template: CatCardTemplate) {
+function useCardLayers(template: CatCardTemplate, craftOverride?: CatCraft) {
   const uid = useId().replace(/:/g, "");
-  if (template.artStyle === "pixel") return PixelLayers({ template });
-  if (template.artStyle === "collage") return CollageLayers({ template, uid });
-  return JournalLayers({ template, uid });
+  const craft = craftOverride ?? template.craft;
+  if (template.artStyle === "pixel") return PixelLayers({ template, craft });
+  if (template.artStyle === "collage") return CollageLayers({ template, craft, uid });
+  return JournalLayers({ template, craft, uid });
 }
 
 export function GachaCardArtPlanes({
   template,
+  craftOverride,
   planeBgClass,
   planeMidClass,
   planeEtchClass,
@@ -408,14 +482,16 @@ export function GachaCardArtPlanes({
   filigreeClass,
 }: {
   template: CatCardTemplate;
+  craftOverride?: CatCraft;
   planeBgClass: string;
   planeMidClass: string;
   planeEtchClass: string;
   planeFgClass: string;
   filigreeClass: string;
 }) {
-  const layers = useCardLayers(template);
-  const filigreeColor = template.craft === "gold" ? "#fde047" : "#e2e8f0";
+  const craft = craftOverride ?? template.craft;
+  const layers = useCardLayers(template, craft);
+  const filigreeColor = craft === "gold" ? "#fde047" : "#e2e8f0";
 
   return (
     <>
@@ -441,8 +517,14 @@ export function GachaCardArtPlanes({
   );
 }
 
-export function GachaCardMiniThumb({ template }: { template: CatCardTemplate }) {
-  const layers = useCardLayers(template);
+export function GachaCardMiniThumb({
+  template,
+  craftOverride,
+}: {
+  template: CatCardTemplate;
+  craftOverride?: CatCraft;
+}) {
+  const layers = useCardLayers(template, craftOverride);
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}>
       <div style={{ position: "absolute", inset: "-8%", width: "116%", height: "116%" }}>{layers.bg}</div>

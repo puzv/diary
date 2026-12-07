@@ -1,0 +1,468 @@
+/* ============================================================================
+   ISOLATED STAGE 3 FIRST-PERSON CLOSE-UP BARISTA COUNTER CAT CAFE STYLES
+   (Decoupled from Study Nook so the Cafe can be iterated or replaced cleanly)
+   ============================================================================ */
+
+.cafeStage {
+  position: relative;
+  width: 100%;
+  height: 452px;
+  overflow: hidden;
+  background: #231b15;
+  user-select: none;
+}
+
+.cafeSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bellBtn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 245, 225, 0.35);
+  background: rgba(34, 25, 18, 0.76);
+  backdrop-filter: blur(8px);
+  color: #fef3c7;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 140ms ease;
+}
+
+.bellBtn:hover:not(:disabled) {
+  background: rgba(54, 38, 26, 0.9);
+}
+
+.bellBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.hideSm {
+  display: inline;
+}
+
+/* Floating Regular Customer Wish Bubble (Desktop sky; static strip below SVG on < 520px mobile) */
+.customerBubble {
+  position: absolute;
+  left: 12px;
+  top: 50px;
+  z-index: 15;
+  max-width: min(312px, calc(100% - 24px));
+  padding: 8px 11px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--m-surface, #ffffff) 95%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid color-mix(in srgb, #c78b36 45%, var(--m-line-strong, rgb(28 28 26 / 18%)));
+  box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.38);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.custHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.custName {
+  font-weight: 700;
+  color: var(--m-ink, #1c1c1a);
+}
+
+.custTags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.flavorTag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(199, 139, 54, 0.16);
+  color: #b4781c;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+html[data-theme="dark"] .flavorTag {
+  background: rgba(226, 170, 84, 0.2);
+  color: #f4c772;
+}
+
+.custLine {
+  font-size: 12px;
+  line-height: 1.42;
+  color: var(--m-ink-2, #55544f);
+}
+
+/* Seamless Foreground Walnut Bar Coaster Rail (Zero overlap with seated customer & zero scrollbar) */
+.counterTray {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 6px;
+  padding: 8px 10px;
+  background: linear-gradient(180deg, #4b311d 0%, #362213 100%);
+  border-top: 2px solid #855a36;
+}
+
+.emptyTrayNote {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: #fef3c7;
+  font-size: 11.5px;
+  padding: 6px 4px;
+}
+
+.drinkCoaster {
+  min-width: 0;
+  padding: 6px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 244, 214, 0.24);
+  background: rgba(255, 250, 240, 0.11);
+  color: #fdf8ee;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.drinkCoaster:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background: rgba(255, 250, 240, 0.22);
+  border-color: #fde047;
+}
+
+.drinkCoaster:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.drinkCoaster[data-combo="true"] {
+  border-color: rgba(250, 204, 21, 0.65);
+  background: linear-gradient(145deg, rgba(217, 119, 6, 0.32), rgba(255, 250, 240, 0.14));
+}
+
+.drinkCoaster[data-match="true"] {
+  box-shadow: 0 0 0 1.5px #fde047, 0 0 12px rgba(250, 204, 21, 0.35);
+}
+
+.drinkIcon {
+  font-size: 16px;
+  line-height: 1.1;
+}
+
+.drinkName {
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.drinkFlavor {
+  font-size: 9.5px;
+  color: rgba(254, 243, 199, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Visual Barista Quick-Picker Popover (Zero <select> forms!) */
+.baristaPicker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 24;
+  width: min(372px, calc(100% - 20px));
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--m-surface, #ffffff) 97%, transparent);
+  border: 1.5px solid #c78b36;
+  box-shadow: var(--m-float-shadow, 0 18px 42px rgba(0, 0, 0, 0.25));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pickerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--m-ink, #1c1c1a);
+}
+
+.pickerCloseBtn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--m-line-strong, rgb(28 28 26 / 18%));
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-ink, #1c1c1a);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.pickerGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pickerCatBtn {
+  min-width: 0;
+  overflow: hidden;
+  padding: 7px 8px;
+  border-radius: 11px;
+  border: 1px solid var(--m-line-strong, rgb(28 28 26 / 18%));
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-ink, #1c1c1a);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+}
+
+.pickerCatBtn:hover {
+  background: var(--m-hover, #eae4d8);
+  border-color: #c78b36;
+}
+
+.pickerCatMeta {
+  min-width: 0;
+  flex: 1;
+}
+
+.pickerCatNameRow {
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pickerTierTag {
+  font-size: 9.5px;
+  color: var(--m-ink-3, #7a776e);
+  font-weight: 600;
+}
+
+.pickerSig {
+  font-size: 10px;
+  color: var(--m-ink-2, #55544f);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Bottom Tip Jar Dock */
+.jarBar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 170px;
+}
+
+.jarMeta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--m-ink-2, #55544f);
+  font-variant-numeric: tabular-nums;
+}
+
+.jarTrack {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--m-inset, #f3f0e9);
+  overflow: hidden;
+}
+
+.jarFill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e0a64b, #c84b38);
+  transition: width 260ms ease;
+}
+
+.claimJarBtn {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid #c78b36;
+  background: #c78b36;
+  color: #fffef8;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.claimJarBtn:hover:not(:disabled) {
+  background: #b07929;
+}
+
+.claimJarBtn:disabled {
+  background: var(--m-inset, #f3f0e9);
+  border-color: var(--m-line-strong, rgb(28 28 26 / 18%));
+  color: var(--m-ink-2, #55544f);
+  opacity: 0.78;
+  cursor: not-allowed;
+}
+
+/* Ambient SVG Animations */
+@keyframes foliageSway {
+  0%,
+  100% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes steamRise {
+  0% {
+    transform: translateY(2px);
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateY(-16px);
+    opacity: 0;
+  }
+}
+
+@keyframes noteFloat {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(8px, -18px);
+    opacity: 0;
+  }
+}
+
+@keyframes rainFall {
+  0% {
+    transform: translate(0, -8px);
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate(-8px, 16px);
+    opacity: 0.15;
+  }
+}
+
+@keyframes lampGlow {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 0.96;
+  }
+}
+
+.animFoliage {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: foliageSway 5.4s ease-in-out infinite;
+}
+
+.animSteam {
+  animation: steamRise 2.4s ease-out infinite;
+}
+
+.animSteamDelay {
+  animation: steamRise 2.4s ease-out infinite 1.1s;
+}
+
+.animNote {
+  animation: noteFloat 2.8s ease-out infinite;
+}
+
+.animRain {
+  animation: rainFall 1.6s linear infinite;
+}
+
+.animLamp {
+  animation: lampGlow 3.2s ease-in-out infinite;
+}
+
+@media (width < 520px) {
+  .cafeStage {
+    height: 256px;
+  }
+
+  .bellBtn {
+    padding: 4px 8px;
+    font-size: 10.5px;
+  }
+
+  .hideSm {
+    display: none;
+  }
+
+  .customerBubble {
+    position: static;
+    max-width: none;
+    border-radius: 0;
+    border: 0;
+    border-top: 1px solid var(--m-line-strong, rgb(28 28 26 / 16%));
+    box-shadow: none;
+    padding: 8px 12px;
+    background: color-mix(in srgb, rgba(199, 139, 54, 0.14) 36%, var(--m-surface, #ffffff));
+  }
+
+  .custLine {
+    font-size: 11px;
+  }
+
+  .counterTray {
+    padding: 7px 8px;
+    gap: 5px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .drinkCoaster {
+    padding: 5px 4px;
+  }
+
+  .drinkName {
+    font-size: 10px;
+  }
+
+  .drinkFlavor {
+    font-size: 9px;
+  }
+}

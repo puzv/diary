@@ -8,9 +8,11 @@ import { requireUser } from "@/lib/auth";
 import {
   isMood,
   isValidEntryDate,
+  todayInDiaryZone,
   type Mood,
 } from "@/lib/entries";
 import type { EntryState } from "@/lib/entry-state";
+import { DAILY_DIARY_STUDY_BOND } from "@/lib/nook-catalog";
 
 import { isNotebookId } from "@/lib/notebook-data";
 import { parseTagsInput } from "@/lib/tags";
@@ -230,6 +232,7 @@ async function publish(formData: FormData, editing: boolean): Promise<EntryState
           })))
         : null;
 
+      const diaryBondToday = todayInDiaryZone();
       await tx.$executeRaw`
         WITH sync_entry_ts AS (
           UPDATE entries
@@ -258,6 +261,36 @@ async function publish(formData: FormData, editing: boolean): Promise<EntryState
             AND p.id = k.id
             AND p.owner_id = ${user.id}::uuid
             AND p.item_id = ${id}::uuid
+        ),
+        diary_bond_gate AS (
+          UPDATE companion_profiles
+          SET
+            last_diary_bond_date = ${diaryBondToday}::date,
+            updated_at = CURRENT_TIMESTAMP
+          WHERE ${!editing}::boolean
+            AND owner_id = ${user.id}::uuid
+            AND last_diary_bond_date IS DISTINCT FROM ${diaryBondToday}::date
+          RETURNING study_cat_ids, roaming_cat_id
+        ),
+        diary_cat_bond AS (
+          UPDATE companion_cats c
+          SET
+            affection = c.affection + ${DAILY_DIARY_STUDY_BOND},
+            updated_at = CURRENT_TIMESTAMP
+          FROM diary_bond_gate g
+          WHERE c.owner_id = ${user.id}::uuid
+            AND (
+              (
+                jsonb_typeof(g.study_cat_ids) = 'array'
+                AND jsonb_array_length(g.study_cat_ids) > 0
+                AND c.id::text IN (SELECT jsonb_array_elements_text(g.study_cat_ids))
+              )
+              OR (
+                (jsonb_typeof(g.study_cat_ids) IS DISTINCT FROM 'array' OR jsonb_array_length(g.study_cat_ids) = 0)
+                AND g.roaming_cat_id IS NOT NULL
+                AND c.id = g.roaming_cat_id
+              )
+            )
         )
         DELETE FROM entry_drafts
         WHERE ${Boolean(draft)}::boolean
@@ -274,6 +307,7 @@ async function publish(formData: FormData, editing: boolean): Promise<EntryState
   revalidatePath("/entries/new");
   revalidatePath("/revisit");
   revalidatePath("/account");
+  revalidatePath("/hachimi");
   revalidatePath(`/entries/${id}`);
   revalidatePath(`/entries/${id}/edit`);
   redirect(`/entries/${id}`);
