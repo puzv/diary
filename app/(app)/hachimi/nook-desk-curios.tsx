@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 
 import { GachaCardMiniThumb } from "@/components/companion/gacha-card-art";
+import { createSpring, isMotionEnabled, type SpringController } from "@/components/moments/spring";
 import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import {
   CAT_CARD_POOL,
@@ -18,20 +19,81 @@ import styles from "./hachimi.module.css";
 import { NookIcon, cleanCopy } from "./nook-moments";
 import type { HachimiScene } from "./nook-workbench";
 
-function handleCurioTiltMove(e: React.PointerEvent<HTMLElement>) {
-  if (e.pointerType === "touch") return;
-  const el = e.currentTarget;
-  const rect = el.getBoundingClientRect();
-  const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
-  const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
-  el.style.setProperty("--curio-rx", `${(-ny * 5.5).toFixed(2)}deg`);
-  el.style.setProperty("--curio-ry", `${(nx * 6.5).toFixed(2)}deg`);
-}
+function useCurioSpringEffect(
+  elRef: React.RefObject<HTMLElement | null>,
+  options?: { pressRecoil?: boolean },
+) {
+  const pressRecoil = options?.pressRecoil ?? true;
 
-function handleCurioTiltLeave(e: React.PointerEvent<HTMLElement>) {
-  const el = e.currentTarget;
-  el.style.setProperty("--curio-rx", "0deg");
-  el.style.setProperty("--curio-ry", "0deg");
+  useEffect(() => {
+    const el = elRef.current;
+    if (!el) return;
+
+    let raf = 0;
+    let pending: { rx: number; ry: number } | null = null;
+    let pressed = false;
+
+    const spring: SpringController = createSpring([0, 0, 1], ([rx, ry, scale]) => {
+      el.style.setProperty("--curio-rx", `${rx.toFixed(2)}deg`);
+      el.style.setProperty("--curio-ry", `${ry.toFixed(2)}deg`);
+      el.style.setProperty("--curio-scale", scale.toFixed(4));
+    });
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch" || !isMotionEnabled()) return;
+      const rect = el.getBoundingClientRect();
+      const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
+      const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
+      pending = { rx: -ny * 5.2, ry: nx * 6.2 };
+      if (!raf) {
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          if (!pending) return;
+          spring.set([pending.rx, pending.ry, pressed ? 0.978 : 1]);
+        });
+      }
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (!pressRecoil || e.pointerType === "touch" || !isMotionEnabled()) return;
+      pressed = true;
+      const [rx = 0, ry = 0] = spring.value;
+      spring.to([rx, ry, 0.978]);
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (!pressRecoil || e.pointerType === "touch" || !pressed) return;
+      pressed = false;
+      const [rx = 0, ry = 0] = spring.value;
+      spring.to([rx, ry, 1]);
+    };
+
+    const onPointerLeave = () => {
+      pressed = false;
+      pending = null;
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      spring.to([0, 0, 1]);
+    };
+
+    el.addEventListener("pointermove", onPointerMove, { passive: true });
+    el.addEventListener("pointerdown", onPointerDown, { passive: true });
+    el.addEventListener("pointerup", onPointerUp, { passive: true });
+    el.addEventListener("pointerleave", onPointerLeave, { passive: true });
+    el.addEventListener("pointercancel", onPointerLeave, { passive: true });
+
+    return () => {
+      el.removeEventListener("pointermove", onPointerMove);
+      el.removeEventListener("pointerdown", onPointerDown);
+      el.removeEventListener("pointerup", onPointerUp);
+      el.removeEventListener("pointerleave", onPointerLeave);
+      el.removeEventListener("pointercancel", onPointerLeave);
+      if (raf) cancelAnimationFrame(raf);
+      spring.stop();
+    };
+  }, [elRef, pressRecoil]);
 }
 
 export type NookDeskCuriosProps = {
@@ -83,15 +145,23 @@ export function NookDeskCurios({
   const wallSpec = WALLPAPERS[roomState.wallpaperId] ?? WALLPAPERS.wall_plaster;
   const floorSpec = FLOORINGS[roomState.flooringId] ?? FLOORINGS.floor_oak;
 
+  const bookRef = useRef<HTMLButtonElement | null>(null);
+  const lettersRef = useRef<HTMLButtonElement | null>(null);
+  const teaRef = useRef<HTMLElement | null>(null);
+
+  useCurioSpringEffect(bookRef, { pressRecoil: true });
+  useCurioSpringEffect(lettersRef, { pressRecoil: true });
+  useCurioSpringEffect(teaRef, { pressRecoil: false });
+
   return (
     <aside className={styles.deskCuriosCol} aria-label="书案器物席">
       {/* ==================== OBJECT 1: 3D HARDCOVER COMPENDIUM BOOK ==================== */}
       <button
+        ref={bookRef}
         type="button"
         className={`${styles.curioSurface} ${styles.curioBookBtn}`}
+        style={{ "--curio-i": 0 } as React.CSSProperties}
         data-lit-card=""
-        onPointerMove={handleCurioTiltMove}
-        onPointerLeave={handleCurioTiltLeave}
         onClick={onOpenBook}
       >
         {/* 3D Miniature Hardcover Book that cracks open on hover */}
@@ -135,11 +205,11 @@ export function NookDeskCurios({
 
       {/* ==================== OBJECT 2: 3D FANNED POSTAL ENVELOPES TRAY ==================== */}
       <button
+        ref={lettersRef}
         type="button"
         className={`${styles.curioSurface} ${styles.curioLettersBtn}`}
+        style={{ "--curio-i": 1 } as React.CSSProperties}
         data-lit-card=""
-        onPointerMove={handleCurioTiltMove}
-        onPointerLeave={handleCurioTiltLeave}
         onClick={onOpenLetters}
       >
         <div className={styles.miniEnvelopes3d} aria-hidden="true">
@@ -174,10 +244,10 @@ export function NookDeskCurios({
 
       {/* ==================== OBJECT 3: COMPANION TEA TRAY & ATELIER BLUEPRINT ==================== */}
       <section
+        ref={teaRef}
         className={`${styles.curioSurface} ${styles.curioTeaAtelier}`}
+        style={{ "--curio-i": 2 } as React.CSSProperties}
         data-lit-card=""
-        onPointerMove={handleCurioTiltMove}
-        onPointerLeave={handleCurioTiltLeave}
         aria-label="伴读茶点与空间营造"
       >
         {scene === "study" ? (

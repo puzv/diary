@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { CHECKIN_CLAIMED_EVENT } from "@/components/companion/daily-supply-beacon";
+import { isMotionEnabled } from "@/components/moments/spring";
 import { convertStampToFishAction } from "@/lib/actions/companion";
 import { clearClientPrefetchCache } from "@/lib/client-prefetch";
 import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
@@ -66,8 +67,65 @@ export function NookHudBar({
   const [sandboxMenuOpen, setSandboxMenuOpen] = useState(false);
   const [exchanging, setExchanging] = useState(false);
   const [exchangeError, setExchangeError] = useState("");
+  const [stampDelta, setStampDelta] = useState<{ key: number; diff: number } | null>(null);
+  const [fishDelta, setFishDelta] = useState<{ key: number; diff: number } | null>(null);
+  const [packDelta, setPackDelta] = useState<{ key: number; diff: number } | null>(null);
   const pendingReqIdRef = useRef<string | null>(null);
   const hideTimerRef = useRef<number | null>(null);
+  const deltaSeqRef = useRef(0);
+  const prevCurrenciesRef = useRef({ stamps, fish, unopenedPacks });
+  const deltaTimersRef = useRef<{
+    stamp: number | null;
+    fish: number | null;
+    pack: number | null;
+  }>({ stamp: null, fish: null, pack: null });
+
+  useEffect(() => {
+    const timers = deltaTimersRef.current;
+    return () => {
+      if (timers.stamp) window.clearTimeout(timers.stamp);
+      if (timers.fish) window.clearTimeout(timers.fish);
+      if (timers.pack) window.clearTimeout(timers.pack);
+    };
+  }, []);
+
+  useEffect(() => {
+    const prev = prevCurrenciesRef.current;
+    const dStamps = stamps - prev.stamps;
+    const dFish = fish - prev.fish;
+    const dPacks = unopenedPacks - prev.unopenedPacks;
+    prevCurrenciesRef.current = { stamps, fish, unopenedPacks };
+
+    if (!isMotionEnabled()) return;
+    const timers = deltaTimersRef.current;
+
+    if (dStamps !== 0) {
+      const key = ++deltaSeqRef.current;
+      setStampDelta({ key, diff: dStamps });
+      if (timers.stamp) window.clearTimeout(timers.stamp);
+      timers.stamp = window.setTimeout(() => {
+        setStampDelta((cur) => (cur?.key === key ? null : cur));
+      }, 860);
+    }
+
+    if (dFish !== 0) {
+      const key = ++deltaSeqRef.current;
+      setFishDelta({ key, diff: dFish });
+      if (timers.fish) window.clearTimeout(timers.fish);
+      timers.fish = window.setTimeout(() => {
+        setFishDelta((cur) => (cur?.key === key ? null : cur));
+      }, 940);
+    }
+
+    if (dPacks !== 0) {
+      const key = ++deltaSeqRef.current;
+      setPackDelta({ key, diff: dPacks });
+      if (timers.pack) window.clearTimeout(timers.pack);
+      timers.pack = window.setTimeout(() => {
+        setPackDelta((cur) => (cur?.key === key ? null : cur));
+      }, 860);
+    }
+  }, [fish, stamps, unopenedPacks]);
 
   useEffect(() => {
     const seenKey = `hachimi:checkin:${userId}`;
@@ -248,16 +306,44 @@ export function NookHudBar({
         </div>
 
         <div className={styles.ledgerBar}>
-          <div className={styles.ledgerItem} title={hudCopy.stampsTitle}>
+          <div
+            className={styles.ledgerItem}
+            data-pulse={stampDelta ? (stampDelta.diff > 0 ? "gain" : "spend") : undefined}
+            title={hudCopy.stampsTitle}
+          >
             <NookIcon name="stamp" size={14} className={styles.ledgerIconMark} />
             <OdometerNumber value={stamps} className={styles.ledgerNum} />
+            {stampDelta ? (
+              <span
+                key={stampDelta.key}
+                className={styles.ledgerDeltaChip}
+                data-tone={stampDelta.diff > 0 ? "gain" : "spend"}
+                aria-hidden="true"
+              >
+                {stampDelta.diff > 0 ? `+${stampDelta.diff}` : stampDelta.diff}
+              </span>
+            ) : null}
           </div>
 
           <span className={styles.ledgerSep} aria-hidden="true" />
 
-          <div className={styles.ledgerItem} title={hudCopy.fishTitle}>
+          <div
+            className={styles.ledgerItem}
+            data-pulse={fishDelta ? (fishDelta.diff > 0 ? "gain" : "spend") : undefined}
+            title={hudCopy.fishTitle}
+          >
             <NookIcon name="fish" size={14} className={styles.ledgerIconAmber} />
             <OdometerNumber value={fish} className={styles.ledgerNum} />
+            {fishDelta ? (
+              <span
+                key={fishDelta.key}
+                className={styles.ledgerDeltaChip}
+                data-tone={fishDelta.diff > 0 ? "gold" : "spend"}
+                aria-hidden="true"
+              >
+                {fishDelta.diff > 0 ? `+${fishDelta.diff}` : fishDelta.diff}
+              </span>
+            ) : null}
             <button
               type="button"
               className={styles.exchangeMicroBtn}
@@ -277,11 +363,22 @@ export function NookHudBar({
           <button
             type="button"
             className={`${styles.ledgerItem} ${styles.ledgerPackBtn}`}
+            data-pulse={packDelta ? (packDelta.diff > 0 ? "gain" : "spend") : undefined}
             title={hudCopy.packsTitle}
             onClick={onOpenCompendium}
           >
             <NookIcon name="pack" size={14} className={styles.ledgerIconSage} />
             <OdometerNumber value={unopenedPacks} className={styles.ledgerNum} />
+            {packDelta ? (
+              <span
+                key={packDelta.key}
+                className={styles.ledgerDeltaChip}
+                data-tone={packDelta.diff > 0 ? "sage" : "spend"}
+                aria-hidden="true"
+              >
+                {packDelta.diff > 0 ? `+${packDelta.diff}` : packDelta.diff}
+              </span>
+            ) : null}
           </button>
 
           {exchangeOpen ? (

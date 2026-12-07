@@ -1,6 +1,15 @@
 /* ==============================================================
    IMMERSIVE 3D WEBGL VOLUMETRIC PACK TEAR & 180° FLIP OVERLAY
    ============================================================== */
+@keyframes overlayFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .overlay {
   position: fixed;
   inset: 0;
@@ -13,6 +22,7 @@
   padding: 54px 14px 24px;
   background: radial-gradient(circle at 50% 42%, rgba(30, 26, 22, 0.88) 0%, rgba(10, 9, 8, 0.96) 100%);
   backdrop-filter: blur(14px);
+  animation: overlayFadeIn 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .topBar {
@@ -341,14 +351,55 @@
   animation: cardRise 520ms cubic-bezier(0.2, 0.96, 0.3, 1.08) both;
 }
 
-/* Outer pointer tilt container */
+@keyframes cardTierRecoil {
+  0% {
+    transform: scale(1) translateY(0);
+  }
+  28% {
+    transform: scale(0.972) translateY(2px);
+  }
+  66% {
+    transform: scale(1.022) translateY(-2px);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes cardStampRecoil {
+  0% {
+    transform: scale(1) translateY(0);
+  }
+  34% {
+    transform: scale(1.015) translateY(-3px);
+  }
+  52% {
+    transform: scale(0.955) translateY(4px) rotate(-0.8deg);
+  }
+  76% {
+    transform: scale(1.018) translateY(-1px) rotate(0.3deg);
+  }
+  100% {
+    transform: scale(1) translateY(0) rotate(0deg);
+  }
+}
+
+.cardStageWrap[data-ceremony="tier-up"] {
+  animation: cardTierRecoil 460ms cubic-bezier(0.22, 1.22, 0.36, 1) 140ms both;
+}
+
+.cardStageWrap[data-ceremony="wax-seal"] {
+  animation: cardStampRecoil 560ms cubic-bezier(0.22, 1.28, 0.36, 1) 160ms both;
+}
+
+/* Outer pointer tilt container (driven by rAF + damped spring in holo-cat-card.tsx) */
 .cardTiltRig {
   position: relative;
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
   transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform 100ms ease-out;
+  will-change: transform;
 }
 
 /* Inner 180° flip container */
@@ -1117,6 +1168,39 @@
 }
 
 /* UR+ Embossed Vermilion-Gold Wax Seal (Stage 3 Full Bond Crown) */
+@keyframes waxSealImpactSlam {
+  0% {
+    opacity: 0;
+    transform: translate3d(6px, -16px, 0) scale(1.92) rotate(-24deg);
+  }
+  42% {
+    opacity: 1;
+    transform: translate3d(0, 1px, 0) scale(0.88) rotate(-7deg);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(0, -1px, 0) scale(1.05) rotate(-11.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(-10deg);
+  }
+}
+
+@keyframes waxSealShockRing {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  28% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.35);
+  }
+}
+
 .urWaxSeal {
   position: absolute;
   right: 16px;
@@ -1142,7 +1226,84 @@
   pointer-events: none;
 }
 
+.urWaxSeal[data-impact="true"] {
+  animation: waxSealImpactSlam 520ms cubic-bezier(0.22, 1.32, 0.36, 1) 180ms both;
+}
+
+.urWaxSeal[data-impact="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  border: 2px solid rgba(253, 224, 71, 0.88);
+  pointer-events: none;
+  animation: waxSealShockRing 620ms cubic-bezier(0.16, 1, 0.3, 1) 340ms both;
+}
+
+/* Promotion Gold-Dust Ceremony Burst (Compositor-Only transform + opacity) */
+@keyframes goldDustFly {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.3) rotate(0deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dx, 0px), var(--dy, 0px), 0) scale(var(--dscale, 1)) rotate(var(--drot, 30deg));
+  }
+}
+
+.promoDustLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  pointer-events: none;
+}
+
+.promoDustFleck {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 1.5px;
+  background: linear-gradient(135deg, #fffbeb 0%, #fde047 52%, #d97706 100%);
+  will-change: transform, opacity;
+  animation: goldDustFly 680ms cubic-bezier(0.16, 1, 0.3, 1) calc(180ms + var(--ddelay, 0ms)) both;
+}
+
+.promoDustLayer[data-ceremony="wax-seal"] .promoDustFleck {
+  left: 78%;
+  top: 66%;
+  animation-delay: calc(300ms + var(--ddelay, 0ms));
+}
+
+.promoDustFleck:nth-child(3n) {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fef08a;
+}
+
+.promoDustFleck:nth-child(4n) {
+  background: linear-gradient(135deg, #fde047, #e56a54);
+}
+
 /* Unified 2-Column Inspect Showcase (Left 3D Card + Right Companion Dossier) */
+@keyframes promoDrawerEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(10px, 6px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 .inspectLayout {
   display: flex;
   flex-wrap: wrap;
@@ -1167,6 +1328,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  animation: promoDrawerEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .promoHead {
@@ -1459,10 +1621,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .overlay,
   .cardEdgeAura,
+  .cardStageWrap,
   .riseIn,
   .flipFlashFire,
-  .revealActionsDelay {
+  .revealActionsDelay,
+  .urWaxSeal,
+  .urWaxSeal::after,
+  .promoDustFleck,
+  .promoDrawer {
     animation: none !important;
+    transition: none !important;
   }
 }
