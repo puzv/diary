@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { GachaCardMiniThumb } from "@/components/companion/gacha-card-art";
 import {
@@ -9,7 +9,7 @@ import {
   unlockGachaAudio,
   writeGachaMuted,
 } from "@/components/companion/gacha-sound";
-import { HoloCatCardView } from "@/components/companion/holo-cat-card";
+import { HoloCatCardView, type PromoCeremonyKind } from "@/components/companion/holo-cat-card";
 import { NookBoosterPackSvg } from "@/components/companion/nook-cat-art";
 import { isMotionEnabled } from "@/components/moments/spring";
 import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
@@ -103,13 +103,20 @@ export function NookCompendiumBook({
   const [muted, setMuted] = useState<boolean>(() => readGachaMuted());
   const [promoFace, setPromoFace] = useState<"front" | "back">("front");
   const [promoFlash, setPromoFlash] = useState(false);
+  const [promoCeremony, setPromoCeremony] = useState<PromoCeremonyKind>("none");
   const [flippingPromo, setFlippingPromo] = useState(false);
   const [renameDraft, setRenameDraft] = useState<string | null>(null);
   const [pageTurn, setPageTurn] = useState<{ key: number; dir: "next" | "prev" } | null>(null);
+  const [specimenDir, setSpecimenDir] = useState<"none" | "next" | "prev">("none");
+  const [closing, setClosing] = useState(false);
 
   const backdropRef = useRef<HTMLDivElement | null>(null);
+  const closingRef = useRef(false);
+  const closeTimerRef = useRef<number | null>(null);
   const turnSeqRef = useRef(0);
   const turnTimerRef = useRef<number | null>(null);
+  const promoFlashTimerRef = useRef<number | null>(null);
+  const ceremonyTimerRef = useRef<number | null>(null);
   const slotRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const ringRef = useRef<HTMLSpanElement | null>(null);
 
@@ -120,16 +127,33 @@ export function NookCompendiumBook({
   const selectedTemplate = CAT_CARD_POOL[selectedIdx] ?? CAT_CARD_POOL[0];
   const selectedCat = ownedByTemplate.get(selectedTemplate.templateCode) ?? null;
 
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return;
+    if (!isMotionEnabled()) {
+      closingRef.current = true;
+      onClose();
+      return;
+    }
+    closingRef.current = true;
+    setClosing(true);
+    closeTimerRef.current = window.setTimeout(() => {
+      onClose();
+    }, 160);
+  }, [onClose]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") requestClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       if (turnTimerRef.current) window.clearTimeout(turnTimerRef.current);
+      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+      if (promoFlashTimerRef.current) window.clearTimeout(promoFlashTimerRef.current);
+      if (ceremonyTimerRef.current) window.clearTimeout(ceremonyTimerRef.current);
     };
-  }, [onClose]);
+  }, [requestClose]);
 
   // Sync Plan Picker sliding ring to active specimen plate
   useEffect(() => {
@@ -151,6 +175,17 @@ export function NookCompendiumBook({
   const canPullFree = unopenedPacks > 0 && !pullingPack;
   const canPullStamps = stamps >= STAMP_PACK_COST && !pullingPack;
 
+  function clearPromoTimers() {
+    if (promoFlashTimerRef.current) {
+      window.clearTimeout(promoFlashTimerRef.current);
+      promoFlashTimerRef.current = null;
+    }
+    if (ceremonyTimerRef.current) {
+      window.clearTimeout(ceremonyTimerRef.current);
+      ceremonyTimerRef.current = null;
+    }
+  }
+
   function trigger3dPageTurn(dir: "next" | "prev") {
     if (!isMotionEnabled()) return;
     if (turnTimerRef.current) window.clearTimeout(turnTimerRef.current);
@@ -158,20 +193,23 @@ export function NookCompendiumBook({
     setPageTurn({ key, dir });
     turnTimerRef.current = window.setTimeout(() => {
       setPageTurn((cur) => (cur?.key === key ? null : cur));
-    }, 540);
+    }, 460);
   }
 
   function handleSelectTemplate(code: string, switchMobileToSpecimen = true) {
-    if (flippingPromo) return;
+    if (flippingPromo || closingRef.current) return;
     const nextIdx = CAT_CARD_POOL.findIndex((t) => t.templateCode === code);
     const dir: "next" | "prev" = nextIdx >= selectedIdx ? "next" : "prev";
     if (code !== selectedCode || (switchMobileToSpecimen && mobilePage === "index")) {
       trigger3dPageTurn(dir);
+      setSpecimenDir(dir);
     }
+    clearPromoTimers();
     setSelectedCode(code);
     setRenameDraft(null);
     setPromoFace("front");
     setPromoFlash(false);
+    setPromoCeremony("none");
     if (switchMobileToSpecimen) {
       setMobilePage("specimen");
       backdropRef.current?.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
@@ -179,15 +217,20 @@ export function NookCompendiumBook({
   }
 
   function stepSpecimen(delta: -1 | 1) {
+    if (flippingPromo || closingRef.current) return;
     const total = CAT_CARD_POOL.length;
     const nextIdx = (selectedIdx + delta + total) % total;
     const target = CAT_CARD_POOL[nextIdx];
     if (!target) return;
-    trigger3dPageTurn(delta > 0 ? "next" : "prev");
+    const dir: "next" | "prev" = delta > 0 ? "next" : "prev";
+    trigger3dPageTurn(dir);
+    setSpecimenDir(dir);
+    clearPromoTimers();
     setSelectedCode(target.templateCode);
     setRenameDraft(null);
     setPromoFace("front");
     setPromoFlash(false);
+    setPromoCeremony("none");
   }
 
   function toggleMuted() {
@@ -199,22 +242,39 @@ export function NookCompendiumBook({
   }
 
   async function handleRunPromotion() {
-    if (!selectedCat || promoteBusy || flippingPromo || !canPromoteCat(selectedCat, fish)) return;
+    if (
+      !selectedCat ||
+      promoteBusy ||
+      flippingPromo ||
+      closingRef.current ||
+      !canPromoteCat(selectedCat, fish)
+    ) {
+      return;
+    }
     unlockGachaAudio(muted);
+    const prevWaxSeal = selectedCat.hasWaxSeal;
+    clearPromoTimers();
     setFlippingPromo(true);
     setPromoFlash(false);
+    setPromoCeremony("none");
     setPromoFace("back");
 
     const minDelay = new Promise<void>((resolve) => {
-      window.setTimeout(resolve, 360);
+      window.setTimeout(resolve, isMotionEnabled() ? 360 : 0);
     });
     const [updated] = await Promise.all([onPromoteCat(selectedCat.id), minDelay]);
 
     setPromoFace("front");
     if (updated) {
       playCardFlipChime(updated.craft, muted);
-      setPromoFlash(true);
-      window.setTimeout(() => setPromoFlash(false), 880);
+      if (isMotionEnabled()) {
+        setPromoFlash(true);
+        const ceremony: PromoCeremonyKind =
+          !prevWaxSeal && updated.hasWaxSeal ? "wax-seal" : "tier-up";
+        setPromoCeremony(ceremony);
+        promoFlashTimerRef.current = window.setTimeout(() => setPromoFlash(false), 880);
+        ceremonyTimerRef.current = window.setTimeout(() => setPromoCeremony("none"), 960);
+      }
     }
     setFlippingPromo(false);
   }
@@ -249,16 +309,25 @@ export function NookCompendiumBook({
     <div
       ref={backdropRef}
       className={styles.bookBackdrop}
+      data-closing={closing ? "true" : undefined}
       role="dialog"
       aria-modal="true"
       aria-label={cleanCopy(wbCopy.tabPacks)}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose();
       }}
     >
       <div className={styles.bookStage3d}>
-        <div className={styles.bookHardcover}>
-          <span className={styles.bookRibbon} aria-hidden="true" />
+        <div
+          className={styles.bookHardcover}
+          data-turning={pageTurn ? pageTurn.dir : undefined}
+        >
+          <span
+            key={pageTurn ? `rib-${pageTurn.key}` : "rib-rest"}
+            className={styles.bookRibbon}
+            data-sway={pageTurn ? pageTurn.dir : undefined}
+            aria-hidden="true"
+          />
 
           {/* Mobile Single-Page Handheld Sticky Bar (Hidden on >= 880px Desktop) */}
           <div className={styles.bookMobileNav}>
@@ -301,7 +370,7 @@ export function NookCompendiumBook({
                 <button
                   type="button"
                   className={styles.bookMobileCloseBtn}
-                  onClick={onClose}
+                  onClick={requestClose}
                   aria-label="合上图鉴书"
                 >
                   <NookIcon name="close" size={15} />
@@ -329,7 +398,7 @@ export function NookCompendiumBook({
                   <button
                     type="button"
                     className={styles.bookMobileCloseBtn}
-                    onClick={onClose}
+                    onClick={requestClose}
                     aria-label="合上图鉴书"
                   >
                     <NookIcon name="close" size={15} />
@@ -573,7 +642,7 @@ export function NookCompendiumBook({
                   <button
                     type="button"
                     className={styles.bookCloseBtn}
-                    onClick={onClose}
+                    onClick={requestClose}
                     aria-label="合上图鉴书"
                   >
                     <NookIcon name="close" size={14} />
@@ -608,7 +677,11 @@ export function NookCompendiumBook({
                   );
 
                   return (
-                    <div key={selectedCat.id} className={styles.bookSpecimenBody}>
+                    <div
+                      key={selectedCat.id}
+                      className={styles.bookSpecimenBody}
+                      data-dir={specimenDir !== "none" ? specimenDir : undefined}
+                    >
                       <div className={styles.bookSpecimenShowcase}>
                         <HoloCatCardView
                           cat={selectedCat}
@@ -616,6 +689,7 @@ export function NookCompendiumBook({
                           cardFace={promoFace}
                           flipFlash={promoFlash}
                           flippingPromo={flippingPromo}
+                          promoCeremony={promoCeremony}
                           animateRise={false}
                         />
 
@@ -770,7 +844,11 @@ export function NookCompendiumBook({
                 })()
               ) : (
                 /* Unowned Specimen Archival Rubbing Page */
-                <div key={selectedTemplate.templateCode} className={styles.bookUnownedPage}>
+                <div
+                  key={selectedTemplate.templateCode}
+                  className={styles.bookUnownedPage}
+                  data-dir={specimenDir !== "none" ? specimenDir : undefined}
+                >
                   <div className={styles.bookRubbingFrame}>
                     <svg
                       viewBox="0 0 80 80"

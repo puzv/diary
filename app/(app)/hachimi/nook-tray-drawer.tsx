@@ -1,10 +1,11 @@
 "use client";
 
 import type React from "react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { NookThumbSvg } from "@/components/companion/nook-decor-art";
 import { HoldConfirmButton } from "@/components/moments/hold-confirm-button";
+import { isMotionEnabled } from "@/components/moments/spring";
 import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import {
   FLOORINGS,
@@ -73,7 +74,24 @@ export function NookTrayDrawer({
 }: NookTrayDrawerProps) {
   const [mode, setMode] = useState<AtelierMode>("owned");
   const [category, setCategory] = useState<Exclude<NookCategory, "shop">>("all");
+  const [justActedKey, setJustActedKey] = useState<string | null>(null);
+  const actedTimerRef = useRef<number | null>(null);
   const lastPointerTypeRef = useRef<string>("mouse");
+
+  useEffect(() => {
+    return () => {
+      if (actedTimerRef.current) window.clearTimeout(actedTimerRef.current);
+    };
+  }, []);
+
+  function markActed(key: string) {
+    if (!isMotionEnabled()) return;
+    setJustActedKey(key);
+    if (actedTimerRef.current) window.clearTimeout(actedTimerRef.current);
+    actedTimerRef.current = window.setTimeout(() => {
+      setJustActedKey((cur) => (cur === key ? null : cur));
+    }, 360);
+  }
 
   const allItemKinds = useMemo(() => Object.keys(NookCatalog) as NookItemKind[], []);
 
@@ -267,13 +285,17 @@ export function NookTrayDrawer({
                 style={{ "--item-i": staggerIdx } as React.CSSProperties}
                 data-placed={active ? "true" : "false"}
                 data-owned={owned ? "true" : "false"}
+                data-acted={justActedKey === `wall:${wp.id}` ? "true" : undefined}
                 data-lit-card=""
               >
                 <div
                   className={styles.atelierThumb}
                   data-tappable={owned && !active ? "true" : "false"}
                   onClick={() => {
-                    if (owned && !active) onApplyWallpaper(wp.id, wp.name);
+                    if (owned && !active) {
+                      markActed(`wall:${wp.id}`);
+                      onApplyWallpaper(wp.id, wp.name);
+                    }
                   }}
                 >
                   <div className={styles.surfaceSwatch} style={{ background: wp.swatchColor }} />
@@ -286,7 +308,10 @@ export function NookTrayDrawer({
                     <button
                       type="button"
                       className={active ? styles.atelierBtnPlaced : styles.atelierBtnPrimary}
-                      onClick={() => onApplyWallpaper(wp.id, wp.name)}
+                      onClick={() => {
+                        markActed(`wall:${wp.id}`);
+                        onApplyWallpaper(wp.id, wp.name);
+                      }}
                     >
                       {active ? trayCopy.activeWallBtn : trayCopy.applyWallBtn}
                     </button>
@@ -320,13 +345,17 @@ export function NookTrayDrawer({
                 style={{ "--item-i": staggerIdx } as React.CSSProperties}
                 data-placed={active ? "true" : "false"}
                 data-owned={owned ? "true" : "false"}
+                data-acted={justActedKey === `floor:${fl.id}` ? "true" : undefined}
                 data-lit-card=""
               >
                 <div
                   className={styles.atelierThumb}
                   data-tappable={owned && !active ? "true" : "false"}
                   onClick={() => {
-                    if (owned && !active) onApplyFlooring(fl.id, fl.name);
+                    if (owned && !active) {
+                      markActed(`floor:${fl.id}`);
+                      onApplyFlooring(fl.id, fl.name);
+                    }
                   }}
                 >
                   <div className={styles.surfaceSwatch} style={{ background: fl.swatchColor }} />
@@ -339,7 +368,10 @@ export function NookTrayDrawer({
                     <button
                       type="button"
                       className={active ? styles.atelierBtnPlaced : styles.atelierBtnPrimary}
-                      onClick={() => onApplyFlooring(fl.id, fl.name)}
+                      onClick={() => {
+                        markActed(`floor:${fl.id}`);
+                        onApplyFlooring(fl.id, fl.name);
+                      }}
                     >
                       {active ? trayCopy.activeFloorBtn : trayCopy.applyFloorBtn}
                     </button>
@@ -382,6 +414,7 @@ export function NookTrayDrawer({
                 style={{ "--item-i": staggerIdx } as React.CSSProperties}
                 data-placed={placedItem ? "true" : "false"}
                 data-owned={owned ? "true" : "false"}
+                data-acted={justActedKey === `item:${kind}` ? "true" : undefined}
                 data-lit-card=""
               >
                 <div
@@ -395,6 +428,7 @@ export function NookTrayDrawer({
                   }}
                   onClick={() => {
                     if (lastPointerTypeRef.current === "mouse" || !owned) return;
+                    markActed(`item:${kind}`);
                     if (placedItem) onSelectPlacedItem(placedItem);
                     else onQuickPlace(kind);
                   }}
@@ -423,14 +457,20 @@ export function NookTrayDrawer({
                       <button
                         type="button"
                         className={styles.atelierBtnPlaced}
-                        onClick={() => onSelectPlacedItem(placedItem)}
+                        onClick={() => {
+                          markActed(`item:${kind}`);
+                          onSelectPlacedItem(placedItem);
+                        }}
                       >
                         {trayCopy.placedSelectBtn}
                       </button>
                       <button
                         type="button"
                         className={styles.atelierBtnStash}
-                        onClick={() => onStashItem(placedItem.id)}
+                        onClick={() => {
+                          markActed(`item:${kind}`);
+                          onStashItem(placedItem.id);
+                        }}
                       >
                         {trayCopy.stashBtn}
                       </button>
@@ -439,7 +479,10 @@ export function NookTrayDrawer({
                     <button
                       type="button"
                       className={styles.atelierBtnPrimary}
-                      onClick={() => onQuickPlace(kind)}
+                      onClick={() => {
+                        markActed(`item:${kind}`);
+                        onQuickPlace(kind);
+                      }}
                     >
                       {trayCopy.quickPlaceBtn}
                     </button>

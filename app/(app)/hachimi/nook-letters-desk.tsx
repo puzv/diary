@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { isMotionEnabled } from "@/components/moments/spring";
 import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import {
   CAT_CARD_POOL,
@@ -70,8 +71,11 @@ export function NookLettersDesk({
     initialLetterId ? "reader" : "list",
   );
   const [ledgerOpen, setLedgerOpen] = useState(letters.length === 0);
+  const [closing, setClosing] = useState(false);
 
   const backdropRef = useRef<HTMLDivElement | null>(null);
+  const closingRef = useRef(false);
+  const closeTimerRef = useRef<number | null>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const ringRef = useRef<HTMLSpanElement | null>(null);
 
@@ -83,13 +87,30 @@ export function NookLettersDesk({
 
   const activeLetter = letters[selectedIdx] ?? null;
 
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return;
+    if (!isMotionEnabled()) {
+      closingRef.current = true;
+      onClose();
+      return;
+    }
+    closingRef.current = true;
+    setClosing(true);
+    closeTimerRef.current = window.setTimeout(() => {
+      onClose();
+    }, 160);
+  }, [onClose]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") requestClose();
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+    };
+  }, [requestClose]);
 
   // Sync Plan Picker sliding frame along the left envelope stack
   useEffect(() => {
@@ -130,6 +151,7 @@ export function NookLettersDesk({
   );
 
   function selectEnvelope(letter: CompanionLetter) {
+    if (closingRef.current) return;
     setSelectedId(letter.id);
     setMobileView("reader");
     if (letter.unread) onMarkRead(letter.id);
@@ -140,11 +162,12 @@ export function NookLettersDesk({
     <div
       ref={backdropRef}
       className={styles.deskBackdrop}
+      data-closing={closing ? "true" : undefined}
       role="dialog"
       aria-modal="true"
       aria-label={cleanCopy(wbCopy.inbox.title)}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose();
       }}
     >
       <div className={styles.correspondenceDesk} data-mobile-view={mobileView}>
@@ -168,7 +191,7 @@ export function NookLettersDesk({
               <button
                 type="button"
                 className={styles.deskMobileCloseBtn}
-                onClick={onClose}
+                onClick={requestClose}
                 aria-label={cleanCopy(postcardCopy.closeBtn)}
               >
                 <NookIcon name="close" size={15} />
@@ -245,48 +268,50 @@ export function NookLettersDesk({
               />
             </button>
 
-            {ledgerOpen ? (
-              <div className={styles.deskLedgerBody}>
-                <div className={styles.deskLedgerOdoGrid}>
-                  <div className={styles.deskOdoCell}>
-                    <OdometerNumber value={stamps} className={styles.deskOdoNum} />
-                    <span>印章</span>
+            <div className={styles.deskLedgerCollapse} aria-hidden={!ledgerOpen}>
+              <div className={styles.deskLedgerCollapseInner}>
+                <div className={styles.deskLedgerBody}>
+                  <div className={styles.deskLedgerOdoGrid}>
+                    <div className={styles.deskOdoCell}>
+                      <OdometerNumber value={stamps} className={styles.deskOdoNum} />
+                      <span>印章</span>
+                    </div>
+                    <div className={styles.deskOdoCell}>
+                      <OdometerNumber value={fish} className={styles.deskOdoNum} />
+                      <span>鱼干</span>
+                    </div>
+                    <div className={styles.deskOdoCell}>
+                      <OdometerNumber value={unopenedPacks} className={styles.deskOdoNum} />
+                      <span>卡包</span>
+                    </div>
+                    <div className={styles.deskOdoCell}>
+                      <span className={styles.deskOdoStatic}>
+                        {cats.length}/{CAT_CARD_POOL.length}
+                      </span>
+                      <span>图鉴</span>
+                    </div>
                   </div>
-                  <div className={styles.deskOdoCell}>
-                    <OdometerNumber value={fish} className={styles.deskOdoNum} />
-                    <span>鱼干</span>
-                  </div>
-                  <div className={styles.deskOdoCell}>
-                    <OdometerNumber value={unopenedPacks} className={styles.deskOdoNum} />
-                    <span>卡包</span>
-                  </div>
-                  <div className={styles.deskOdoCell}>
-                    <span className={styles.deskOdoStatic}>
-                      {cats.length}/{CAT_CARD_POOL.length}
-                    </span>
-                    <span>图鉴</span>
-                  </div>
-                </div>
 
-                <div className={styles.deskLedgerMeta}>
-                  <div>
-                    <strong>{wbCopy.inbox.roomSummaryTitle}：</strong>
-                    书房{" "}
-                    {studyCatNames.length > 0
-                      ? studyCatNames.join(" · ")
-                      : wbCopy.inbox.roomSummaryEmptyCats}
-                    {" · "}吧台{" "}
-                    {barCatNames.length > 0
-                      ? barCatNames.join(" · ")
-                      : wbCopy.inbox.roomSummaryEmptyCats}
-                  </div>
-                  <div>
-                    {wallName} · {floorName}（已摆 {roomState.placed.length} 件）
-                    {wbCopy.inbox.roomSummaryFootnote}
+                  <div className={styles.deskLedgerMeta}>
+                    <div>
+                      <strong>{wbCopy.inbox.roomSummaryTitle}：</strong>
+                      书房{" "}
+                      {studyCatNames.length > 0
+                        ? studyCatNames.join(" · ")
+                        : wbCopy.inbox.roomSummaryEmptyCats}
+                      {" · "}吧台{" "}
+                      {barCatNames.length > 0
+                        ? barCatNames.join(" · ")
+                        : wbCopy.inbox.roomSummaryEmptyCats}
+                    </div>
+                    <div>
+                      {wallName} · {floorName}（已摆 {roomState.placed.length} 件）
+                      {wbCopy.inbox.roomSummaryFootnote}
+                    </div>
                   </div>
                 </div>
               </div>
-            ) : null}
+            </div>
           </div>
         </aside>
 
@@ -307,7 +332,7 @@ export function NookLettersDesk({
             <button
               type="button"
               className={styles.bookCloseBtn}
-              onClick={onClose}
+              onClick={requestClose}
               aria-label={cleanCopy(postcardCopy.closeBtn)}
             >
               <NookIcon name="close" size={14} />

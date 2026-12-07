@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 
+import { createSpring, isMotionEnabled, type SpringController } from "@/components/moments/spring";
 import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import {
   CAT_PROMOTION_TIERS,
@@ -34,11 +35,29 @@ const FRONT_CRAFT_HINTS: Record<CatCraft, string> = {
   gold: "典藏伴读款 · 浮雕鎏金（倾斜卡面可流转碎金星芒）",
 };
 
+export type PromoCeremonyKind = "none" | "tier-up" | "wax-seal";
+
+const CEREMONY_GOLD_FLECKS = [
+  { dx: -78, dy: -66, scale: 1.1, delay: 40, rot: -28 },
+  { dx: -44, dy: -94, scale: 0.85, delay: 90, rot: 18 },
+  { dx: 12, dy: -102, scale: 1.15, delay: 20, rot: -12 },
+  { dx: 64, dy: -78, scale: 0.9, delay: 75, rot: 36 },
+  { dx: 92, dy: -28, scale: 1.05, delay: 55, rot: -42 },
+  { dx: 84, dy: 34, scale: 0.85, delay: 110, rot: 22 },
+  { dx: 48, dy: 76, scale: 1.0, delay: 30, rot: -18 },
+  { dx: -16, dy: 88, scale: 0.9, delay: 85, rot: 30 },
+  { dx: -68, dy: 64, scale: 1.1, delay: 50, rot: -34 },
+  { dx: -94, dy: 14, scale: 0.8, delay: 120, rot: 16 },
+  { dx: -52, dy: -26, scale: 0.75, delay: 65, rot: 45 },
+  { dx: 44, dy: -24, scale: 0.85, delay: 95, rot: -26 },
+] as const;
+
 export type HoloCatCardViewProps = {
   cat: OwnedCompanionCat;
   cardFace?: "back" | "front";
   flipFlash?: boolean;
   flippingPromo?: boolean;
+  promoCeremony?: PromoCeremonyKind;
   size?: "default" | "book";
   animateRise?: boolean;
   onFlipToFront?: () => void;
@@ -49,6 +68,7 @@ export function HoloCatCardView({
   cardFace = "front",
   flipFlash = false,
   flippingPromo = false,
+  promoCeremony = "none",
   size = "default",
   animateRise = true,
   onFlipToFront,
@@ -57,42 +77,65 @@ export function HoloCatCardView({
   const styleMeta = CAT_STYLE_META[cat.artStyle] ?? CAT_STYLE_META.journal;
   const craftLabel = getCatCraftDisplayLabel(cat.rarity, cat.craft, cat.hasWaxSeal);
   const cardWrapRef = useRef<HTMLDivElement | null>(null);
-  const tiltRigRef = useRef<HTMLDivElement | null>(null);
+  const springRef = useRef<SpringController | null>(null);
+  const rafRef = useRef(0);
+  const pendingPointerRef = useRef<{ x: number; y: number } | null>(null);
 
-  function updateCardTilt(clientX: number, clientY: number) {
+  function paintTiltVars(nx: number, ny: number, active: number) {
     const wrap = cardWrapRef.current;
-    const rig = tiltRigRef.current;
-    if (!wrap || !rig) return;
-    const rect = wrap.getBoundingClientRect();
-    const px = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
-    const py = Math.max(0, Math.min(1, (clientY - rect.top) / Math.max(1, rect.height)));
-    const nx = (px - 0.5) * 2;
-    const ny = (py - 0.5) * 2;
+    if (!wrap) return;
+    const px = nx * 0.5 + 0.5;
+    const py = ny * 0.5 + 0.5;
+    wrap.style.setProperty("--rx", `${(-ny * 13).toFixed(2)}deg`);
+    wrap.style.setProperty("--ry", `${(nx * 15).toFixed(2)}deg`);
+    wrap.style.setProperty("--nx", nx.toFixed(3));
+    wrap.style.setProperty("--ny", ny.toFixed(3));
+    wrap.style.setProperty("--gx", `${(px * 100).toFixed(1)}%`);
+    wrap.style.setProperty("--gy", `${(py * 100).toFixed(1)}%`);
+    wrap.style.setProperty("--bx", `${(10 + px * 80).toFixed(1)}%`);
+    wrap.style.setProperty("--by", `${(10 + py * 80).toFixed(1)}%`);
+    wrap.style.setProperty("--active", active.toFixed(2));
+  }
 
-    rig.style.setProperty("--rx", `${(-ny * 13).toFixed(2)}deg`);
-    rig.style.setProperty("--ry", `${(nx * 15).toFixed(2)}deg`);
-    rig.style.setProperty("--nx", nx.toFixed(3));
-    rig.style.setProperty("--ny", ny.toFixed(3));
-    rig.style.setProperty("--gx", `${(px * 100).toFixed(1)}%`);
-    rig.style.setProperty("--gy", `${(py * 100).toFixed(1)}%`);
-    rig.style.setProperty("--bx", `${(10 + px * 80).toFixed(1)}%`);
-    rig.style.setProperty("--by", `${(10 + py * 80).toFixed(1)}%`);
-    rig.style.setProperty("--active", "1");
+  useEffect(() => {
+    const spring = createSpring([0, 0, 0.38], ([nx, ny, active]) => {
+      paintTiltVars(nx, ny, active);
+    });
+    springRef.current = spring;
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      spring.stop();
+    };
+  }, []);
+
+  function queueCardTilt(clientX: number, clientY: number) {
+    if (!isMotionEnabled()) return;
+    pendingPointerRef.current = { x: clientX, y: clientY };
+    if (rafRef.current) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = 0;
+      const wrap = cardWrapRef.current;
+      const pt = pendingPointerRef.current;
+      if (!wrap || !pt) return;
+      const rect = wrap.getBoundingClientRect();
+      const px = Math.max(0, Math.min(1, (pt.x - rect.left) / Math.max(1, rect.width)));
+      const py = Math.max(0, Math.min(1, (pt.y - rect.top) / Math.max(1, rect.height)));
+      const nx = (px - 0.5) * 2;
+      const ny = (py - 0.5) * 2;
+      springRef.current?.set([nx, ny, 1]);
+    });
   }
 
   function resetCardTilt() {
-    const rig = tiltRigRef.current;
-    if (!rig) return;
-    rig.style.setProperty("--rx", "0deg");
-    rig.style.setProperty("--ry", "0deg");
-    rig.style.setProperty("--nx", "0");
-    rig.style.setProperty("--ny", "0");
-    rig.style.setProperty("--gx", "50%");
-    rig.style.setProperty("--gy", "50%");
-    rig.style.setProperty("--bx", "50%");
-    rig.style.setProperty("--by", "50%");
-    rig.style.setProperty("--active", "0.38");
+    pendingPointerRef.current = null;
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
+    springRef.current?.to([0, 0, 0.38]);
   }
+
+  const dustCount = promoCeremony === "wax-seal" ? 12 : promoCeremony === "tier-up" ? 8 : 0;
 
   return (
     <div
@@ -100,18 +143,20 @@ export function HoloCatCardView({
       className={`${styles.cardStageWrap} ${size === "book" ? styles.cardStageBook : ""} ${
         animateRise ? styles.riseIn : ""
       }`}
+      data-ceremony={promoCeremony !== "none" ? promoCeremony : undefined}
       onPointerMove={(e) => {
         if (e.pointerType === "touch") return;
-        updateCardTilt(e.clientX, e.clientY);
+        queueCardTilt(e.clientX, e.clientY);
       }}
       onPointerLeave={resetCardTilt}
+      onPointerCancel={resetCardTilt}
       onClick={() => {
         if (cardFace === "back" && onFlipToFront) onFlipToFront();
       }}
     >
       <div className={styles.cardPaperShadow} aria-hidden="true" />
       <div className={styles.cardEdgeAura} data-craft={cat.craft} />
-      <div ref={tiltRigRef} className={styles.cardTiltRig}>
+      <div className={styles.cardTiltRig}>
         <div className={styles.cardFlipper} data-face={cardFace}>
           <div className={styles.cardThickness} />
 
@@ -184,7 +229,11 @@ export function HoloCatCardView({
               </div>
             </div>
             {cat.hasWaxSeal ? (
-              <div className={styles.urWaxSeal} aria-label="传世知己火漆章">
+              <div
+                className={styles.urWaxSeal}
+                data-impact={promoCeremony === "wax-seal" ? "true" : undefined}
+                aria-label="传世知己火漆章"
+              >
                 <span>知己</span>
                 <span>火漆</span>
               </div>
@@ -199,6 +248,29 @@ export function HoloCatCardView({
           </div>
         </div>
       </div>
+      {dustCount > 0 ? (
+        <div
+          className={styles.promoDustLayer}
+          data-ceremony={promoCeremony}
+          aria-hidden="true"
+        >
+          {CEREMONY_GOLD_FLECKS.slice(0, dustCount).map((f, idx) => (
+            <span
+              key={idx}
+              className={styles.promoDustFleck}
+              style={
+                {
+                  "--dx": `${f.dx}px`,
+                  "--dy": `${f.dy}px`,
+                  "--dscale": f.scale,
+                  "--ddelay": `${f.delay}ms`,
+                  "--drot": `${f.rot}deg`,
+                } as React.CSSProperties
+              }
+            />
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -266,10 +338,13 @@ export function GachaRevealModal({
   const [detaching, setDetaching] = useState(false);
   const [cardFace, setCardFace] = useState<"back" | "front">(mode === "tear" ? "back" : "front");
   const [flipFlash, setFlipFlash] = useState(false);
+  const [promoCeremony, setPromoCeremony] = useState<PromoCeremonyKind>("none");
   const [promoteOpen, setPromoteOpen] = useState(mode === "inspect" && initialPromoteOpen);
   const [flippingPromo, setFlippingPromo] = useState(false);
   const [renameDraft, setRenameDraft] = useState<string | null>(null);
   const effectiveRenameDraft = renameDraft ?? cat.name;
+  const flashTimerRef = useRef<number | null>(null);
+  const ceremonyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -278,6 +353,8 @@ export function GachaRevealModal({
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
+      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+      if (ceremonyTimerRef.current) window.clearTimeout(ceremonyTimerRef.current);
     };
   }, [onClose]);
 
@@ -300,20 +377,30 @@ export function GachaRevealModal({
   async function handleRunPromotion() {
     if (!onPromote || !readyToPromote || promoteBusy || flippingPromo) return;
     unlockGachaAudio(muted);
+    const prevWaxSeal = cat.hasWaxSeal;
     setFlippingPromo(true);
     setFlipFlash(false);
+    setPromoCeremony("none");
+    if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+    if (ceremonyTimerRef.current) window.clearTimeout(ceremonyTimerRef.current);
     setCardFace("back");
 
     const minDelay = new Promise<void>((resolve) => {
-      window.setTimeout(resolve, 340);
+      window.setTimeout(resolve, isMotionEnabled() ? 340 : 0);
     });
     const [updated] = await Promise.all([onPromote(cat.id), minDelay]);
 
     setCardFace("front");
     if (updated) {
       playCardFlipChime(updated.craft, muted);
-      setFlipFlash(true);
-      window.setTimeout(() => setFlipFlash(false), 880);
+      if (isMotionEnabled()) {
+        setFlipFlash(true);
+        const ceremony: PromoCeremonyKind =
+          !prevWaxSeal && updated.hasWaxSeal ? "wax-seal" : "tier-up";
+        setPromoCeremony(ceremony);
+        flashTimerRef.current = window.setTimeout(() => setFlipFlash(false), 880);
+        ceremonyTimerRef.current = window.setTimeout(() => setPromoCeremony("none"), 960);
+      }
     }
     setFlippingPromo(false);
   }
@@ -420,6 +507,7 @@ export function GachaRevealModal({
               cardFace={cardFace}
               flipFlash={flipFlash}
               flippingPromo={flippingPromo}
+              promoCeremony={promoCeremony}
               onFlipToFront={handleFlipToFront}
             />
 

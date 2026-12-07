@@ -239,6 +239,17 @@ html[data-theme="dark"] .sandboxMicroBtn[data-active="true"] {
   color: #f3c46c;
 }
 
+@keyframes popoverSpringIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .sandboxPopover {
   position: absolute;
   left: 0;
@@ -253,6 +264,8 @@ html[data-theme="dark"] .sandboxMicroBtn[data-active="true"] {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  transform-origin: top left;
+  animation: popoverSpringIn 200ms cubic-bezier(0.22, 1.24, 0.36, 1) both;
 }
 
 .sandboxPopTitle {
@@ -315,13 +328,111 @@ html[data-theme="dark"] .sandboxMicroBtn[data-active="true"] {
   box-shadow: var(--m-card-shadow);
 }
 
+@keyframes ledgerGainBump {
+  0% {
+    transform: scale(1);
+  }
+  38% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes ledgerSpendBump {
+  0% {
+    transform: scale(1);
+  }
+  38% {
+    transform: scale(0.93);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes ledgerDeltaFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 4px, 0) scale(0.84);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(-50%, -6px, 0) scale(1.03);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(-50%, -14px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -22px, 0) scale(0.92);
+  }
+}
+
 .ledgerItem {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   color: var(--m-ink, #1c1c1a);
   font-size: 13px;
   font-weight: 620;
+}
+
+.ledgerItem[data-pulse="gain"] {
+  animation: ledgerGainBump 300ms cubic-bezier(0.22, 1.32, 0.36, 1);
+}
+
+.ledgerItem[data-pulse="spend"] {
+  animation: ledgerSpendBump 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ledgerDeltaChip {
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  z-index: 6;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 3px 8px rgb(28 28 26 / 16%);
+  animation: ledgerDeltaFloat 840ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ledgerDeltaChip[data-tone="gain"] {
+  background: var(--m-mark-soft, #faf0ed);
+  color: var(--m-mark, #c84b38);
+  border: 1px solid color-mix(in srgb, var(--m-mark, #c84b38) 32%, transparent);
+}
+
+.ledgerDeltaChip[data-tone="gold"] {
+  background: color-mix(in srgb, #f59e0b 20%, var(--m-surface, #ffffff));
+  color: #9a5b13;
+  border: 1px solid color-mix(in srgb, #d9981e 42%, transparent);
+  animation-delay: 70ms;
+}
+
+html[data-theme="dark"] .ledgerDeltaChip[data-tone="gold"] {
+  color: #fde68a;
+}
+
+.ledgerDeltaChip[data-tone="sage"] {
+  background: var(--m-sage-soft, #eef5f1);
+  color: var(--m-sage, #3d7a5a);
+  border: 1px solid color-mix(in srgb, var(--m-sage, #3d7a5a) 32%, transparent);
+}
+
+.ledgerDeltaChip[data-tone="spend"] {
+  background: var(--m-inset, #f3f0e9);
+  color: var(--m-mark, #c84b38);
+  border: 1px solid color-mix(in srgb, var(--m-mark, #c84b38) 28%, transparent);
 }
 
 .ledgerPackBtn {
@@ -421,6 +532,8 @@ html[data-theme="dark"] .ledgerIconAmber {
   flex-direction: column;
   gap: 8px;
   font-size: 12px;
+  transform-origin: top right;
+  animation: popoverSpringIn 200ms cubic-bezier(0.22, 1.24, 0.36, 1) both;
 }
 
 .exchangeTitle {
@@ -1071,18 +1184,31 @@ html[data-theme="dark"] .panTrack {
   }
 }
 
+@keyframes curioStaggerIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 .curioSurface {
   position: relative;
   border-radius: 18px;
   border: 1px solid var(--m-line-strong, rgb(28 28 26 / 16%));
   background: var(--m-surface, #ffffff);
   box-shadow: var(--m-float-shadow, 0 16px 38px -18px rgb(28 28 26 / 22%));
-  transform: perspective(860px) rotateX(var(--curio-rx, 0deg)) rotateY(var(--curio-ry, 0deg));
+  transform: perspective(860px) rotateX(var(--curio-rx, 0deg)) rotateY(var(--curio-ry, 0deg))
+    scale(var(--curio-scale, 1));
   transform-style: preserve-3d;
   transition:
-    transform 190ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 200ms ease,
     box-shadow 220ms ease;
+  animation: curioStaggerIn 340ms cubic-bezier(0.22, 1.12, 0.36, 1)
+    calc(var(--curio-i, 0) * 55ms) backwards;
 }
 
 .curioBookBtn,
@@ -1100,11 +1226,6 @@ html[data-theme="dark"] .panTrack {
 .curioLettersBtn:hover {
   border-color: color-mix(in srgb, var(--m-ink, #1c1c1a) 28%, transparent);
   box-shadow: 0 22px 44px -18px rgb(28 28 26 / 28%);
-}
-
-.curioBookBtn:active,
-.curioLettersBtn:active {
-  transform: perspective(860px) scale(0.985);
 }
 
 /* Curio 1: 3D Miniature Hardcover Book that cracks open on hover */
@@ -1169,12 +1290,12 @@ html[data-theme="dark"] .panTrack {
 }
 
 .curioBookBtn:hover .miniBookCover {
-  transform: rotateY(-44deg);
+  transform: rotateY(-46deg);
   box-shadow: 9px 8px 18px rgb(15 11 8 / 44%);
 }
 
 .curioBookBtn:hover .miniBookFlyleaf {
-  transform: scale(1.02) translateX(2px);
+  transform: scale(1.04) translateX(3px);
 }
 
 .miniBookSpine {
@@ -1211,6 +1332,12 @@ html[data-theme="dark"] .panTrack {
   height: 11px;
   background: #c84b38;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%);
+  transform-origin: top center;
+  transition: transform 360ms cubic-bezier(0.22, 1.38, 0.36, 1);
+}
+
+.curioBookBtn:hover .miniBookRibbon {
+  transform: rotate(-12deg) translateY(2px);
 }
 
 /* Curio 2: 3D Fanned Postal Envelopes with Embossed Wax Seal */
@@ -1290,13 +1417,18 @@ html[data-theme="dark"] .panTrack {
   box-shadow: 0 6px 0 rgba(112, 92, 68, 0.24), 0 12px 0 rgba(112, 92, 68, 0.18);
 }
 
-@keyframes waxPulse {
-  0%,
-  100% {
-    box-shadow: 0 2px 5px rgba(180, 52, 36, 0.4), 0 0 0 0 rgba(200, 75, 56, 0.35);
+@keyframes waxRingPulse {
+  0% {
+    opacity: 0.65;
+    transform: scale(1);
   }
-  50% {
-    box-shadow: 0 2px 6px rgba(180, 52, 36, 0.5), 0 0 0 4px rgba(200, 75, 56, 0);
+  70% {
+    opacity: 0;
+    transform: scale(1.88);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.88);
   }
 }
 
@@ -1310,10 +1442,25 @@ html[data-theme="dark"] .panTrack {
   background: radial-gradient(circle at 35% 35%, #df5c47, #a53322);
   border: 1px solid rgba(255, 232, 218, 0.5);
   box-shadow: 0 2px 5px rgba(165, 51, 34, 0.38);
+  transition: transform 280ms cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 
-.miniEnvWaxSeal[data-unread="true"] {
-  animation: waxPulse 2.4s ease-in-out infinite;
+.miniEnvWaxSeal::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(200, 75, 56, 0.62);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.miniEnvWaxSeal[data-unread="true"]::after {
+  animation: waxRingPulse 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.curioLettersBtn:hover .miniEnvWaxSeal {
+  transform: scale(1.16) translateY(-1px);
 }
 
 /* Shared Curio Text & Pills */
@@ -1430,10 +1577,23 @@ html[data-theme="dark"] .curioPillGold {
   box-shadow: 0 2px 6px rgb(28 28 26 / 16%);
   background: var(--m-inset, #f3f0e9);
   margin-left: -8px;
+  transition: transform 260ms cubic-bezier(0.22, 1.32, 0.36, 1);
 }
 
 .teaCameo:first-child {
   margin-left: 0;
+}
+
+.teaTrayZone:hover .teaCameo:nth-child(1) {
+  transform: translate3d(-2px, -1.5px, 0) rotate(-3deg);
+}
+
+.teaTrayZone:hover .teaCameo:nth-child(2) {
+  transform: translate3d(1px, -2px, 0);
+}
+
+.teaTrayZone:hover .teaCameo:nth-child(3) {
+  transform: translate3d(4px, -1.5px, 0) rotate(3deg);
 }
 
 .teaHeadText {
@@ -1545,6 +1705,7 @@ html[data-theme="dark"] .curioPillGold {
   border-radius: 6px;
   border: 1.5px solid var(--m-surface, #ffffff);
   box-shadow: 0 2px 5px rgb(0 0 0 / 18%);
+  transition: transform 280ms cubic-bezier(0.22, 1.34, 0.36, 1);
 }
 
 .blueprintChip:first-child {
@@ -1557,6 +1718,22 @@ html[data-theme="dark"] .curioPillGold {
   right: 0;
   bottom: 0;
   transform: rotate(6deg);
+}
+
+.blueprintRollBtn:hover .blueprintChip:first-child {
+  transform: translate3d(-2px, -1px, 0) rotate(-13deg);
+}
+
+.blueprintRollBtn:hover .blueprintChip:last-child {
+  transform: translate3d(2px, 1px, 0) rotate(13deg);
+}
+
+.blueprintRollBtn[data-open="true"] .blueprintChip:first-child {
+  transform: translate3d(2px, 1px, 0) rotate(-3deg);
+}
+
+.blueprintRollBtn[data-open="true"] .blueprintChip:last-child {
+  transform: translate3d(-2px, -1px, 0) rotate(3deg);
 }
 
 .blueprintText {
@@ -1972,6 +2149,24 @@ html[data-theme="dark"] .curioPillGold {
   }
 }
 
+@keyframes backdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes backdropFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 .bookBackdrop,
 .deskBackdrop {
   position: fixed;
@@ -1984,6 +2179,13 @@ html[data-theme="dark"] .curioPillGold {
   padding: 28px 16px;
   background: radial-gradient(circle at 50% 45%, rgba(22, 19, 16, 0.72) 0%, rgba(10, 9, 8, 0.88) 100%);
   backdrop-filter: blur(12px);
+  animation: backdropFadeIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bookBackdrop[data-closing="true"],
+.deskBackdrop[data-closing="true"] {
+  pointer-events: none;
+  animation: backdropFadeOut 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 @keyframes bookHardcoverOpen3d {
@@ -1998,6 +2200,17 @@ html[data-theme="dark"] .curioPillGold {
   100% {
     opacity: 1;
     transform: rotateX(0deg) rotateY(0deg) translateY(0) scale(1);
+  }
+}
+
+@keyframes bookHardcoverClose3d {
+  from {
+    opacity: 1;
+    transform: rotateX(0deg) rotateY(0deg) translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: rotateX(7deg) rotateY(-4deg) translateY(10px) scale(0.965);
   }
 }
 
@@ -2019,7 +2232,11 @@ html[data-theme="dark"] .curioPillGold {
     0 34px 72px -18px rgba(0, 0, 0, 0.82),
     inset 0 1px 0 rgba(255, 245, 222, 0.16);
   transform-style: preserve-3d;
-  animation: bookHardcoverOpen3d 420ms cubic-bezier(0.18, 1.15, 0.32, 1) both;
+  animation: bookHardcoverOpen3d 400ms cubic-bezier(0.18, 1.15, 0.32, 1) both;
+}
+
+.bookBackdrop[data-closing="true"] .bookHardcover {
+  animation: bookHardcoverClose3d 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 /* Mobile Handheld Single-Page Sticky Bar (Hidden on >= 880px Desktop) */
@@ -2140,7 +2357,7 @@ html[data-theme="dark"] .curioPillGold {
   position: absolute;
   inset: 0;
   background: radial-gradient(ellipse at 50% 50%, rgba(28, 20, 12, 0.42), transparent 68%);
-  animation: pageTurnShadowSweep 520ms ease-out forwards;
+  animation: pageTurnShadowSweep 440ms ease-out forwards;
 }
 
 .bookTurningLeaf {
@@ -2154,11 +2371,11 @@ html[data-theme="dark"] .curioPillGold {
 }
 
 .bookTurningOverlay[data-dir="next"] .bookTurningLeaf {
-  animation: pageTurnNextDesktop 520ms cubic-bezier(0.34, 0.04, 0.22, 1) forwards;
+  animation: pageTurnNextDesktop 440ms cubic-bezier(0.32, 0.04, 0.22, 1) forwards;
 }
 
 .bookTurningOverlay[data-dir="prev"] .bookTurningLeaf {
-  animation: pageTurnPrevDesktop 520ms cubic-bezier(0.34, 0.04, 0.22, 1) forwards;
+  animation: pageTurnPrevDesktop 440ms cubic-bezier(0.32, 0.04, 0.22, 1) forwards;
 }
 
 .bookLeafFront,
@@ -2192,17 +2409,56 @@ html[data-theme="dark"] .bookLeafBack {
   background: linear-gradient(270deg, rgba(0, 0, 0, 0.45) 0%, rgba(36, 35, 32, 0.96) 16%, rgba(28, 28, 26, 0.98) 100%);
 }
 
+@keyframes bookRibbonSwayNext {
+  0% {
+    transform: translateX(-50%) rotate(0deg);
+  }
+  28% {
+    transform: translateX(-50%) rotate(11deg);
+  }
+  62% {
+    transform: translateX(-50%) rotate(-5deg);
+  }
+  100% {
+    transform: translateX(-50%) rotate(0deg);
+  }
+}
+
+@keyframes bookRibbonSwayPrev {
+  0% {
+    transform: translateX(-50%) rotate(0deg);
+  }
+  28% {
+    transform: translateX(-50%) rotate(-11deg);
+  }
+  62% {
+    transform: translateX(-50%) rotate(5deg);
+  }
+  100% {
+    transform: translateX(-50%) rotate(0deg);
+  }
+}
+
 .bookRibbon {
   position: absolute;
   top: -6px;
   left: 50%;
   transform: translateX(-50%);
+  transform-origin: top center;
   width: 18px;
   height: 22px;
   background: #b84230;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
   z-index: 5;
+}
+
+.bookRibbon[data-sway="next"] {
+  animation: bookRibbonSwayNext 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bookRibbon[data-sway="prev"] {
+  animation: bookRibbonSwayPrev 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .bookSpread {
@@ -2622,11 +2878,22 @@ html[data-theme="dark"] .bookPlateHintGold {
 @keyframes pageFlipReveal {
   from {
     opacity: 0;
-    transform: translateX(6px);
+    transform: translate3d(10px, 0, 0);
   }
   to {
     opacity: 1;
-    transform: none;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pageFlipRevealPrev {
+  from {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -2634,7 +2901,12 @@ html[data-theme="dark"] .bookPlateHintGold {
   display: flex;
   flex-direction: column;
   gap: 13px;
-  animation: pageFlipReveal 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: pageFlipReveal 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bookSpecimenBody[data-dir="prev"],
+.bookUnownedPage[data-dir="prev"] {
+  animation-name: pageFlipRevealPrev;
 }
 
 .bookSpecimenShowcase {
@@ -2899,6 +3171,32 @@ html[data-theme="dark"] .bookPlateHintGold {
 /* ============================================================================
    MODULE II: HORIZONTAL ARCHITECTURAL ATELIER SWATCH RAIL
    ============================================================================ */
+@keyframes atelierDrawerEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes specimenActedPulse {
+  0% {
+    transform: scale(1);
+  }
+  36% {
+    transform: scale(0.965);
+  }
+  72% {
+    transform: scale(1.022);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 .atelierSheet {
   width: 100%;
   min-width: 0;
@@ -2913,7 +3211,8 @@ html[data-theme="dark"] .bookPlateHintGold {
   display: flex;
   flex-direction: column;
   gap: 11px;
-  animation: sheetEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: top center;
+  animation: atelierDrawerEnter 250ms cubic-bezier(0.22, 1.12, 0.36, 1) both;
 }
 
 .atelierHeaderStack {
@@ -3167,6 +3466,10 @@ html[data-theme="dark"] .bookPlateHintGold {
   border-color: color-mix(in srgb, #c78b36 38%, var(--m-line, transparent));
 }
 
+.atelierSpecimen[data-acted="true"] {
+  animation: specimenActedPulse 320ms cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+
 .atelierThumb {
   position: relative;
   height: 70px;
@@ -3191,12 +3494,21 @@ html[data-theme="dark"] .bookPlateHintGold {
     cursor: grab;
     touch-action: none;
   }
+
+  .atelierThumb:hover .trayThumbSvg {
+    transform: translateY(-2px) scale(1.04);
+  }
+
+  .atelierThumb:hover .surfaceSwatch {
+    transform: translateY(-1.5px) rotate(-2deg) scale(1.04);
+  }
 }
 
 .trayThumbSvg {
   width: 100%;
   height: 100%;
   pointer-events: none;
+  transition: transform 220ms cubic-bezier(0.22, 1.28, 0.36, 1);
 }
 
 .surfaceSwatch {
@@ -3206,6 +3518,7 @@ html[data-theme="dark"] .bookPlateHintGold {
   border-radius: 7px;
   border: 1px solid var(--m-line-strong, rgb(28 28 26 / 20%));
   overflow: hidden;
+  transition: transform 220ms cubic-bezier(0.22, 1.28, 0.36, 1);
 }
 
 .surfaceSwatch::after {
@@ -3441,6 +3754,17 @@ html[data-theme="dark"] .atelierBtnBuy {
 /* ============================================================================
    MODULE III: SPLIT STATIONERY CORRESPONDENCE DESK + SWIPE TEAR VOUCHER
    ============================================================================ */
+@keyframes deskFoldOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+}
+
 .correspondenceDesk {
   width: min(940px, 96vw);
   min-height: 520px;
@@ -3453,6 +3777,10 @@ html[data-theme="dark"] .atelierBtnBuy {
   display: grid;
   grid-template-columns: 310px minmax(0, 1fr);
   animation: sheetEnter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.deskBackdrop[data-closing="true"] .correspondenceDesk {
+  animation: deskFoldOut 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 .deskSidebar {
@@ -3725,6 +4053,26 @@ html[data-theme="dark"] .deskEnvGift[data-pending="true"] {
   transform: rotate(90deg);
 }
 
+.deskLedgerCollapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.deskLedgerFolder[data-open="true"] .deskLedgerCollapse {
+  grid-template-rows: 1fr;
+}
+
+.deskLedgerCollapseInner {
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.deskLedgerFolder[data-open="true"] .deskLedgerCollapseInner {
+  opacity: 1;
+}
+
 .deskLedgerBody {
   padding: 0 14px 12px;
   display: flex;
@@ -3793,7 +4141,7 @@ html[data-theme="dark"] .deskEnvGift[data-pending="true"] {
   color: var(--m-ink-3, #7a776e);
 }
 
-/* 3D Tri-Fold Origami Stationery Sheet Unfold */
+/* 3D Tri-Fold Origami Stationery Sheet Unfold (Compositor-Only transform + opacity) */
 @keyframes triFoldTopOpen {
   0% {
     opacity: 0;
@@ -3809,12 +4157,10 @@ html[data-theme="dark"] .deskEnvGift[data-pending="true"] {
   0% {
     opacity: 0;
     transform: rotateX(34deg);
-    filter: brightness(0.92);
   }
   100% {
     opacity: 1;
     transform: rotateX(0deg);
-    filter: brightness(1);
   }
 }
 
@@ -3822,12 +4168,34 @@ html[data-theme="dark"] .deskEnvGift[data-pending="true"] {
   0% {
     opacity: 0;
     transform: rotateX(-38deg);
-    filter: brightness(0.9);
   }
   100% {
     opacity: 1;
     transform: rotateX(0deg);
-    filter: brightness(1);
+  }
+}
+
+@keyframes triFoldShadeClear {
+  0% {
+    opacity: 0.22;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes postmarkLand {
+  0% {
+    opacity: 0;
+    transform: rotate(-19deg) scale(1.22);
+  }
+  65% {
+    opacity: 1;
+    transform: rotate(-11.5deg) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-13deg) scale(1);
   }
 }
 
@@ -3856,13 +4224,13 @@ html[data-theme="dark"] .deskEnvGift[data-pending="true"] {
   border-radius: 14px 14px 0 0;
   overflow: hidden;
   transform-origin: bottom center;
-  animation: triFoldTopOpen 360ms cubic-bezier(0.2, 1.14, 0.34, 1) both;
+  animation: triFoldTopOpen 340ms cubic-bezier(0.2, 1.14, 0.34, 1) both;
 }
 
 .letterFoldMid {
   padding: 12px 24px 12px;
   transform-origin: top center;
-  animation: triFoldMidOpen 430ms cubic-bezier(0.2, 1.12, 0.34, 1) 70ms both;
+  animation: triFoldMidOpen 400ms cubic-bezier(0.2, 1.12, 0.34, 1) 65ms both;
 }
 
 .letterFoldBot {
@@ -3870,7 +4238,26 @@ html[data-theme="dark"] .deskEnvGift[data-pending="true"] {
   border-bottom: 1px solid #d5c2a0;
   border-radius: 0 0 14px 14px;
   transform-origin: top center;
-  animation: triFoldBotOpen 470ms cubic-bezier(0.2, 1.12, 0.34, 1) 140ms both;
+  animation: triFoldBotOpen 440ms cubic-bezier(0.2, 1.12, 0.34, 1) 130ms both;
+}
+
+.letterFoldMid::after,
+.letterFoldBot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(64, 46, 26, 0.45) 0%, rgba(64, 46, 26, 0.14) 100%);
+  opacity: 0;
+}
+
+.letterFoldMid::after {
+  animation: triFoldShadeClear 380ms ease-out 65ms both;
+}
+
+.letterFoldBot::after {
+  border-radius: 0 0 14px 14px;
+  animation: triFoldShadeClear 420ms ease-out 130ms both;
 }
 
 .letterCreaseLine {
@@ -3964,6 +4351,7 @@ html[data-theme="dark"] .deskEnvGift[data-pending="true"] {
   justify-content: center;
   transform: rotate(-13deg);
   pointer-events: none;
+  animation: postmarkLand 280ms cubic-bezier(0.22, 1.28, 0.36, 1) 200ms both;
 }
 
 .postmarkTop {
@@ -4158,10 +4546,35 @@ html[data-theme="dark"] .deskEnvGift[data-pending="true"] {
   cursor: grabbing;
 }
 
+.swipeVoucher[data-ready="true"] .swipeVoucherKnob {
+  scale: 1.07;
+  background: #c84b38;
+}
+
 .swipeVoucher[data-tearing="true"] {
   transform-origin: 14% 0%;
   pointer-events: none;
-  animation: voucherTearDetach 320ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+  animation: voucherTearDetach 300ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+}
+
+@keyframes voucherSparkFly {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.35) rotate(0deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--vx, 0px), var(--vy, -20px), 0) scale(1) rotate(var(--vrot, 24deg));
+  }
+}
+
+.voucherClaimedWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
 }
 
 .voucherClaimedStamp {
@@ -4175,7 +4588,44 @@ html[data-theme="dark"] .deskEnvGift[data-pending="true"] {
   color: #2f6548;
   font-size: 12px;
   font-weight: 650;
-  animation: stampPressIn 280ms cubic-bezier(0.2, 1.3, 0.36, 1) both;
+}
+
+.voucherClaimedStamp[data-fresh="true"] {
+  animation: stampPressIn 320ms cubic-bezier(0.2, 1.32, 0.36, 1) both;
+}
+
+.voucherBurstLayer {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.voucherBurstFleck {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 1.5px;
+  will-change: transform, opacity;
+  animation: voucherSparkFly 640ms cubic-bezier(0.16, 1, 0.3, 1) var(--vdelay, 0ms) both;
+}
+
+.voucherBurstFleck[data-tone="gold"] {
+  background: linear-gradient(135deg, #fef08a, #d97706);
+}
+
+.voucherBurstFleck[data-tone="mark"] {
+  background: #c84b38;
+  border-radius: 50%;
+}
+
+.voucherBurstFleck[data-tone="sage"] {
+  background: #3d7a5a;
 }
 
 .deskReaderEmpty {
@@ -4498,29 +4948,51 @@ html[data-theme="dark"] .deskEnvGift[data-pending="true"] {
 @media (prefers-reduced-motion: reduce) {
   .checkinWrap,
   .sceneRockerFace,
+  .sandboxPopover,
+  .exchangePopover,
+  .ledgerItem,
+  .ledgerDeltaChip,
   .odoStrip,
   .cameraWorld,
   .breathOrb > span,
   .curioSurface,
   .miniBookCover,
+  .miniBookFlyleaf,
+  .miniBookRibbon,
   .miniEnvBack,
   .miniEnvFront,
   .miniEnvWaxSeal,
+  .miniEnvWaxSeal::after,
+  .teaCameo,
+  .blueprintChip,
+  .bookBackdrop,
+  .deskBackdrop,
   .bookHardcover,
+  .bookRibbon,
   .bookTurningLeaf,
   .bookTurnCastShadow,
   .bookPlanRing,
   .bookSpecimenBody,
+  .bookUnownedPage,
   .atelierSheet,
   .atelierSpecimen,
+  .trayThumbSvg,
+  .surfaceSwatch,
   .correspondenceDesk,
   .deskBellWrap,
   .deskPlanRing,
+  .deskLedgerCollapse,
+  .deskLedgerCollapseInner,
   .letterFoldTop,
   .letterFoldMid,
+  .letterFoldMid::after,
   .letterFoldBot,
+  .letterFoldBot::after,
+  .postcardPostmark,
   .swipeVoucher,
+  .swipeVoucherKnob,
   .voucherClaimedStamp,
+  .voucherBurstFleck,
   .swipeVoucherHint i {
     transition: none !important;
     animation: none !important;

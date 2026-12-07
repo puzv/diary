@@ -371,9 +371,13 @@ export function LeafTabsBar<T extends string>({
     if (fromBtn && toBtn && leaf) {
       const fromX = fromBtn.offsetLeft - 3;
       const toX = toBtn.offsetLeft - 3;
-      const fromW = fromBtn.offsetWidth;
-      const toW = toBtn.offsetWidth;
+      const fromW = Math.max(1, fromBtn.offsetWidth);
+      const toW = Math.max(1, toBtn.offsetWidth);
       const turn = nextIdx > activeIdx ? -180 : 180;
+      const startScaleX = fromW / toW;
+      const startTx = fromX - (toW - fromW) / 2;
+      const midTx = (startTx + toX) / 2;
+      const midScaleX = (startScaleX + 1) / 2;
 
       leaf.style.width = `${toW}px`;
       leaf.style.transform = `translateX(${toX}px)`;
@@ -383,23 +387,20 @@ export function LeafTabsBar<T extends string>({
         flipAnimRef.current = leaf.animate(
           [
             {
-              width: `${fromW}px`,
-              transform: `translateX(${fromX}px) rotateY(0deg)`,
-              filter: "brightness(1)",
+              transform: `translateX(${startTx}px) scaleX(${startScaleX.toFixed(4)}) rotateY(0deg)`,
+              opacity: 1,
             },
             {
-              width: `${(fromW + toW) / 2}px`,
-              transform: `translateX(${(fromX + toX) / 2}px) translateZ(12px) rotateY(${turn / 2}deg) scaleY(1.06)`,
-              filter: "brightness(0.86)",
+              transform: `translateX(${midTx}px) translateZ(12px) scaleX(${midScaleX.toFixed(4)}) rotateY(${turn / 2}deg) scaleY(1.06)`,
+              opacity: 0.86,
               offset: 0.5,
             },
             {
-              width: `${toW}px`,
-              transform: `translateX(${toX}px) rotateY(${turn}deg)`,
-              filter: "brightness(1)",
+              transform: `translateX(${toX}px) scaleX(1) rotateY(${turn}deg)`,
+              opacity: 1,
             },
           ],
-          { duration: 420, easing: "cubic-bezier(.45, .05, .25, 1)" },
+          { duration: 390, easing: "cubic-bezier(.42, .05, .24, 1)" },
         );
       }
     }
@@ -559,16 +560,21 @@ export function TideBondMeter({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ratio = maxed ? 1 : clamp(current / Math.max(1, target), 0, 1);
   const targetRef = useRef(ratio);
+  const wakeRef = useRef<(() => void) | null>(null);
   const stateRef = useRef({
     level: ratio,
     velocity: 0,
-    slosh: 0.022,
+    slosh: 0.03,
     phase: 0,
   });
 
   useEffect(() => {
+    const prevTarget = targetRef.current;
     targetRef.current = ratio;
-    stateRef.current.slosh = Math.min(0.09, stateRef.current.slosh + 0.032);
+    if (Math.abs(ratio - prevTarget) > 0.001) {
+      stateRef.current.slosh = Math.min(0.088, stateRef.current.slosh + 0.036);
+      wakeRef.current?.();
+    }
   }, [ratio]);
 
   useEffect(() => {
@@ -637,17 +643,16 @@ export function TideBondMeter({
       ctx.restore();
     }
 
-    function resize() {
-      if (!wrap || !canvas) return;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = wrap.clientWidth || 60;
-      height = wrap.clientHeight || 60;
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      draw();
+    function stopLoop() {
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
     }
 
     function tick(now: number) {
+      frame = 0;
+      if (document.hidden) return;
       const dt = Math.min(0.034, (now - last) / 1000 || 0.016);
       last = now;
       const s = stateRef.current;
@@ -664,20 +669,90 @@ export function TideBondMeter({
       const acc = 44 * (tgt - s.level) - 10.5 * s.velocity;
       s.velocity += acc * dt;
       s.level = clamp(s.level + s.velocity * dt, 0, 1);
-      s.slosh += (0.016 + Math.min(0.08, Math.abs(s.velocity) * 0.22) - s.slosh) * Math.min(1, dt * 3.2);
-      s.phase += dt * (2.1 + Math.abs(s.velocity) * 5.5);
+      const targetSlosh = Math.min(0.08, Math.abs(s.velocity) * 0.24);
+      s.slosh += (targetSlosh - s.slosh) * Math.min(1, dt * 2.6);
+      s.phase += dt * (2.2 + Math.abs(s.velocity) * 5.5);
+
+      const settled =
+        Math.abs(tgt - s.level) < 0.001 &&
+        Math.abs(s.velocity) < 0.003 &&
+        s.slosh < 0.005;
+
+      if (settled) {
+        s.level = tgt;
+        s.velocity = 0;
+        s.slosh = 0.006;
+        draw();
+        return;
+      }
+
       draw();
       frame = requestAnimationFrame(tick);
     }
 
+    function wake() {
+      if (document.hidden) return;
+      if (!isMotionEnabled()) {
+        const s = stateRef.current;
+        s.level = targetRef.current;
+        s.velocity = 0;
+        s.slosh = 0;
+        draw();
+        return;
+      }
+      if (!frame) {
+        last = performance.now();
+        frame = requestAnimationFrame(tick);
+      }
+    }
+
+    function resize() {
+      if (!wrap || !canvas) return;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = wrap.clientWidth || 60;
+      height = wrap.clientHeight || 60;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      draw();
+    }
+
+    wakeRef.current = wake;
     resize();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
     ro?.observe(wrap);
-    frame = requestAnimationFrame(tick);
+
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            draw();
+          })
+        : null;
+    mo?.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+
+    const onVisChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        draw();
+        const s = stateRef.current;
+        if (Math.abs(targetRef.current - s.level) >= 0.001 || s.slosh >= 0.007) {
+          wake();
+        }
+      }
+    };
+    document.addEventListener("visibilitychange", onVisChange);
+
+    wake();
 
     return () => {
-      cancelAnimationFrame(frame);
+      wakeRef.current = null;
+      stopLoop();
       ro?.disconnect();
+      mo?.disconnect();
+      document.removeEventListener("visibilitychange", onVisChange);
     };
   }, []);
 
@@ -786,6 +861,19 @@ export function PullCordSwitch({
 /* ============================================================================
    8. SWIPE TO TEAR GIFT VOUCHER (ui-moments Swipe to Confirm)
    ============================================================================ */
+const VOUCHER_BURST_FLECKS = [
+  { dx: -42, dy: -22, rot: -32, delay: 0, tone: "gold" },
+  { dx: -26, dy: -34, rot: 22, delay: 25, tone: "mark" },
+  { dx: -10, dy: -38, rot: -18, delay: 15, tone: "gold" },
+  { dx: 12, dy: -36, rot: 36, delay: 30, tone: "sage" },
+  { dx: 30, dy: -28, rot: -24, delay: 10, tone: "gold" },
+  { dx: 46, dy: -16, rot: 40, delay: 35, tone: "mark" },
+  { dx: -36, dy: 14, rot: 28, delay: 20, tone: "sage" },
+  { dx: 24, dy: 18, rot: -30, delay: 40, tone: "gold" },
+  { dx: 52, dy: 8, rot: 16, delay: 18, tone: "gold" },
+  { dx: -16, dy: -16, rot: -45, delay: 45, tone: "mark" },
+] as const;
+
 export function SwipeGiftVoucher({
   claimed,
   busy,
@@ -805,9 +893,42 @@ export function SwipeGiftVoucher({
   const trackRef = useRef<HTMLDivElement | null>(null);
   const springRef = useRef<SpringController | null>(null);
   const tearTimerRef = useRef<number | null>(null);
-  const dragRef = useRef<{ startX: number; baseX: number; lastX: number; lastT: number } | null>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    baseX: number;
+    lastX: number;
+    lastT: number;
+    axis: "undecided" | "x" | "y";
+  } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [thresholdReady, setThresholdReady] = useState(false);
   const [tearing, setTearing] = useState(false);
+  const [awaitingClaim, setAwaitingClaim] = useState(false);
+  const [freshClaim, setFreshClaim] = useState(false);
+  const [prevClaimed, setPrevClaimed] = useState(claimed);
+  const [prevBusy, setPrevBusy] = useState(busy);
+
+  if (claimed !== prevClaimed) {
+    setPrevClaimed(claimed);
+    if (claimed) {
+      setAwaitingClaim(false);
+      setTearing(false);
+      setThresholdReady(false);
+      if (!prevClaimed) {
+        setFreshClaim(true);
+      }
+    }
+  }
+
+  if (busy !== prevBusy) {
+    setPrevBusy(busy);
+    if (prevBusy && !busy && !claimed && awaitingClaim) {
+      setAwaitingClaim(false);
+      setThresholdReady(false);
+    }
+  }
 
   const getMaxX = () => {
     const w = trackRef.current?.offsetWidth ?? 240;
@@ -819,8 +940,9 @@ export function SwipeGiftVoucher({
       const track = trackRef.current;
       if (!track) return;
       const max = Math.max(80, track.offsetWidth - 44);
+      const p = clamp(x / max, 0, 1);
       track.style.setProperty("--swipe-x", `${x.toFixed(1)}px`);
-      track.style.setProperty("--swipe-p", clamp(x / max, 0, 1).toFixed(3));
+      track.style.setProperty("--swipe-p", p.toFixed(3));
     });
     springRef.current = spring;
     return () => {
@@ -831,83 +953,154 @@ export function SwipeGiftVoucher({
 
   useEffect(() => {
     if (claimed) {
-      const max = getMaxX();
-      springRef.current?.set([max]);
-    } else {
-      springRef.current?.set([0]);
+      springRef.current?.set([getMaxX()]);
+    } else if (!awaitingClaim && !tearing) {
+      springRef.current?.to([0]);
     }
-  }, [claimed]);
+  }, [awaitingClaim, claimed, tearing]);
+
+  useEffect(() => {
+    if (!freshClaim) return;
+    const timer = window.setTimeout(() => {
+      setFreshClaim(false);
+    }, isMotionEnabled() ? 820 : 0);
+    return () => window.clearTimeout(timer);
+  }, [freshClaim]);
 
   function triggerTearConfirm() {
-    if (tearing || busy) return;
+    if (tearing || busy || awaitingClaim) return;
+    setThresholdReady(true);
+    setAwaitingClaim(true);
     springRef.current?.to([getMaxX()]);
     if (!isMotionEnabled()) {
       onConfirm();
       return;
     }
     setTearing(true);
+    if (tearTimerRef.current) window.clearTimeout(tearTimerRef.current);
     tearTimerRef.current = window.setTimeout(() => {
       setTearing(false);
       onConfirm();
-    }, 320);
+    }, 300);
   }
 
   if (claimed) {
     return (
-      <div className={styles.voucherClaimedStamp} role="status">
-        <NookIcon name="check" size={14} />
-        <span>{cleanCopy(claimedLabel)}</span>
+      <div className={styles.voucherClaimedWrap}>
+        <div
+          className={styles.voucherClaimedStamp}
+          data-fresh={freshClaim ? "true" : "false"}
+          role="status"
+        >
+          <NookIcon name="check" size={14} />
+          <span>{cleanCopy(claimedLabel)}</span>
+        </div>
+        {freshClaim ? (
+          <div className={styles.voucherBurstLayer} aria-hidden="true">
+            {VOUCHER_BURST_FLECKS.map((f, idx) => (
+              <span
+                key={idx}
+                className={styles.voucherBurstFleck}
+                data-tone={f.tone}
+                style={
+                  {
+                    "--vx": `${f.dx}px`,
+                    "--vy": `${f.dy}px`,
+                    "--vrot": `${f.rot}deg`,
+                    "--vdelay": `${f.delay}ms`,
+                  } as React.CSSProperties
+                }
+              />
+            ))}
+          </div>
+        ) : null}
       </div>
     );
   }
+
+  const lockedAtEdge = awaitingClaim || busy;
 
   return (
     <div
       ref={trackRef}
       className={styles.swipeVoucher}
       data-dragging={dragging ? "true" : undefined}
+      data-ready={thresholdReady ? "true" : undefined}
       data-tearing={tearing ? "true" : undefined}
-      data-busy={busy ? "true" : undefined}
+      data-busy={lockedAtEdge ? "true" : undefined}
     >
       <span id={labelId} className={styles.swipeVoucherHint}>
-        <span>{busy ? cleanCopy(busyLabel) : `向右划开撕下 · ${cleanCopy(claimLabel)}`}</span>
-        <i style={{ "--n": 0 } as React.CSSProperties} aria-hidden="true" />
-        <i style={{ "--n": 1 } as React.CSSProperties} aria-hidden="true" />
-        <i style={{ "--n": 2 } as React.CSSProperties} aria-hidden="true" />
+        <span>
+          {lockedAtEdge ? cleanCopy(busyLabel) : `向右划开撕下 · ${cleanCopy(claimLabel)}`}
+        </span>
+        {!lockedAtEdge ? (
+          <>
+            <i style={{ "--n": 0 } as React.CSSProperties} aria-hidden="true" />
+            <i style={{ "--n": 1 } as React.CSSProperties} aria-hidden="true" />
+            <i style={{ "--n": 2 } as React.CSSProperties} aria-hidden="true" />
+          </>
+        ) : null}
       </span>
 
       <button
         type="button"
         className={styles.swipeVoucherKnob}
-        disabled={busy}
+        disabled={lockedAtEdge}
         aria-labelledby={labelId}
         onPointerDown={(e) => {
-          if (busy) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
+          if (lockedAtEdge) return;
           springRef.current?.stop();
           const cur = springRef.current?.value[0] ?? 0;
           dragRef.current = {
+            pointerId: e.pointerId,
             startX: e.clientX,
+            startY: e.clientY,
             baseX: cur,
             lastX: e.clientX,
             lastT: e.timeStamp,
+            axis: e.pointerType === "mouse" ? "x" : "undecided",
           };
-          setDragging(true);
+          if (e.pointerType === "mouse") {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            setDragging(true);
+          }
         }}
         onPointerMove={(e) => {
           const ds = dragRef.current;
-          if (!ds) return;
+          if (!ds || ds.pointerId !== e.pointerId) return;
+          const dx = e.clientX - ds.startX;
+          const dy = e.clientY - ds.startY;
+          if (ds.axis === "undecided") {
+            if (Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx)) {
+              ds.axis = "y";
+              dragRef.current = null;
+              return;
+            }
+            if (Math.abs(dx) > 5 && Math.abs(dx) >= Math.abs(dy)) {
+              ds.axis = "x";
+              e.currentTarget.setPointerCapture(e.pointerId);
+              setDragging(true);
+            } else {
+              return;
+            }
+          }
+          if (ds.axis !== "x") return;
           const max = getMaxX();
-          const raw = ds.baseX + (e.clientX - ds.startX);
+          const raw = ds.baseX + dx;
           ds.lastX = e.clientX;
           ds.lastT = e.timeStamp;
-          springRef.current?.set([rubberBand(raw, 0, max, 16)]);
+          const nextX = rubberBand(raw, 0, max, 16);
+          springRef.current?.set([nextX]);
+          setThresholdReady(nextX >= max * 0.84);
         }}
         onPointerUp={(e) => {
           const ds = dragRef.current;
           dragRef.current = null;
           setDragging(false);
-          if (!ds) return;
+          if (!ds || ds.axis !== "x") {
+            setThresholdReady(false);
+            return;
+          }
           const max = getMaxX();
           const cur = springRef.current?.value[0] ?? 0;
           const dt = Math.max(0.012, (e.timeStamp - ds.lastT) / 1000);
@@ -915,16 +1108,20 @@ export function SwipeGiftVoucher({
           if (cur >= max * 0.84 || (cur > max * 0.35 && vx > 420)) {
             triggerTearConfirm();
           } else {
+            setThresholdReady(false);
             springRef.current?.to([0], [vx * 0.3]);
           }
         }}
         onPointerCancel={() => {
           dragRef.current = null;
           setDragging(false);
-          springRef.current?.to([0]);
+          setThresholdReady(false);
+          if (!lockedAtEdge) {
+            springRef.current?.to([0]);
+          }
         }}
         onKeyDown={(e) => {
-          if ((e.key === "Enter" || e.key === " ") && !busy) {
+          if ((e.key === "Enter" || e.key === " ") && !lockedAtEdge) {
             e.preventDefault();
             triggerTearConfirm();
           }
