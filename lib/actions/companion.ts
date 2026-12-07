@@ -4,12 +4,14 @@ import { randomInt, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
 import { getCurrentSessionUser, requireUser } from "@/lib/auth";
+import { LETTER_TEMPLATES_COPY } from "@/lib/copy/hachimi";
 import { todayInDiaryZone } from "@/lib/entries";
 import {
   ALL_CAFE_RECIPES,
   CAFE_DAILY_ORDER_LIMIT,
   CAFE_EQUIP_META,
   CAFE_REGULARS,
+  CAT_PROMOTION_TIERS,
   type CafeEquipId,
   type CafeState,
   type CompanionLetter,
@@ -149,7 +151,8 @@ export async function convertStampToFishAction(requestId: string): Promise<Conve
       WHERE ("owner_id", "request_id") IN (
         SELECT "owner_id", "request_id"
         FROM "companion_op_keys"
-        WHERE "created_at" < CURRENT_TIMESTAMP - interval '7 days'
+        WHERE "owner_id" = ${user.id}::uuid
+          AND "created_at" < CURRENT_TIMESTAMP - interval '7 days'
         ORDER BY "created_at" ASC
         LIMIT 30
       )
@@ -420,7 +423,8 @@ export async function pullCatBoosterPackAction(
       WHERE ("owner_id", "request_id") IN (
         SELECT "owner_id", "request_id"
         FROM "companion_op_keys"
-        WHERE "created_at" < CURRENT_TIMESTAMP - interval '7 days'
+        WHERE "owner_id" = ${user.id}::uuid
+          AND "created_at" < CURRENT_TIMESTAMP - interval '7 days'
         ORDER BY "created_at" ASC
         LIMIT 30
       )
@@ -597,19 +601,6 @@ export async function pullCatBoosterPackAction(
     ok: false,
     message: `猫猫印章不足 ${STAMP_PACK_COST} 枚，还差 ${Math.max(1, STAMP_PACK_COST - currentStamps)} 🐾。`,
   };
-}
-
-export type EquipRoamingCatResult =
-  | { ok: true; roamingCatId: string }
-  | { ok: false; message: string };
-
-/**
- * Legacy helper kept for compatibility; delegates to `dispatchCompanionCatAction(catId, "study")`.
- */
-export async function equipRoamingCatAction(catId: string): Promise<EquipRoamingCatResult> {
-  const res = await dispatchCompanionCatAction(catId, "study");
-  if (!res.ok) return { ok: false, message: res.message };
-  return { ok: true, roamingCatId: res.studyCatIds[0] ?? catId };
 }
 
 /* ============================================================================
@@ -1084,6 +1075,10 @@ export async function promoteCatCardAction(
   }
 
   const today = todayInDiaryZone();
+  const [tierN, tierR, tierSR, tierSSR, tierUR, tierWax] = CAT_PROMOTION_TIERS;
+  const promoTitleTemplate = LETTER_TEMPLATES_COPY.promotion.formatTitle("__TIER_LABEL__");
+  const waxDateLabel = `${today} · ${LETTER_TEMPLATES_COPY.waxSeal.locationSuffix}`;
+  const promoDateLabel = `${today} · ${LETTER_TEMPLATES_COPY.promotion.locationSuffix}`;
 
   const [row] = await getPrisma().$queryRaw<PromoteCatRow[]>`
     WITH existing_op AS (
@@ -1101,19 +1096,19 @@ export async function promoteCatCardAction(
         p."fish",
         p."letters",
         CASE
-          WHEN c."rarity" = 'N' THEN 40
-          WHEN c."rarity" = 'R' THEN 80
-          WHEN c."rarity" = 'SR' THEN 140
-          WHEN c."rarity" = 'SSR' THEN 220
-          WHEN c."rarity" = 'UR' AND NOT c."has_wax_seal" THEN 300
+          WHEN c."rarity" = 'N' THEN ${tierN.nextBond}
+          WHEN c."rarity" = 'R' THEN ${tierR.nextBond}
+          WHEN c."rarity" = 'SR' THEN ${tierSR.nextBond}
+          WHEN c."rarity" = 'SSR' THEN ${tierSSR.nextBond}
+          WHEN c."rarity" = 'UR' AND NOT c."has_wax_seal" THEN ${tierUR.nextBond}
           ELSE 0
         END AS "req_bond",
         CASE
-          WHEN c."rarity" = 'N' THEN 30
-          WHEN c."rarity" = 'R' THEN 60
-          WHEN c."rarity" = 'SR' THEN 100
-          WHEN c."rarity" = 'SSR' THEN 150
-          WHEN c."rarity" = 'UR' AND NOT c."has_wax_seal" THEN 180
+          WHEN c."rarity" = 'N' THEN ${tierN.nextFish}
+          WHEN c."rarity" = 'R' THEN ${tierR.nextFish}
+          WHEN c."rarity" = 'SR' THEN ${tierSR.nextFish}
+          WHEN c."rarity" = 'SSR' THEN ${tierSSR.nextFish}
+          WHEN c."rarity" = 'UR' AND NOT c."has_wax_seal" THEN ${tierUR.nextFish}
           ELSE 0
         END AS "req_fish",
         CASE
@@ -1132,11 +1127,11 @@ export async function promoteCatCardAction(
         END AS "next_craft",
         (c."rarity" = 'UR' AND NOT c."has_wax_seal") AS "next_wax_seal",
         CASE
-          WHEN c."rarity" = 'N' THEN 'R · 压纹'
-          WHEN c."rarity" = 'R' THEN 'SR · 烫银'
-          WHEN c."rarity" = 'SR' THEN 'SSR · 全息'
-          WHEN c."rarity" = 'SSR' THEN 'UR · 鎏金'
-          ELSE 'UR · 传世火漆'
+          WHEN c."rarity" = 'N' THEN ${tierR.label}
+          WHEN c."rarity" = 'R' THEN ${tierSR.label}
+          WHEN c."rarity" = 'SR' THEN ${tierSSR.label}
+          WHEN c."rarity" = 'SSR' THEN ${tierUR.label}
+          ELSE ${tierWax.label}
         END AS "next_label"
       FROM "companion_cats" c
       JOIN "companion_profiles" p ON p."owner_id" = c."owner_id"
@@ -1146,31 +1141,31 @@ export async function promoteCatCardAction(
         t."id",
         CASE
           WHEN t."next_wax_seal" THEN 'wax_seal_' || t."id"::text
-          ELSE 'promo_' || t."id"::text || '_' || t."next_rarity"
+          ELSE 'promo_' || t."id"::text || '_' || regexp_replace(t."next_label", '\s+', '', 'g')
         END AS "lid",
         CASE
           WHEN t."next_wax_seal" THEN jsonb_build_object(
             'id', 'wax_seal_' || t."id"::text,
             'kind', 'wax_seal',
-            'tag', 'UR 传世火漆信',
-            'title', '主银！窝变成鎏金卡还盖上火漆章啦！',
-            'body', E'最最喜欢滴主银：\n\n还记得偶刚拆出猫包时只是小小一张卡吗？靠着泥每天写日记、喂鱼饼、在书房里陪偶晒太阳，偶竟然一步步装裱晋升成了 24K 鎏金 UR，还盖上了暖红金边滴「🐾 知己火漆章」！\n\n以后不管多远滴日子，窝都会亮闪闪地陪在泥手边哦！',
+            'tag', ${LETTER_TEMPLATES_COPY.waxSeal.tag},
+            'title', ${LETTER_TEMPLATES_COPY.waxSeal.title},
+            'body', ${LETTER_TEMPLATES_COPY.waxSeal.body},
             'fromCatId', t."id"::text,
             'fromCatName', t."name",
-            'date', ${today} || ' · 匠人装裱台',
+            'date', ${waxDateLabel},
             'unread', true,
             'giftFish', 25,
             'giftClaimed', false
           )
           ELSE jsonb_build_object(
-            'id', 'promo_' || t."id"::text || '_' || t."next_rarity",
+            'id', 'promo_' || t."id"::text || '_' || regexp_replace(t."next_label", '\s+', '', 'g'),
             'kind', 'promotion',
-            'tag', '装裱升阶信',
-            'title', '主银快看！窝晋升成「' || t."next_label" || '」啦！',
-            'body', E'亲爱滴主银：\n\n刚刚在装裱台转了一圈，偶滴卡面变得更漂亮更闪亮啦！\n谢谢泥一直记得给窝喂小鱼饼、写日记陪偶长大。下一次去街角吧台当班，偶一定帮泥多攒好多小鱼干回来~',
+            'tag', ${LETTER_TEMPLATES_COPY.promotion.tag},
+            'title', replace(${promoTitleTemplate}, '__TIER_LABEL__', t."next_label"),
+            'body', ${LETTER_TEMPLATES_COPY.promotion.body},
             'fromCatId', t."id"::text,
             'fromCatName', t."name",
-            'date', ${today} || ' · 匠人装裱台',
+            'date', ${promoDateLabel},
             'unread', true,
             'giftFish', 10,
             'giftClaimed', false
@@ -1558,6 +1553,8 @@ export async function serveCafeRegularAction(
   const fallbackReply = `“谢谢小猫！虽然和本来想的有点不一样，但这杯${recipe.name}也很暖心~”`;
   const reqTemplatesJson = JSON.stringify(recipe.reqTemplates);
   const isUniversalDual = Boolean(recipe.universalDual);
+  const cafeMilestoneBodyTemplate = LETTER_TEMPLATES_COPY.cafeMilestone.formatBody("__CAT_NAME__");
+  const cafeMilestoneDateLabel = `${today} · ${LETTER_TEMPLATES_COPY.cafeMilestone.locationSuffix}`;
 
   const [row] = await getPrisma().$queryRaw<ServeRegularRow[]>`
     WITH existing_op AS (
@@ -1649,12 +1646,12 @@ export async function serveCafeRegularAction(
         jsonb_build_object(
           'id', 'cafe_guest_milestone_3',
           'kind', 'cafe_guest',
-          'tag', '熟客留念信',
-          'title', '街角猫咖迎来第 3 位满意熟客啦！',
-          'body', E'致贴心滴猫咖店长：\n\n这几天在街角小店喝到「' || rc."lead_name" || E'」端来滴特调，真的被狠狠治愈到啦！\n虽然小猫写字总爱按出几个错别字，但奶泡拉花和点心温度都刚刚好。\n\n留下一小袋小鱼干放在玻璃罐旁，祝书房和猫咖每天都暖洋洋滴~',
+          'tag', ${LETTER_TEMPLATES_COPY.cafeMilestone.tag},
+          'title', ${LETTER_TEMPLATES_COPY.cafeMilestone.title},
+          'body', replace(${cafeMilestoneBodyTemplate}, '__CAT_NAME__', rc."lead_name"),
           'fromCatId', '',
           'fromCatName', rc."lead_name",
-          'date', ${today} || ' · 街角猫咖',
+          'date', ${cafeMilestoneDateLabel},
           'unread', true,
           'giftFish', 12,
           'giftClaimed', false

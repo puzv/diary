@@ -98,9 +98,7 @@ export function EntryForm(props: EntryFormProps) {
 
 function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggestedTags = [], editor }: EntryFormProps & { editor: EditorDraft }) {
   const router = useRouter();
-  const desktopWidth = useDesktopWidth();
-  const minimal = true;
-  const isDesktop = desktopWidth;
+  const isDesktop = useDesktopWidth();
   const isEdit = mode === "edit";
   const current = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
   const { date, body, title, mood, tags } = current.fields;
@@ -108,7 +106,7 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
   const [checklistDrawerOpen, setChecklistDrawerOpen] = useState(() => splitBodyAndChecklist(body).items.length > 0);
   const showChecklist = checklistDrawerOpen || checklistItems.length > 0;
   const parsedTags = parseTagsInput(tags);
-  const season = (isDesktop || minimal) && !isEdit ? currentSolarTerm(date) : null;
+  const season = !isEdit ? currentSolarTerm(date) : null;
   const seasonPrompt = season && season.date === date ? season.prompt : undefined;
   // Compare calendar dates at UTC midnight, not local instants that can straddle DST.
   const seasonNote = season && season.date !== date
@@ -186,8 +184,7 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
       const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
       if (!(link instanceof HTMLAnchorElement) || link.origin !== location.origin ||
         link.pathname.startsWith("//") || link.hasAttribute("download")) return;
-      const activeEdition = document.documentElement.dataset.edition;
-      const desktop = isDesktopWidth() && activeEdition === "minimal";
+      const desktop = isDesktopWidth();
       if (desktop) {
         if ((link.target && link.target.toLowerCase() !== "_self") ||
           (link.pathname === location.pathname && link.search === location.search)) return;
@@ -280,19 +277,19 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
   const textDisabled = unavailable || (pending && !readOnly);
   const fieldErrors = state.fieldErrors ?? {};
   const dateHintId = fieldErrors.date ? "entry-date-error" : "entry-date-hint";
-  const draftStatus = (isDesktop || minimal ? draftLabels[current.status] : undefined) ?? current.message;
+  const draftStatus = draftLabels[current.status] ?? current.message;
   const submitLabel = pending
     ? "正在保存…"
     : isEdit
       ? "保存修改"
-      : minimal ? "保存" : "保存这篇";
-  const cancelHref = minimal && isEdit && entry ? `/entries/${entry.id}` : "/timeline";
+      : "保存";
+  const cancelHref = isEdit && entry ? `/entries/${entry.id}` : "/timeline";
   const characterCount = (
     <span className="character-count" aria-hidden="true">
       {body.length} / 50000
     </span>
   );
-  const savedTime = (isDesktop || minimal) && current.status === "saved" && current.savedAt !== null && (
+  const savedTime = current.status === "saved" && current.savedAt !== null && (
     <DraftSavedTime key={current.savedAt} savedAt={current.savedAt} />
   );
   const draftActions = (
@@ -338,7 +335,7 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
 
       <div className="form-row">
         <div className="field">
-          <label className={minimal ? "sr-only" : "field-label"} htmlFor="entry-date">
+          <label className="sr-only" htmlFor="entry-date">
             日期
           </label>
           <DiaryDatePicker
@@ -355,13 +352,12 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
               {fieldErrors.date}
             </p>
           ) : (
-            <p className={minimal ? "sr-only" : "field-hint"} id="entry-date-hint">
+            <p className="sr-only" id="entry-date-hint">
               默认是此刻设备上的今天。
             </p>
           )}
-          {!minimal && seasonNote && <p className={styles.seasonHint} id="entry-season-hint">{seasonNote}</p>}
         </div>
-        {minimal && seasonNote && <p data-minimal-season id="entry-season-hint">{seasonNote}</p>}
+        {seasonNote && <p data-minimal-season id="entry-season-hint">{seasonNote}</p>}
 
         <MoodPicker value={mood} disabled={disabled} error={fieldErrors.mood}
           onChange={value => editor.change("mood", value)} />
@@ -492,14 +488,14 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
       )}
 
       <div className="field">
-        <label className={minimal ? "sr-only" : "field-label"} htmlFor="entry-title">
+        <label className="sr-only" htmlFor="entry-title">
           标题 <span aria-hidden="true">（可选）</span>
         </label>
         <Input
           id="entry-title"
           name="title"
           type="text"
-          placeholder={minimal ? "无题" : isEdit ? undefined : "为今天题名"}
+          placeholder="无题"
           maxLength={200}
           value={title}
           disabled={textDisabled}
@@ -515,7 +511,7 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
             {fieldErrors.title}
           </p>
         ) : (
-          <p className={minimal ? "sr-only" : "field-hint"} id="entry-title-hint">
+          <p className="sr-only" id="entry-title-hint">
             标题留空时，以正文第一行为题。
           </p>
         )}
@@ -557,81 +553,44 @@ function PaperEditor({ mode, action, entry, ownerId, initialPhotos = [], suggest
         </p>
       ) : null}
 
-      <div className={styles.saveBar} data-minimal-save-bar={minimal ? "" : undefined}>
-        {minimal && (
-          <div data-minimal-save-meta>
-            <div data-minimal-draft-slip>
-              <span role="status" aria-live="polite" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                {(current.status === "saving" || current.status === "loading" || uploading) && <PaperFoldLoader size={12} />}
-                <span key={draftStatus} data-minimal-draft-label>{draftStatus}{savedTime}</span>
-              </span>
-              {draftActions}
-            </div>
-            {characterCount}
+      <div className={styles.saveBar} data-minimal-save-bar="">
+        <div data-minimal-save-meta>
+          <div data-minimal-draft-slip>
+            <span role="status" aria-live="polite" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              {(current.status === "saving" || current.status === "loading" || uploading) && <PaperFoldLoader size={12} />}
+              <span key={draftStatus} data-minimal-draft-label>{draftStatus}{savedTime}</span>
+            </span>
+            {draftActions}
           </div>
-        )}
-        <div className="form-actions">
-          {minimal ? (
-            <>
-              <Link
-                href={cancelHref}
-                prefetch={true}
-                transitionTypes={cancelHref === "/timeline" ? ["return-journal"] : undefined}
-                className="text-link entry-cancel-link"
-              >
-                取消
-              </Link>
-              <PaperPlaneSubmitButton
-                pending={pending}
-                disabled={disabled}
-                label={submitLabel}
-              />
-            </>
-          ) : (
-            <>
-              <PaperPlaneSubmitButton
-                pending={pending}
-                disabled={disabled}
-                label={submitLabel}
-              />
-              <Link
-                href={cancelHref}
-                prefetch={true}
-                transitionTypes={cancelHref === "/timeline" ? ["return-journal"] : undefined}
-                className="text-link entry-cancel-link"
-              >
-                返回目录
-              </Link>
-            </>
-          )}
+          {characterCount}
         </div>
-
-        {!minimal && (
-          <>
-            <div className={`field-hint ${styles.draftSlip}`}
-              role={isDesktop ? undefined : "status"} aria-live={isDesktop ? undefined : "polite"}>
-              {isDesktop ? <span role="status" aria-live="polite">{draftStatus}</span> : draftStatus}
-              {savedTime}
-              {draftActions}
-            </div>
-            <p className="form-footnote">
-              手动保存后，这些文字会收进日记。
-              {isEdit && entry ? ` 当前为第 ${entry.version} 版。` : ""}
-            </p>
-          </>
-        )}
+        <div className="form-actions">
+          <Link
+            href={cancelHref}
+            prefetch={true}
+            transitionTypes={cancelHref === "/timeline" ? ["return-journal"] : undefined}
+            className="text-link entry-cancel-link"
+          >
+            取消
+          </Link>
+          <PaperPlaneSubmitButton
+            pending={pending}
+            disabled={disabled}
+            label={submitLabel}
+          />
+        </div>
       </div>
 
-      <dialog ref={leaveDialog} className={styles.leaveDialog} data-minimal-leave-dialog={minimal ? "" : undefined}
+      <dialog ref={leaveDialog} data-minimal-leave-dialog=""
         aria-labelledby="entry-leave-title" aria-describedby="entry-leave-description"
         onCancel={event => { event.preventDefault(); closeLeaveDialog(); }}>
         <h2 id="entry-leave-title">要离开吗？</h2>
         <p id="entry-leave-description">未保存的修改会保留为草稿。如果暂时无法同步，可以在此标签页重新打开续写。</p>
-        <p className={styles.leaveFeedback} role="status" aria-live="polite">
+        <p role="status" aria-live="polite">
           {leavePhase === "saving" ? "正在保存草稿…" : leavePhase === "blocked"
             ? "草稿还没能保存，且这个标签页没有可用的暂存。请重试或继续写。" : ""}
         </p>
-        <div className={styles.leaveActions}>
+        <div>
           <button type="button" className="button-secondary" onClick={closeLeaveDialog}>继续写</button>
           <button type="button" className="button-primary" aria-disabled={leavePhase === "saving"}
             onClick={() => { void confirmLeave(); }}>

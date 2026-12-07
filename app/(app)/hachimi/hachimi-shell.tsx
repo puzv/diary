@@ -177,8 +177,6 @@ export function HachimiShell({
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
   }, []);
 
-  const noopBump = useCallback(() => {}, []);
-
   useEffect(() => {
     roomStateRef.current = roomState;
   }, [roomState]);
@@ -895,7 +893,9 @@ export function HachimiShell({
       if (target?.unread) {
         setLetters((prev) => prev.map((l) => (l.id === letterId ? { ...l, unread: false } : l)));
         if (!sandboxMode) {
-          void openCompanionLetterAction(letterId);
+          void openCompanionLetterAction(letterId).then((res) => {
+            if (res.ok) clearClientPrefetchCache();
+          });
         }
       }
     },
@@ -1218,7 +1218,6 @@ export function HachimiShell({
           unopenedPacks={unopenedPacks}
           sandboxMode={sandboxMode}
           onSwitchScene={handleSwitchScene}
-          onBump={noopBump}
           onOpenCompendium={() => setActiveModule("book")}
           onEnterSandbox={handleEnterSandbox}
           onExitSandbox={handleExitSandbox}
@@ -1512,11 +1511,10 @@ export function HachimiShell({
         />
       ) : null}
 
-      {/* 3D WebGL Volumetric Foil Pack Tear & Reveal Ceremony (Tear Mode Only) */}
+      {/* 3D WebGL Volumetric Foil Pack Tear & Reveal Ceremony */}
       {tearModal && liveTearCat ? (
         <GachaRevealModal
           key={tearModal.key}
-          mode="tear"
           cat={liveTearCat}
           isDuplicate={tearModal.isDuplicate}
           fishBonus={tearModal.fishBonus}

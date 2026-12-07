@@ -3,19 +3,12 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { createSpring, isMotionEnabled, type SpringController } from "@/components/moments/spring";
-import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import {
-  CAT_PROMOTION_TIERS,
   CAT_STYLE_META,
   type CatCraft,
   type OwnedCompanionCat,
-  canPromoteCat,
-  canRenameCat,
   getCatCraftDisplayLabel,
   getCatTemplate,
-  getCatTierIndex,
-  getCatTierMeta,
-  getNextPromotionSpec,
 } from "@/lib/nook-catalog";
 import { GachaCardArtPlanes } from "./gacha-card-art";
 import {
@@ -276,7 +269,6 @@ export function HoloCatCardView({
 }
 
 export type GachaRevealModalProps = {
-  mode: "tear" | "inspect";
   cat: OwnedCompanionCat;
   isDuplicate: boolean;
   fishBonus: number;
@@ -285,16 +277,6 @@ export type GachaRevealModalProps = {
   nextPullLabel: string;
   pullBusy?: boolean;
   equipBusy?: boolean;
-  /** Stage 3 unified inspect + on-demand promotion & rename props */
-  initialPromoteOpen?: boolean;
-  fish?: number;
-  catLocation?: "study" | "cafe" | "rest";
-  promoteBusy?: boolean;
-  renameBusy?: boolean;
-  onPromote?: (catId: string) => Promise<OwnedCompanionCat | null>;
-  onRename?: (catId: string, nextName: string) => Promise<boolean>;
-  onDispatchCafe?: (catId: string) => void;
-  onDispatchLocation?: (catId: string, target: "study" | "cafe_auto" | "rest") => void;
   onClose: () => void;
   onCollectAndClose: () => void;
   onEquip: (catId: string) => void;
@@ -302,7 +284,6 @@ export type GachaRevealModalProps = {
 };
 
 export function GachaRevealModal({
-  mode,
   cat,
   isDuplicate,
   fishBonus,
@@ -311,40 +292,16 @@ export function GachaRevealModal({
   nextPullLabel,
   pullBusy = false,
   equipBusy = false,
-  initialPromoteOpen = true,
-  fish = 0,
-  catLocation,
-  promoteBusy = false,
-  renameBusy = false,
-  onPromote,
-  onRename,
-  onDispatchCafe,
-  onDispatchLocation,
   onClose,
   onCollectAndClose,
   onEquip,
   onPullAnother,
 }: GachaRevealModalProps) {
-  const styleMeta = CAT_STYLE_META[cat.artStyle] ?? CAT_STYLE_META.journal;
-  const tierIdx = getCatTierIndex(cat.rarity, cat.hasWaxSeal);
-  const tierMeta = getCatTierMeta(cat);
-  const nextPromo = getNextPromotionSpec(cat);
-  const readyToPromote = canPromoteCat(cat, fish);
-  const renameUnlocked = canRenameCat(cat);
-  const craftLabel = getCatCraftDisplayLabel(cat.rarity, cat.craft, cat.hasWaxSeal);
-
   const [muted, setMuted] = useState<boolean>(() => readGachaMuted());
-  const [phase, setPhase] = useState<"tear" | "card">(mode === "tear" ? "tear" : "card");
+  const [phase, setPhase] = useState<"tear" | "card">("tear");
   const [detaching, setDetaching] = useState(false);
-  const [cardFace, setCardFace] = useState<"back" | "front">(mode === "tear" ? "back" : "front");
+  const [cardFace, setCardFace] = useState<"back" | "front">("back");
   const [flipFlash, setFlipFlash] = useState(false);
-  const [promoCeremony, setPromoCeremony] = useState<PromoCeremonyKind>("none");
-  const [promoteOpen, setPromoteOpen] = useState(mode === "inspect" && initialPromoteOpen);
-  const [flippingPromo, setFlippingPromo] = useState(false);
-  const [renameDraft, setRenameDraft] = useState<string | null>(null);
-  const effectiveRenameDraft = renameDraft ?? cat.name;
-  const flashTimerRef = useRef<number | null>(null);
-  const ceremonyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -353,8 +310,6 @@ export function GachaRevealModal({
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
-      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
-      if (ceremonyTimerRef.current) window.clearTimeout(ceremonyTimerRef.current);
     };
   }, [onClose]);
 
@@ -367,53 +322,11 @@ export function GachaRevealModal({
   }
 
   function handleFlipToFront() {
-    if (cardFace === "front" || flippingPromo) return;
+    if (cardFace === "front") return;
     unlockGachaAudio(muted);
     setCardFace("front");
     setFlipFlash(true);
     playCardFlipChime(cat.craft, muted);
-  }
-
-  async function handleRunPromotion() {
-    if (!onPromote || !readyToPromote || promoteBusy || flippingPromo) return;
-    unlockGachaAudio(muted);
-    const prevWaxSeal = cat.hasWaxSeal;
-    setFlippingPromo(true);
-    setFlipFlash(false);
-    setPromoCeremony("none");
-    if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
-    if (ceremonyTimerRef.current) window.clearTimeout(ceremonyTimerRef.current);
-    setCardFace("back");
-
-    const minDelay = new Promise<void>((resolve) => {
-      window.setTimeout(resolve, isMotionEnabled() ? 340 : 0);
-    });
-    const [updated] = await Promise.all([onPromote(cat.id), minDelay]);
-
-    setCardFace("front");
-    if (updated) {
-      playCardFlipChime(updated.craft, muted);
-      if (isMotionEnabled()) {
-        setFlipFlash(true);
-        const ceremony: PromoCeremonyKind =
-          !prevWaxSeal && updated.hasWaxSeal ? "wax-seal" : "tier-up";
-        setPromoCeremony(ceremony);
-        flashTimerRef.current = window.setTimeout(() => setFlipFlash(false), 880);
-        ceremonyTimerRef.current = window.setTimeout(() => setPromoCeremony("none"), 960);
-      }
-    }
-    setFlippingPromo(false);
-  }
-
-  async function handleSaveRename(e: React.FormEvent) {
-    e.preventDefault();
-    if (!onRename || !renameUnlocked || renameBusy) return;
-    const trimmed = effectiveRenameDraft.trim();
-    if (!trimmed || trimmed === cat.name) return;
-    const ok = await onRename(cat.id, trimmed);
-    if (ok) {
-      setRenameDraft(null);
-    }
   }
 
   const hintText =
@@ -421,35 +334,11 @@ export function GachaRevealModal({
       ? detaching
         ? "封口已拆开，小猫正在探头…"
         : "沿顶部虚线向右划开猫包 · 拖动袋身可翻转查看"
-      : flippingPromo
-        ? "匠人装裱升阶中，即将揭晓全新卡面 ✨"
-        : cardFace === "back"
-          ? "轻点猫卡翻面，看看今天结缘了哪只小猫 ✨"
-          : cat.hasWaxSeal
-            ? "传世满阶 · 24K 鎏金浮雕与朱砂金边知己火漆章"
-            : FRONT_CRAFT_HINTS[cat.craft] ?? FRONT_CRAFT_HINTS.paper;
-
-  const bondPct = Math.min(100, Math.round((cat.affection / Math.max(1, tierMeta.nextBond)) * 100));
-  const bondReady = nextPromo ? cat.affection >= nextPromo.current.nextBond : false;
-  const resolvedLocation: "study" | "cafe" | "rest" =
-    catLocation ?? (isEquipped ? "study" : "rest");
-  const inStudy = resolvedLocation === "study";
-  const inCafe = resolvedLocation === "cafe";
-  const inRest = resolvedLocation === "rest";
-  const binderCopy = HACHIMI_STUDY_UI_COPY.workbench.binder;
-
-  function handleSelectResidence(target: "study" | "cafe_auto" | "rest") {
-    if (equipBusy) return;
-    if (onDispatchLocation) {
-      onDispatchLocation(cat.id, target);
-      return;
-    }
-    if (target === "study") {
-      onEquip(cat.id);
-    } else if (target === "cafe_auto" && onDispatchCafe) {
-      onDispatchCafe(cat.id);
-    }
-  }
+      : cardFace === "back"
+        ? "轻点猫卡翻面，看看今天结缘了哪只小猫 ✨"
+        : cat.hasWaxSeal
+          ? "传世满阶 · 24K 鎏金浮雕与朱砂金边知己火漆章"
+          : FRONT_CRAFT_HINTS[cat.craft] ?? FRONT_CRAFT_HINTS.paper;
 
   return (
     <div
@@ -466,15 +355,6 @@ export function GachaRevealModal({
           <button type="button" className={styles.overlayChip} onClick={toggleMuted}>
             {muted ? "🔇 已静音" : "🔊 音效开"}
           </button>
-          {mode === "inspect" && onPromote ? (
-            <button
-              type="button"
-              className={styles.overlayChip}
-              onClick={() => setPromoteOpen((prev) => !prev)}
-            >
-              {promoteOpen ? "🃏 纯粹赏卡" : "📖 展开养成档案"}
-            </button>
-          ) : null}
         </div>
         <button type="button" className={styles.overlayChip} onClick={onClose}>
           ✕ 返回
@@ -501,228 +381,42 @@ export function GachaRevealModal({
             </div>
           ) : null}
 
-          <div className={styles.inspectLayout}>
-            <HoloCatCardView
-              cat={cat}
-              cardFace={cardFace}
-              flipFlash={flipFlash}
-              flippingPromo={flippingPromo}
-              promoCeremony={promoCeremony}
-              onFlipToFront={handleFlipToFront}
-            />
-
-            {/* Unified Companion Dossier Panel (Direct 2-Column in Inspect Mode) */}
-            {mode === "inspect" && promoteOpen && onPromote ? (
-              <aside className={styles.promoDrawer} aria-label="伴读档案、驻留调度与卡阶装裱">
-                <div className={styles.promoHead}>
-                  <div className={styles.promoHeadTitle}>
-                    <strong className={styles.promoTitle}>{cat.name} · 伴读档案</strong>
-                    <span className={styles.promoSubMeta}>
-                      {styleMeta.glyph} {styleMeta.label} · {craftLabel}
-                    </span>
-                  </div>
-                  <span className={styles.rarityPill} data-rarity={cat.rarity}>
-                    吧台小费 {tierMeta.tipMult.toFixed(2).replace(/\.00$/, ".0")}×
-                  </span>
-                </div>
-
-                {/* 3-Way Live Residence Switch (Study / Cafe / Rest) */}
-                <div className={styles.residenceSection}>
-                  <div className={styles.residenceHeader}>
-                    <span className={styles.residenceLabel}>当前驻留安排</span>
-                    <span className={styles.residenceHint}>
-                      {equipBusy ? "调度中…" : inStudy ? "书房陪伴攒好感" : inCafe ? "猫咖当班攒鱼干" : "休息中 · 不占空位"}
-                    </span>
-                  </div>
-                  <div className={styles.residenceSeg} role="group" aria-label="小猫驻留切换">
-                    <button
-                      type="button"
-                      className={styles.residenceOpt}
-                      data-active={inStudy ? "true" : "false"}
-                      data-loc="study"
-                      disabled={equipBusy || inStudy}
-                      onClick={() => handleSelectResidence("study")}
-                    >
-                      {binderCopy.locStudy}
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.residenceOpt}
-                      data-active={inCafe ? "true" : "false"}
-                      data-loc="cafe"
-                      disabled={equipBusy || inCafe}
-                      onClick={() => handleSelectResidence("cafe_auto")}
-                    >
-                      {binderCopy.locCafe}
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.residenceOpt}
-                      data-active={inRest ? "true" : "false"}
-                      data-loc="rest"
-                      disabled={equipBusy || inRest}
-                      onClick={() => handleSelectResidence("rest")}
-                    >
-                      {binderCopy.locRest}
-                    </button>
-                  </div>
-                </div>
-
-                <div className={styles.ladderStrip}>
-                  {CAT_PROMOTION_TIERS.map((node) => (
-                    <span
-                      key={node.idx}
-                      className={styles.ladderNode}
-                      data-done={tierIdx > node.idx ? "true" : "false"}
-                      data-cur={tierIdx === node.idx ? "true" : "false"}
-                    >
-                      {node.shortLabel}
-                    </span>
-                  ))}
-                </div>
-
-                <div className={styles.bondProgress}>
-                  <div className={styles.bondProgressMeta}>
-                    <span>{nextPromo ? "当前阶好感度" : "传世满阶羁绊"}</span>
-                    <span>
-                      {Math.min(tierMeta.nextBond, cat.affection)} / {tierMeta.nextBond} 💛
-                    </span>
-                  </div>
-                  <div className={styles.bondTrack}>
-                    <div className={styles.bondFill} style={{ width: `${bondPct}%` }} />
-                  </div>
-                  <div className={styles.bondHint}>
-                    好感来源：每日陪伴 +8 · 每日写日记 +15 · 书房喂鱼饼 +15~18（每日限 3 次 / 隔 4h）
-                  </div>
-                </div>
-
-                <div className={styles.promoActionBox}>
-                  {nextPromo ? (
-                    <>
-                      <div className={styles.promoNextTitle}>
-                        下一阶：{nextPromo.current.label} → {nextPromo.next.label}
-                      </div>
-                      <div className={styles.promoNextDesc}>
-                        {nextPromo.current.nextDesc}（猫咖小费升至 {nextPromo.next.tipMult}×）
-                      </div>
-                      <button
-                        type="button"
-                        className={styles.promoCta}
-                        disabled={!readyToPromote || promoteBusy || flippingPromo}
-                        onClick={() => {
-                          void handleRunPromotion();
-                        }}
-                      >
-                        {promoteBusy || flippingPromo
-                          ? "匠人装裱中…"
-                          : !bondReady
-                            ? `还差 ${nextPromo.current.nextBond - cat.affection} 💛 好感解锁装裱`
-                            : fish < nextPromo.current.nextFish
-                              ? `小鱼干不足（当前 ${fish} / 需 ${nextPromo.current.nextFish} 🐟）`
-                              : `✨ 举行匠人装裱晋升 (-${nextPromo.current.nextFish} 🐟)`}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <div className={styles.promoNextTitle}>
-                        🐾 已加冕传世知己（UR + 立体火漆章）
-                      </div>
-                      <div className={styles.promoNextDesc}>
-                        这只小猫已随你的陪伴完成全阶蜕变，永久佩戴朱砂金边知己火漆章与最高 2.2× 吧台小费倍率。
-                      </div>
-                      <button type="button" className={styles.promoCta} disabled>
-                        ✓ 已臻传世满阶
-                      </button>
-                    </>
-                  )}
-                </div>
-
-                {onRename ? (
-                  <form className={styles.renameBox} onSubmit={(e) => void handleSaveRename(e)}>
-                    <span className={styles.renameLabel}>
-                      {renameUnlocked
-                        ? "✏️ 专属昵称改名（1–10 字）"
-                        : "🔒 晋升至 R · 压纹后解锁专属昵称改名"}
-                    </span>
-                    <div className={styles.renameRow}>
-                      <input
-                        type="text"
-                        className={styles.renameInput}
-                        maxLength={10}
-                        disabled={!renameUnlocked || renameBusy}
-                        value={effectiveRenameDraft}
-                        onChange={(e) => setRenameDraft(e.target.value)}
-                        aria-label="小猫专属昵称"
-                      />
-                      <button
-                        type="submit"
-                        className={styles.renameBtn}
-                        disabled={
-                          !renameUnlocked ||
-                          renameBusy ||
-                          !effectiveRenameDraft.trim() ||
-                          effectiveRenameDraft.trim() === cat.name
-                        }
-                      >
-                        {renameBusy ? "保存中" : "改名"}
-                      </button>
-                    </div>
-                  </form>
-                ) : null}
-              </aside>
-            ) : null}
-          </div>
+          <HoloCatCardView
+            cat={cat}
+            cardFace={cardFace}
+            flipFlash={flipFlash}
+            onFlipToFront={handleFlipToFront}
+          />
 
           {cardFace === "front" ? (
             <div className={`${styles.revealActions} ${flipFlash ? styles.revealActionsDelay : ""}`}>
-              {mode === "tear" ? (
-                <>
-                  <button
-                    type="button"
-                    className={styles.revealPrimary}
-                    onClick={onCollectAndClose}
-                  >
-                    {inStudy ? "📥 收下猫猫 · 返回书房" : "📥 收纳进猫册"}
-                  </button>
-                  {!inStudy ? (
-                    <button
-                      type="button"
-                      className={styles.revealSecondary}
-                      disabled={equipBusy}
-                      onClick={() => onEquip(cat.id)}
-                    >
-                      {equipBusy ? "切换中…" : "🏡 换它进书房"}
-                    </button>
-                  ) : null}
-                  {canPullAnother ? (
-                    <button
-                      type="button"
-                      className={styles.revealSecondary}
-                      disabled={pullBusy}
-                      onClick={onPullAnother}
-                    >
-                      {pullBusy ? "准备猫包…" : nextPullLabel}
-                    </button>
-                  ) : null}
-                </>
-              ) : (
-                <>
-                  {!promoteOpen && onPromote ? (
-                    <button
-                      type="button"
-                      className={
-                        readyToPromote ? styles.revealPromoteReady : styles.revealSecondary
-                      }
-                      onClick={() => setPromoteOpen(true)}
-                    >
-                      {readyToPromote ? "✨ 可装裱晋升 · 展开档案" : "📖 展开调度与装裱档案"}
-                    </button>
-                  ) : null}
-                  <button type="button" className={styles.revealPrimary} onClick={onClose}>
-                    ✓ 收起猫卡
-                  </button>
-                </>
-              )}
+              <button
+                type="button"
+                className={styles.revealPrimary}
+                onClick={onCollectAndClose}
+              >
+                {isEquipped ? "📥 收下猫猫 · 返回书房" : "📥 收纳进猫册"}
+              </button>
+              {!isEquipped ? (
+                <button
+                  type="button"
+                  className={styles.revealSecondary}
+                  disabled={equipBusy}
+                  onClick={() => onEquip(cat.id)}
+                >
+                  {equipBusy ? "切换中…" : "🏡 换它进书房"}
+                </button>
+              ) : null}
+              {canPullAnother ? (
+                <button
+                  type="button"
+                  className={styles.revealSecondary}
+                  disabled={pullBusy}
+                  onClick={onPullAnother}
+                >
+                  {pullBusy ? "准备猫包…" : nextPullLabel}
+                </button>
+              ) : null}
             </div>
           ) : null}
         </div>

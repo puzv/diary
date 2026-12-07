@@ -3,40 +3,62 @@ import { entryTitle, formatDiaryDate, moodLabel, todayInDiaryZone } from "@/lib/
 import { getPrisma } from "@/lib/prisma";
 import { solarTermOn } from "@/lib/solar-terms";
 
+type ExportMarkdownRow = {
+  id: string;
+  isoDate: string;
+  title: string | null;
+  body: string;
+  mood: number | null;
+  tags: string[];
+  favorite: boolean;
+  photoCaptions: string[];
+};
+
 export async function GET() {
   const user = await getCurrentSessionUser();
   if (!user) {
     return new Response("Unauthorized", { status: 401 });
   }
 
-  const prisma = getPrisma();
-  const [entries, photos] = await Promise.all([
-    prisma.entry.findMany({
-      where: { ownerId: user.id, deletedAt: null },
-      orderBy: [{ entryDate: "desc" }, { createdAt: "desc" }],
-      select: {
-        id: true,
-        entryDate: true,
-        title: true,
-        body: true,
-        mood: true,
-        tags: true,
-        favorite: true,
-      },
-    }),
-    prisma.entryPhoto.findMany({
-      where: { ownerId: user.id },
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      select: { itemId: true, caption: true },
-    }),
-  ]);
-
-  const photosByEntry = new Map<string, string[]>();
-  for (const photo of photos) {
-    const list = photosByEntry.get(photo.itemId) ?? [];
-    list.push(photo.caption || "随手附图");
-    photosByEntry.set(photo.itemId, list);
-  }
+  const entries = await getPrisma().$queryRaw<ExportMarkdownRow[]>`
+    WITH active_entries AS (
+      SELECT
+        e.id,
+        to_char(e.entry_date, 'YYYY-MM-DD') AS "isoDate",
+        e.title,
+        e.body,
+        e.mood,
+        COALESCE(e.tags, '{}'::text[]) AS tags,
+        e.favorite,
+        e.created_at
+      FROM entries e
+      WHERE e.owner_id = ${user.id}::uuid AND e.deleted_at IS NULL
+    ),
+    photo_captions AS (
+      SELECT
+        p.item_id,
+        json_agg(
+          COALESCE(NULLIF(p.caption, ''), '随手附图')
+          ORDER BY p.sort_order ASC, p.created_at ASC
+        ) AS captions
+      FROM entry_photos p
+      JOIN active_entries ae ON ae.id = p.item_id
+      WHERE p.owner_id = ${user.id}::uuid
+      GROUP BY p.item_id
+    )
+    SELECT
+      ae.id,
+      ae."isoDate",
+      ae.title,
+      ae.body,
+      ae.mood,
+      ae.tags,
+      ae.favorite,
+      COALESCE(pc.captions, '[]'::json) AS "photoCaptions"
+    FROM active_entries ae
+    LEFT JOIN photo_captions pc ON pc.item_id = ae.id
+    ORDER BY ae."isoDate" DESC, ae.created_at DESC
+  `;
 
   const today = todayInDiaryZone();
   const lines: string[] = [
@@ -50,7 +72,7 @@ export async function GET() {
 
   let currentMonth = "";
   for (const entry of entries) {
-    const isoDate = entry.entryDate.toISOString().slice(0, 10);
+    const isoDate = entry.isoDate;
     const monthKey = isoDate.slice(0, 7);
     if (monthKey !== currentMonth) {
       currentMonth = monthKey;
@@ -74,9 +96,8 @@ export async function GET() {
     }
     lines.push(``, entry.body, ``);
 
-    const entryPhotos = photosByEntry.get(entry.id);
-    if (entryPhotos?.length) {
-      lines.push(`*附图（${entryPhotos.length} 张）：${entryPhotos.join("；")}*`, ``);
+    if (entry.photoCaptions.length > 0) {
+      lines.push(`*附图（${entry.photoCaptions.length} 张）：${entry.photoCaptions.join("；")}*`, ``);
     }
     lines.push(`---`, ``);
   }

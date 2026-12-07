@@ -8,7 +8,7 @@ import { SlidingTabs } from "@/components/moments/sliding-tabs";
 import { isMotionEnabled } from "@/components/moments/spring";
 import { RenderedProseWithChecklist } from "@/components/moments/stroke-checklist";
 import { useIntentPrefetch } from "@/lib/client-prefetch";
-import { formatDiaryDate, MOOD_OPTIONS, moodLabel } from "@/lib/entries";
+import { formatDiaryDate, MOOD_OPTIONS, moodLabel, todayInDiaryZone } from "@/lib/entries";
 import { solarTermOn } from "@/lib/solar-terms";
 import { recallMinimalJournal, searchJournal } from "./actions";
 import { emptySearch, recallOptions, type FoundEntry, type MemoryState, type SearchState } from "./revisit-types";
@@ -21,20 +21,20 @@ export function RevisitBackLink() {
   </Link>;
 }
 
-function EntryLink({ entry, minimal = false }: { entry: FoundEntry; minimal?: boolean }) {
+function EntryLink({ entry }: { entry: FoundEntry }) {
   const mood = moodLabel(entry.mood);
   const { linkPrefetchProps } = useIntentPrefetch();
   const href = `/entries/${entry.id}`;
   return (
-    <Link href={href} prefetch={false} {...linkPrefetchProps(href)} className={styles.entry} data-revisit-entry={minimal ? "" : undefined}>
-      <span className={styles.meta} data-revisit-date={minimal ? "" : undefined}>
+    <Link href={href} prefetch={false} {...linkPrefetchProps(href)} className={styles.entry} data-revisit-entry="">
+      <span className={styles.meta} data-revisit-date="">
         <time dateTime={entry.date}>{formatDiaryDate(entry.date)}</time>
         {mood && <span>{" · "}{mood}</span>}
       </span>
       <strong>{entry.title}</strong>
-      <span className={styles.excerpt} data-revisit-excerpt={minimal ? "" : undefined}>{entry.excerpt}</span>
-      <span className={styles.read} data-revisit-read={minimal ? "" : undefined} aria-hidden="true">
-        {minimal ? "阅读" : "阅读全文 →"}
+      <span className={styles.excerpt} data-revisit-excerpt="">{entry.excerpt}</span>
+      <span className={styles.read} data-revisit-read="" aria-hidden="true">
+        阅读
       </span>
     </Link>
   );
@@ -59,13 +59,11 @@ function PageTurn({ state, turn, action, pending }: {
 
 function SearchPane({
   owner,
-  minimal,
   availableTags,
   memoryPreview,
   initialSearch,
 }: {
   owner: string;
-  minimal: boolean;
   availableTags: string[];
   memoryPreview: MemoryState | null;
   initialSearch: SearchState;
@@ -95,8 +93,8 @@ function SearchPane({
       <form ref={formRef} action={action} className={styles.search}>
         <input ref={tagInputRef} type="hidden" name="tag" value={tag} />
         <button ref={clearRef} name="turn" value="clear" type="submit" hidden tabIndex={-1} aria-hidden="true" />
-        <label htmlFor="revisit-phrase" className={minimal ? "sr-only" : undefined}>关键词</label>
-        <div className={styles.queryLine} data-revisit-query={minimal ? "" : undefined}>
+        <label htmlFor="revisit-phrase" className="sr-only">关键词</label>
+        <div className={styles.queryLine} data-revisit-query="">
           <input id="revisit-phrase" ref={input} name="phrase" type="search" maxLength={120}
             value={phrase} onChange={event => setPhrase(event.target.value)}
             autoComplete="off" placeholder="搜索标题或正文" enterKeyHint="search" />
@@ -109,9 +107,9 @@ function SearchPane({
             ) : "查找"}
           </button>
         </div>
-        <fieldset className={styles.moods} data-revisit-filter={minimal ? "" : undefined}>
-          <legend className={minimal ? "sr-only" : undefined}>心情</legend>
-          <div className={styles.options} data-revisit-options={minimal ? "" : undefined}>
+        <fieldset className={styles.moods} data-revisit-filter="">
+          <legend className="sr-only">心情</legend>
+          <div className={styles.options} data-revisit-options="">
             {[{ value: "", label: "全部" }, ...MOOD_OPTIONS].map(option => (
               <label key={option.value}>
                 <input type="radio" name="mood" value={option.value}
@@ -154,13 +152,13 @@ function SearchPane({
       </form>
       {state.phase === "error" && <p className={styles.status} role="alert">{state.message}</p>}
       {state.phase === "results" && (
-        <section className={styles.results} aria-labelledby="revisit-found" data-revisit-results={minimal ? "" : undefined}>
+        <section className={styles.results} aria-labelledby="revisit-found" data-revisit-results="">
           <h2 id="revisit-found" ref={output} tabIndex={-1}>
             {state.entries.length ? `本页找到 ${state.entries.length} 篇` : state.message}
           </h2>
           {state.entries.length > 0 && (
-            <ol key={minimal ? JSON.stringify([state.phrase, state.mood, state.tag, state.entries.map(entry => entry.id)]) : undefined}>
-              {state.entries.map(entry => <li key={entry.id}><EntryLink entry={entry} minimal={minimal} /></li>)}
+            <ol key={JSON.stringify([state.phrase, state.mood, state.tag, state.entries.map(entry => entry.id)])}>
+              {state.entries.map(entry => <li key={entry.id}><EntryLink entry={entry} /></li>)}
             </ol>
           )}
           {(state.hasNewer || state.hasOlder) && (
@@ -185,10 +183,7 @@ function SearchPane({
 
 function setLocalDate(input: HTMLInputElement | null) {
   if (!input) return;
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  input.value = `${now.getFullYear()}-${month}-${day}`;
+  input.value = todayInDiaryZone();
 }
 
 function MinimalMemoryPane({ owner }: { owner: string }) {
@@ -345,7 +340,6 @@ export function RevisitDesk({
   memoryPreview?: MemoryState | null;
   initialSearch?: SearchState;
 }) {
-  const minimal = true;
   const [mode, setMode] = useState<"search" | "memory">("search");
   return (
     <div className={styles.sheet} data-revisit-sheet="">
@@ -366,7 +360,6 @@ export function RevisitDesk({
       <section id="revisit-search" hidden={mode !== "search"} aria-label="搜索">
         <SearchPane
           owner={owner}
-          minimal={minimal}
           availableTags={availableTags}
           memoryPreview={memoryPreview}
           initialSearch={initialSearch}

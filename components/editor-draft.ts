@@ -1,6 +1,6 @@
-import type { DraftFields, DraftView } from "@/lib/notebook-types";
-import type { saveDraftAction } from "@/lib/actions/drafts";
-import { clearEditorRecovery, pendingNewId, readPending, removePending, sameFields, writePending } from "./editor-recovery";
+import { todayInDiaryZone } from "../lib/entries.ts";
+import type { DraftFields, DraftResult, DraftView, SaveDraftInput } from "../lib/notebook-types.ts";
+import { clearEditorRecovery, pendingNewId, readPending, removePending, sameFields, writePending } from "./editor-recovery.ts";
 
 type Status = "loading" | "idle" | "pending" | "saving" | "saved" | "error" | "conflict" | "missing";
 type Options = {
@@ -35,8 +35,12 @@ export class EditorDraft {
   private inFlight: Promise<boolean> | null = null;
   private sending: DraftFields | null = null;
   private backedUp = false;
+  private options: Options;
+  private save: (input: SaveDraftInput) => Promise<DraftResult>;
 
-  constructor(private options: Options, private save: typeof saveDraftAction) {
+  constructor(options: Options, save: (input: SaveDraftInput) => Promise<DraftResult>) {
+    this.options = options;
+    this.save = save;
     const { draft, requestedId, entryId, baseVersion, initial } = options;
     this.state = {
       id: draft?.id ?? entryId ?? requestedId,
@@ -102,10 +106,7 @@ export class EditorDraft {
     }
     let fields = this.state.fields;
     if (!draft && !entryId) {
-      const now = new Date();
-      const month = String(now.getMonth() + 1).padStart(2, "0");
-      const day = String(now.getDate()).padStart(2, "0");
-      fields = { ...fields, date: `${now.getFullYear()}-${month}-${day}` };
+      fields = { ...fields, date: todayInDiaryZone() };
     }
     this.update({ fields, status: draft ? "saved" : "idle", message: draft ? "草稿已保存" : "修改会自动存为草稿" });
     return null;

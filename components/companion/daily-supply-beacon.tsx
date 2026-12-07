@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 
 import { claimDailySupplyAction } from "@/lib/actions/companion";
+import { clearClientPrefetchCache } from "@/lib/client-prefetch";
 
 const CHECKIN_CLAIMED_EVENT = "hachimi:checkin-claimed";
 
@@ -33,6 +34,7 @@ export function DailySupplyBeacon({ userId }: { userId: string }) {
           try {
             localStorage.setItem(seenKey, res.today);
             if (res.justClaimed) {
+              clearClientPrefetchCache();
               localStorage.setItem(unseenKey, res.today);
               window.dispatchEvent(new CustomEvent(CHECKIN_CLAIMED_EVENT, { detail: res.today }));
             }
