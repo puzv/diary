@@ -6,12 +6,17 @@ import { describe, it } from "node:test";
 import { EditorDraft } from "../components/editor-draft.ts";
 import {
   buildDevSandboxSnapshot,
+  simulateSandboxAdvanceCafeRegular,
+  simulateSandboxBuyEntry,
+  simulateSandboxClaimCafeJar,
   simulateSandboxClaimLetterGift,
   simulateSandboxDispatchCat,
   simulateSandboxFeedStudy,
   simulateSandboxPromoteCat,
   simulateSandboxPullPack,
+  simulateSandboxRenameCat,
   simulateSandboxServeCafe,
+  simulateSandboxUpgradeCafeEquip,
 } from "../app/(app)/hachimi/dev-sandbox.ts";
 import {
   clearEditorRecovery,
@@ -30,6 +35,7 @@ import {
 import { isRiggedCatTemplate, RIGGED_CAT_TEMPLATE_CODES } from "../components/companion/cat-rig-types.ts";
 import { composeBodyWithChecklist, splitBodyAndChecklist } from "../lib/checklist-body.ts";
 import { CAT_BINDER_COPY, NOOK_ITEM_COPY } from "../lib/copy/hachimi.ts";
+import { readEdition, readThemeMode } from "../lib/edition.ts";
 import {
   entryTitle,
   formatDiaryDate,
@@ -52,6 +58,7 @@ import {
   STUDY_DAILY_FEED_LIMIT,
   STUDY_FEED_COOLDOWN_MS,
   bankCafeTipJar,
+  boxesOverlap,
   buildCafeMilestoneLetter,
   buildCameraWorldCssTransform,
   buildPromotionLetter,
@@ -65,19 +72,19 @@ import {
   canPromoteCat,
   canRenameCat,
   cleanCopy,
-  computeCatDepthZ,
   computeCafeHourlyRate,
   computeCafeTipJar,
   computeRegularOrderReward,
   computeStudyCamera3D,
   findAutoSpot,
   findCatWalkPath,
-  floorToSvg,
   getCatCraftDisplayLabel,
+  getCatTemplate,
   getCatTierIndex,
-  getItemRenderTransform,
+  getCatTierMeta,
   getItemWorldPosition3D,
   getNextPromotionSpec,
+  getSignatureRecipeForTemplate,
   getStandeeExtrusionSliceOffsets,
   getStandeeExtrusionSpec,
   getStandeeProjectionMode,
@@ -91,21 +98,23 @@ import {
   normalizeCafeState,
   normalizeCompanionLetters,
   normalizeInventory,
+  normalizeOwnedCat,
   normalizeOwnedCats,
   normalizeRoomState,
   normalizeStudyCatIds,
   normalizeStudyFeedState,
+  pickNearestWalkableCatPoint,
   project3D,
   raycastStudyCeiling,
   raycastStudyFloor,
   raycastStudyWalls,
   rollCatCardTemplate,
   sanitizeCatNickname,
-  svgToFloor,
+  snapHalf,
   toRoamingCatSpec,
-  wallToWorld,
-  validatePlacementCandidate,
+  validatePlacement3D,
   validateRoomStateStructure,
+  wallToWorld,
 } from "../lib/nook-catalog.ts";
 import {
   digestSessionToken,
@@ -114,7 +123,8 @@ import {
   verifyPassword,
 } from "../lib/password-crypto.ts";
 import { matchesImageMagicBytes } from "../lib/photo-guard.ts";
-import { MAX_TAGS, normalizeTag, parseTagsInput } from "../lib/tags.ts";
+import { PRIVACY_LOCK_TIMEOUT_MS, parsePrivacyConfig } from "../lib/privacy-lock-config.ts";
+import { MAX_TAGS, normalizeTag, parseTagsInput, serializeTags } from "../lib/tags.ts";
 
 describe("photo magic bytes guard", () => {
   it("accepts valid JPEG, PNG, and WebP signatures", () => {
@@ -180,18 +190,18 @@ describe("tag normalization & parsing", () => {
   });
 });
 
-describe("nook oblique geometry & room validation", () => {
-  it("round-trips oblique floor <-> SVG coordinates accurately", () => {
-    for (const [u, v] of [
-      [0, 0],
-      [2.5, 1.5],
-      [5.5, 4.0],
-    ]) {
-      const svg = floorToSvg(u, v);
-      const back = svgToFloor(svg.x, svg.y);
-      assert.ok(Math.abs(back.u - u) < 1e-6);
-      assert.ok(Math.abs(back.v - v) < 1e-6);
-    }
+describe("nook 2.5D geometry, room validation & cat pathfinding", () => {
+  it("snaps to 0.5-tile increments and distinguishes touching edges from overlapping boxes", () => {
+    assert.equal(snapHalf(2.24), 2);
+    assert.equal(snapHalf(2.26), 2.5);
+    assert.equal(snapHalf(2.74), 2.5);
+    assert.equal(snapHalf(2.76), 3);
+
+    // Adjacent boxes sharing an edge must NOT overlap
+    assert.equal(boxesOverlap(0, 0, 2, 2, 2, 0, 2, 2), false);
+    assert.equal(boxesOverlap(0, 0, 2, 2, 0, 2, 2, 2), false);
+    // Genuine interior overlap must return true
+    assert.equal(boxesOverlap(0, 0, 2, 2, 1.5, 1.5, 2, 2), true);
   });
 
   it("validates default presets and rejects unowned or overlapping furniture", () => {
@@ -248,21 +258,32 @@ describe("nook oblique geometry & room validation", () => {
     assert.ok(bowl && (bowl.gx ?? 0) <= 7.0 && (bowl.gy ?? 0) <= 4.5);
   });
 
-  it("layers sleeping/standing cats above cat_cushion while keeping cushion in front of furniture behind it", () => {
+  it("sorts cat_cushion with positive depthBias behind a standing/sleeping cat while still in front of background furniture", () => {
+    const cam = computeStudyCamera3D({
+      stageW: 1440,
+      stageH: 840,
+      arranging: false,
+      desktopCuriosOpen: true,
+      isMobile: false,
+      yawDeg: 0,
+    });
     const placed = [
       { id: "r_chair", kind: "armchair" as const, layer: "floor" as const, flipX: false, gx: 1.5, gy: 1.0 },
       { id: "r_cushion", kind: "cat_cushion" as const, layer: "floor" as const, flipX: false, gx: 1.5, gy: 2.5 },
     ];
-    const chairPos = getItemRenderTransform(placed[0], placed);
-    const cushionPos = getItemRenderTransform(placed[1], placed);
+    const chairPos = getItemWorldPosition3D(placed[0], placed);
+    const cushionPos = getItemWorldPosition3D(placed[1], placed);
     assert.ok(chairPos && cushionPos);
-    assert.ok(cushionPos.z > chairPos.z, "cat_cushion must draw in front of armchair behind it");
+    const chairZ = Math.round(3000 - project3D(chairPos.world.x, chairPos.world.y, chairPos.world.z, cam).depth - chairPos.depthBias);
+    const cushionZ = Math.round(3000 - project3D(cushionPos.world.x, cushionPos.world.y, cushionPos.world.z, cam).depth - cushionPos.depthBias);
+    assert.ok(cushionZ > chairZ, "cat_cushion must draw in front of armchair behind it");
 
-    const catOnCushionZ = computeCatDepthZ(placed, 1.5 + 0.75, 2.5 + 0.72);
-    assert.ok(catOnCushionZ > cushionPos.z, "cat sleeping on cat_cushion must draw above the cushion");
+    const catWorld = gridFloorToWorld(1.5 + 0.75, 2.5 + 0.72, 11);
+    const catZ = Math.round(3000 - project3D(catWorld.x, catWorld.y, catWorld.z, cam).depth + 24);
+    assert.ok(catZ > cushionZ, "cat sleeping on cat_cushion must draw above the cushion");
   });
 
-  it("blocks solid furniture for cat pathfinding while keeping rugs and cat_cushion walkable", () => {
+  it("blocks solid furniture for cat pathfinding, picks nearest walkable fallback, and handles enclosed rooms safely", () => {
     const placed = [
       { id: "r_rug", kind: "rug_kilim" as const, layer: "rug" as const, flipX: false, gx: 1.0, gy: 1.0 },
       { id: "r_chair", kind: "armchair" as const, layer: "floor" as const, flipX: false, gx: 2.0, gy: 1.5 },
@@ -273,6 +294,10 @@ describe("nook oblique geometry & room validation", () => {
     assert.equal(isFloorPointBlockedForCat(placed, 1.0, 2.0), false);
     assert.equal(isFloorPointBlockedForCat(placed, 4.75, 3.22), false);
 
+    // Asking for a point inside armchair must snap out to the closest unblocked walkable grid point
+    const escaped = pickNearestWalkableCatPoint(placed, 2.5, 2.0);
+    assert.equal(isFloorPointBlockedForCat(placed, escaped.gx, escaped.gy), false);
+
     const path = findCatWalkPath(placed, 1.0, 2.0, 4.75, 3.22);
     assert.ok(path.length > 0);
     for (const wp of path) {
@@ -280,21 +305,116 @@ describe("nook oblique geometry & room validation", () => {
     }
     const last = path[path.length - 1];
     assert.ok(Math.abs(last.gx - 4.75) < 1e-6 && Math.abs(last.gy - 3.22) < 1e-6);
+
+    // Completely walling off the right half with solid floor items must gracefully fall back without crashing
+    const barrier = [
+      { id: "b1", kind: "bookcase" as const, layer: "floor" as const, flipX: false, gx: 3.5, gy: 0.0 },
+      { id: "b2", kind: "armchair" as const, layer: "floor" as const, flipX: false, gx: 3.5, gy: 1.0 },
+      { id: "b3", kind: "desk_oak" as const, layer: "floor" as const, flipX: false, gx: 3.5, gy: 2.5 },
+      { id: "b4", kind: "cat_tower" as const, layer: "floor" as const, flipX: false, gx: 3.5, gy: 4.0 },
+    ];
+    const unreachablePath = findCatWalkPath(barrier, 1.0, 2.0, 6.5, 2.0);
+    assert.equal(unreachablePath.length, 1);
+    assert.equal(unreachablePath[0]?.gx, 6.5);
+    assert.equal(unreachablePath[0]?.gy, 2.0);
   });
 
-  it("rejects floor placement collision and supports surface stacking on side_table", () => {
+  it("validates 2.5D drag placement across floor, rug, 3 walls, ceiling, surface slots, and self-drag ignoreId", () => {
+    const cam = computeStudyCamera3D({
+      stageW: 1440,
+      stageH: 840,
+      arranging: true,
+      desktopCuriosOpen: true,
+      isMobile: false,
+      yawDeg: 0,
+    });
     const placed = [
-      { id: "t1", kind: "side_table" as const, layer: "floor" as const, flipX: false, gx: 3, gy: 1 },
+      { id: "t1", kind: "side_table" as const, layer: "floor" as const, flipX: false, gx: 3.0, gy: 2.0 },
+      { id: "rug1", kind: "rug_kilim" as const, layer: "rug" as const, flipX: false, gx: 2.0, gy: 2.0 },
+      { id: "w_back", kind: "win_arch" as const, layer: "wall" as const, wallSide: "back" as const, flipX: false, col: 3.0, wallY: 148 },
+      { id: "c_pend", kind: "ceiling_pendant" as const, layer: "ceiling" as const, flipX: false, gx: 3.0, gy: 2.0 },
     ];
-    const tableCenter = floorToSvg(3.5, 1.5);
-    const collision = validatePlacementCandidate(placed, "armchair", tableCenter.x, tableCenter.y, null);
-    assert.equal(collision.ok, false);
 
-    // Stacking diary onto side_table top surface
-    const tableAnchor = floorToSvg(3.5, 1 + 0.72);
-    const stacked = validatePlacementCandidate(placed, "vermilion_diary", tableAnchor.x, tableAnchor.y - 26, null);
-    assert.equal(stacked.ok, true);
-    assert.equal(stacked.layer, "surface");
+    // 1. Floor collision against side_table rejects another floor item, but ignoreId allows moving self
+    const tableFloorPt = project3D(...Object.values(gridFloorToWorld(3.5, 2.5)) as [number, number, number], cam);
+    const floorHit = validatePlacement3D(placed, "armchair", tableFloorPt.sx, tableFloorPt.sy, cam, null);
+    assert.equal(floorHit.layer, "floor");
+    assert.equal(floorHit.ok, false);
+
+    const selfFloorHit = validatePlacement3D(placed, "side_table", tableFloorPt.sx, tableFloorPt.sy, cam, "t1");
+    assert.equal(selfFloorHit.layer, "floor");
+    assert.equal(selfFloorHit.ok, true);
+
+    // 2. Rug collision against existing rug_kilim rejects overlap
+    const rugPt = project3D(...Object.values(gridFloorToWorld(3.5, 3.0)) as [number, number, number], cam);
+    const rugHit = validatePlacement3D(placed, "rug_sage", rugPt.sx, rugPt.sy, cam, null);
+    assert.equal(rugHit.layer, "rug");
+    assert.equal(rugHit.ok, false);
+
+    // 3. Stackable item snaps onto side_table's elevated surface slot, and falls back to floor when slot is full
+    const tableWorld = getItemWorldPosition3D(placed[0], placed)!;
+    const tableSurfaceY = tableWorld.world.y + (NookCatalog.side_table.surfaceOffsetY ?? -28);
+    const slotPt = project3D(tableWorld.world.x, tableSurfaceY, tableWorld.world.z, cam);
+    const stackedHit = validatePlacement3D(placed, "vermilion_diary", slotPt.sx, slotPt.sy, cam, null);
+    assert.equal(stackedHit.layer, "surface");
+    assert.equal(stackedHit.ok, true);
+    if (stackedHit.layer === "surface") {
+      assert.equal(stackedHit.parentId, "t1");
+      assert.equal(stackedHit.slotIdx, 0);
+    }
+
+    const fullTable = [
+      ...placed,
+      { id: "d_taken", kind: "vermilion_diary" as const, layer: "surface" as const, flipX: false, parentId: "t1", slotIdx: 0 },
+    ];
+    const fullHit = validatePlacement3D(fullTable, "yarn_ball", slotPt.sx, slotPt.sy, cam, null);
+    assert.notEqual(fullHit.layer, "surface");
+
+    // 4. Wall collision on back wall rejects overlap, while left wall at same col succeeds
+    const backWallW = wallToWorld("back", 3.5, 148);
+    const backWallPt = project3D(backWallW.x, backWallW.y, backWallW.z, cam);
+    const wallCollision = validatePlacement3D(placed, "wall_note", backWallPt.sx, backWallPt.sy, cam, null);
+    assert.equal(wallCollision.layer, "wall");
+    assert.equal(wallCollision.ok, false);
+
+    const leftCam = computeStudyCamera3D({
+      stageW: 1440,
+      stageH: 840,
+      arranging: true,
+      desktopCuriosOpen: false,
+      isMobile: false,
+      yawDeg: -22,
+    });
+    const leftWallW = wallToWorld("left", 3.0, 148);
+    const leftWallPt = project3D(leftWallW.x, leftWallW.y, leftWallW.z, leftCam);
+    const leftWallOk = validatePlacement3D(placed, "wall_note", leftWallPt.sx, leftWallPt.sy, leftCam, null);
+    assert.equal(leftWallOk.layer, "wall");
+    assert.equal(leftWallOk.ok, true);
+    if (leftWallOk.layer === "wall") {
+      assert.equal(leftWallOk.wallSide, "left");
+    }
+
+    // 5. Ceiling collision when pitching camera upward
+    const ceilCam = computeStudyCamera3D({
+      stageW: 1440,
+      stageH: 840,
+      arranging: true,
+      desktopCuriosOpen: false,
+      isMobile: false,
+      yawDeg: 0,
+      pitchOffsetDeg: -21,
+    });
+    const ceilOverlapW = gridCeilingToWorld(3.5, 2.5);
+    const ceilOverlapPt = project3D(ceilOverlapW.x, ceilOverlapW.y, ceilOverlapW.z, ceilCam);
+    const ceilCollision = validatePlacement3D(placed, "ceiling_ivy", ceilOverlapPt.sx, ceilOverlapPt.sy, ceilCam, null);
+    assert.equal(ceilCollision.layer, "ceiling");
+    assert.equal(ceilCollision.ok, false);
+
+    const ceilFreeW = gridCeilingToWorld(1.5, 1.5);
+    const ceilFreePt = project3D(ceilFreeW.x, ceilFreeW.y, ceilFreeW.z, ceilCam);
+    const ceilFree = validatePlacement3D(placed, "ceiling_ivy", ceilFreePt.sx, ceilFreePt.sy, ceilCam, null);
+    assert.equal(ceilFree.layer, "ceiling");
+    assert.equal(ceilFree.ok, true);
   });
 });
 
@@ -1281,5 +1401,185 @@ describe("cleanCopy emoji stripping & Hachimi pure sandbox simulator", () => {
     assert.equal(css3d, `perspective(${rightCam.fov.toFixed(1)}px) ${card3d}`);
     const css3dSide = buildStandeeWorld3dCssTransform(rightCam, sampleWorld, 90);
     assert.ok(css3dSide.endsWith(" rotateY(90.00deg)"));
+  });
+
+  it("simulates sandbox cafe tip jar claim, equipment upgrades, regular cycling, shop buys & cat rename", () => {
+    const today = "2026-12-12";
+    const t0 = 1_765_500_000_000;
+    const snap = buildDevSandboxSnapshot(today, t0);
+
+    // 1. Claim tip jar resets bankedFish & jarUpdatedAtMs and adds fish
+    const claimRes = simulateSandboxClaimCafeJar({
+      fish: 100,
+      cats: snap.cats,
+      cafeState: snap.cafeState,
+      nowMs: t0 + 2 * 3_600_000,
+    });
+    assert.equal(claimRes.ok, true);
+    if (claimRes.ok) {
+      assert.ok(claimRes.fish > 100);
+      assert.equal(claimRes.cafeState.bankedFish, 0);
+      assert.equal(claimRes.cafeState.jarUpdatedAtMs, t0 + 2 * 3_600_000);
+    }
+
+    // Empty jar claim returns ok=false
+    const emptyClaim = simulateSandboxClaimCafeJar({
+      fish: 100,
+      cats: snap.cats,
+      cafeState: { ...snap.cafeState, bankedFish: 0, jarUpdatedAtMs: t0 },
+      nowMs: t0,
+    });
+    assert.equal(emptyClaim.ok, false);
+
+    // 2. Upgrade espresso Lv1 -> Lv2 -> Lv3, reject insufficient fish & Lv3 max
+    const poorUpgrade = simulateSandboxUpgradeCafeEquip({
+      equipId: "espresso",
+      fish: 10,
+      cats: snap.cats,
+      cafeState: snap.cafeState,
+      nowMs: t0,
+    });
+    assert.equal(poorUpgrade.ok, false);
+
+    const lv2 = simulateSandboxUpgradeCafeEquip({
+      equipId: "espresso",
+      fish: 300,
+      cats: snap.cats,
+      cafeState: snap.cafeState,
+      nowMs: t0 + 3_600_000,
+    });
+    assert.equal(lv2.ok, true);
+    if (!lv2.ok) throw new Error("expected espresso lv2 upgrade ok");
+    assert.equal(lv2.cafeState.equipLevels.espresso, 2);
+    assert.ok(lv2.cafeState.bankedFish > snap.cafeState.bankedFish);
+
+    const lv3 = simulateSandboxUpgradeCafeEquip({
+      equipId: "espresso",
+      fish: lv2.fish,
+      cats: snap.cats,
+      cafeState: lv2.cafeState,
+      nowMs: t0 + 3_600_000,
+    });
+    assert.equal(lv3.ok, true);
+    if (!lv3.ok) throw new Error("expected espresso lv3 upgrade ok");
+    assert.equal(lv3.cafeState.equipLevels.espresso, 3);
+
+    const lv4 = simulateSandboxUpgradeCafeEquip({
+      equipId: "espresso",
+      fish: 500,
+      cats: snap.cats,
+      cafeState: lv3.cafeState,
+      nowMs: t0 + 3_600_000,
+    });
+    assert.equal(lv4.ok, false);
+
+    // 3. Advance cafe regular cycles customerIdx and enforces daily 3-order cap
+    const adv = simulateSandboxAdvanceCafeRegular({
+      ...snap.cafeState,
+      customerIdx: 3,
+      customerServed: true,
+      orderCount: 2,
+    });
+    assert.equal(adv.ok, true);
+    if (adv.ok) {
+      assert.equal(adv.cafeState.customerIdx, 0);
+      assert.equal(adv.cafeState.customerServed, false);
+    }
+    assert.equal(
+      simulateSandboxAdvanceCafeRegular({ ...snap.cafeState, orderCount: CAFE_DAILY_ORDER_LIMIT }).ok,
+      false,
+    );
+
+    // 4. Buy wall / floor / item unlocks in sandbox inventory cleanly
+    const baseInv = normalizeInventory({});
+    const buyWall = simulateSandboxBuyEntry({
+      targetType: "wall",
+      targetId: "wall_sage",
+      displayName: "灰绿墙纸",
+      price: 25,
+      fish: 100,
+      inventory: baseInv,
+    });
+    assert.equal(buyWall.fish, 75);
+    assert.equal(buyWall.inventory.ownedWalls.includes("wall_sage"), true);
+
+    const buyItem = simulateSandboxBuyEntry({
+      targetType: "item",
+      targetId: "cat_tower",
+      displayName: "猫爬架",
+      price: 45,
+      fish: buyWall.fish,
+      inventory: buyWall.inventory,
+    });
+    assert.equal(buyItem.fish, 30);
+    assert.equal(buyItem.inventory.ownedItems.includes("cat_tower"), true);
+
+    // 5. Rename cat trims and rejects blank names
+    assert.equal(
+      simulateSandboxRenameCat({ catId: "sandbox-cat-nuomi", rawName: "   ", cats: snap.cats }).ok,
+      false,
+    );
+    const renamed = simulateSandboxRenameCat({
+      catId: "sandbox-cat-nuomi",
+      rawName: "  小糯米团子  ",
+      cats: snap.cats,
+    });
+    assert.equal(renamed.ok, true);
+    if (renamed.ok) {
+      assert.equal(renamed.cats.find((c) => c.id === "sandbox-cat-nuomi")?.name, "小糯米团子");
+    }
+  });
+});
+
+describe("privacy lock parser, edition/theme readers, tags serialization & cat/cafe helpers", () => {
+  it("parses valid privacy-lock configs and fails closed on malformed JSON or missing fields", () => {
+    assert.equal(parsePrivacyConfig(null), null);
+    assert.equal(parsePrivacyConfig(""), null);
+    assert.equal(parsePrivacyConfig("{not-json"), null);
+    assert.equal(parsePrivacyConfig(JSON.stringify({ enabled: true, salt: "abc" })), null);
+
+    const defaultTimeout = parsePrivacyConfig(
+      JSON.stringify({ enabled: true, salt: "s1", pinHash: "h1" }),
+    );
+    assert.deepEqual(defaultTimeout, {
+      enabled: true,
+      salt: "s1",
+      pinHash: "h1",
+      credentialId: undefined,
+      timeoutMs: PRIVACY_LOCK_TIMEOUT_MS,
+    });
+
+    const full = parsePrivacyConfig(
+      JSON.stringify({ enabled: false, salt: "s2", pinHash: "h2", credentialId: "cred-1", timeoutMs: 60_000 }),
+    );
+    assert.deepEqual(full, {
+      enabled: false,
+      salt: "s2",
+      pinHash: "h2",
+      credentialId: "cred-1",
+      timeoutMs: 60_000,
+    });
+  });
+
+  it("normalizes edition and theme cookies, serializes tags, and resolves cat/cafe metadata fallbacks", () => {
+    assert.equal(readEdition("hachimi"), "hachimi");
+    assert.equal(readEdition("minimal"), "minimal");
+    assert.equal(readEdition("unknown"), "minimal");
+    assert.equal(readEdition(undefined), "minimal");
+
+    assert.equal(readThemeMode("dark"), "dark");
+    assert.equal(readThemeMode("light"), "light");
+    assert.equal(readThemeMode("sepia"), "light");
+
+    assert.equal(serializeTags([" #春风 ", "手记", "春风"]), "春风\n手记");
+    assert.equal(serializeTags([]), "");
+
+    assert.equal(getCatTemplate("nonexistent_code").templateCode, "journal_nuomi");
+    assert.equal(normalizeOwnedCat(null), null);
+    const normalized = normalizeOwnedCat({ id: "c1", templateCode: "journal_nuomi", rarity: "UR", hasWaxSeal: true });
+    assert.ok(normalized);
+    assert.equal(getCatTierMeta(normalized).hasWaxSeal, true);
+    assert.equal(getSignatureRecipeForTemplate("journal_nuomi").reqTemplates[0], "journal_nuomi");
+    assert.equal(getSignatureRecipeForTemplate("unknown_tpl").reqTemplates.length, 1);
   });
 });

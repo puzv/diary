@@ -3,13 +3,7 @@
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import {
-  playCardFlipChime,
-  readGachaMuted,
-  unlockGachaAudio,
-  writeGachaMuted,
-} from "@/components/companion/gacha-sound";
-import { HoloCatCardView, type PromoCeremonyKind } from "@/components/companion/holo-cat-card";
+import { HoloCatCardView } from "@/components/companion/holo-cat-card";
 import { isMotionEnabled } from "@/components/moments/spring";
 import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import {
@@ -18,30 +12,20 @@ import {
   type OwnedCompanionCat,
   STAMP_PACK_COST,
   canPromoteCat,
-  canRenameCat,
 } from "@/lib/nook-catalog";
 import { NookCompendiumAltar } from "./nook-compendium-altar";
 import { type BinderFilterKey, NookCompendiumBinder } from "./nook-compendium-binder";
 import { NookCompendiumLightbox } from "./nook-compendium-lightbox";
 import styles from "./nook-compendium.module.css";
 import { NookIcon, cleanCopy } from "./nook-moments";
+import {
+  type ArchiveInsertPayload,
+  useCompendiumArchiveFlight,
+} from "./use-compendium-archive-flight";
+import { useCompendiumLightbox } from "./use-compendium-lightbox";
 
 export type CompendiumTab = "binder" | "altar";
-
-export type ArchiveInsertPayload = {
-  key: number;
-  cat: OwnedCompanionCat;
-};
-
-type FlightGeometry = {
-  key: number;
-  cat: OwnedCompanionCat;
-  fx0: number;
-  fy0: number;
-  fx1: number;
-  fy1: number;
-  fscale: number;
-};
+export type { ArchiveInsertPayload };
 
 export type NookCompendiumBookProps = {
   initialTab?: CompendiumTab;
@@ -126,73 +110,47 @@ export function NookCompendiumBook({
   const [pageIdx, setPageIdx] = useState<number>(initialInsertPage);
   const [slideDir, setSlideDir] = useState<"none" | "next" | "prev">("none");
   const [slideKey, setSlideKey] = useState<number>(0);
-
-  // Full-Size 3D Card Lightbox & Promotion Ceremony state
-  const [lightboxCode, setLightboxCode] = useState<string | null>(null);
-  const [muted, setMuted] = useState<boolean>(() => readGachaMuted());
-  const [promoFace, setPromoFace] = useState<"front" | "back">("front");
-  const [promoFlash, setPromoFlash] = useState(false);
-  const [promoCeremony, setPromoCeremony] = useState<PromoCeremonyKind>("none");
-  const [flippingPromo, setFlippingPromo] = useState(false);
-  const [renameDraft, setRenameDraft] = useState<string | null>(null);
-
-  // New-Cat-to-Sleeve 3D Insertion Ceremony state
-  const [prevInsertKey, setPrevInsertKey] = useState<number | null>(archiveInsert?.key ?? null);
-  const [receivingCode, setReceivingCode] = useState<string | null>(
-    archiveInsert ? archiveInsert.cat.templateCode : null,
-  );
-  const [landedCode, setLandedCode] = useState<string | null>(null);
-  const [flightGeom, setFlightGeom] = useState<FlightGeometry | null>(null);
-
-  // React 19 prop-change state adjustment (avoids synchronous setState inside useEffect)
-  if (archiveInsert && archiveInsert.key !== prevInsertKey) {
-    const code = archiveInsert.cat.templateCode;
-    const poolIdx = Math.max(
-      0,
-      CAT_CARD_POOL.findIndex((t) => t.templateCode === code),
-    );
-    setPrevInsertKey(archiveInsert.key);
-    setActiveTab("binder");
-    setFilter("all");
-    setLightboxCode(null);
-    setSlideDir("none");
-    setPageIdx(Math.floor(poolIdx / perPage));
-    setReceivingCode(code);
-    setLandedCode(null);
-    setFlightGeom(null);
-  }
-
   const [closing, setClosing] = useState(false);
 
-  // Refs for stable close lifecycle (immune to parent re-renders from roaming Study cats!)
   const onCloseRef = useRef(onClose);
-  const onInsertDoneRef = useRef(onArchiveInsertComplete);
-  const mutedRef = useRef(muted);
-  const lightboxOpenRef = useRef(false);
   const closingRef = useRef(false);
   const closeTimerRef = useRef<number | null>(null);
-  const promoFlashTimerRef = useRef<number | null>(null);
-  const ceremonyTimerRef = useRef<number | null>(null);
-  const flightTimerRef = useRef<number | null>(null);
-  const landedTimerRef = useRef<number | null>(null);
-  const handledInsertKeyRef = useRef<number | null>(null);
-  const pocketRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
   useEffect(() => {
-    onInsertDoneRef.current = onArchiveInsertComplete;
-  }, [onArchiveInsertComplete]);
+    return () => {
+      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+    };
+  }, []);
 
-  useEffect(() => {
-    mutedRef.current = muted;
-  }, [muted]);
+  const lightbox = useCompendiumLightbox({
+    ownedByTemplate,
+    orderedOwnedCats,
+    fish,
+    promoteBusy,
+    renameBusy,
+    closingRef,
+    onPromoteCat,
+    onRenameCat,
+  });
 
-  useEffect(() => {
-    lightboxOpenRef.current = Boolean(lightboxCode);
-  }, [lightboxCode]);
+  const { receivingCode, landedCode, flightGeom, registerPocketRef } =
+    useCompendiumArchiveFlight({
+      archiveInsert,
+      perPage,
+      mutedRef: lightbox.mutedRef,
+      onArchiveInsertComplete,
+      onResetForInsert: (targetPageIdx) => {
+        setActiveTab("binder");
+        setFilter("all");
+        lightbox.setLightboxCode(null);
+        setSlideDir("none");
+        setPageIdx(targetPageIdx);
+      },
+    });
 
   // Responsive 9/page on mobile (< 880px) vs 18/spread on desktop (>= 880px)
   useEffect(() => {
@@ -201,11 +159,6 @@ export function NookCompendiumBook({
     const sync = () => setPerPage(mq.matches ? 9 : 18);
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
-  }, []);
-
-  const registerPocketRef = useCallback((templateCode: string, el: HTMLDivElement | null) => {
-    if (el) pocketRefs.current.set(templateCode, el);
-    else pocketRefs.current.delete(templateCode);
   }, []);
 
   const filteredEntries = useMemo(() => {
@@ -239,104 +192,13 @@ export function NookCompendiumBook({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !lightboxOpenRef.current) {
+      if (e.key === "Escape" && !lightbox.lightboxOpenRef.current) {
         requestClose();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [requestClose]);
-
-  // Strict unmount-only timer cleanup — NEVER runs on parent re-renders!
-  useEffect(() => {
-    return () => {
-      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
-      if (promoFlashTimerRef.current) window.clearTimeout(promoFlashTimerRef.current);
-      if (ceremonyTimerRef.current) window.clearTimeout(ceremonyTimerRef.current);
-      if (flightTimerRef.current) window.clearTimeout(flightTimerRef.current);
-      if (landedTimerRef.current) window.clearTimeout(landedTimerRef.current);
-    };
-  }, []);
-
-  // Schedule 3D New-Cat-to-Sleeve flight measurement strictly in rAF/timeout callbacks
-  useEffect(() => {
-    if (!archiveInsert || handledInsertKeyRef.current === archiveInsert.key) return;
-    handledInsertKeyRef.current = archiveInsert.key;
-
-    const code = archiveInsert.cat.templateCode;
-    if (flightTimerRef.current) window.clearTimeout(flightTimerRef.current);
-    if (landedTimerRef.current) window.clearTimeout(landedTimerRef.current);
-
-    let raf1 = 0;
-    let raf2 = 0;
-
-    raf1 = window.requestAnimationFrame(() => {
-      if (!isMotionEnabled()) {
-        setReceivingCode(null);
-        setFlightGeom(null);
-        setLandedCode(code);
-        landedTimerRef.current = window.setTimeout(() => {
-          setLandedCode(null);
-          onInsertDoneRef.current?.();
-        }, 1100);
-        return;
-      }
-
-      raf2 = window.requestAnimationFrame(() => {
-        const el = pocketRefs.current.get(code);
-        if (!el) {
-          setReceivingCode(null);
-          setLandedCode(code);
-          onInsertDoneRef.current?.();
-          return;
-        }
-        const rect = el.getBoundingClientRect();
-        const fx0 = window.innerWidth * 0.5;
-        const fy0 = window.innerHeight * 0.5;
-        const fx1 = rect.left + rect.width * 0.5;
-        const fy1 = rect.top + rect.height * 0.5;
-        const fscale = Math.max(0.28, Math.min(0.84, rect.width / 220));
-
-        setFlightGeom({
-          key: archiveInsert.key,
-          cat: archiveInsert.cat,
-          fx0,
-          fy0,
-          fx1,
-          fy1,
-          fscale,
-        });
-
-        flightTimerRef.current = window.setTimeout(() => {
-          setFlightGeom(null);
-          setReceivingCode(null);
-          setLandedCode(code);
-          playCardFlipChime(archiveInsert.cat.craft, mutedRef.current);
-
-          landedTimerRef.current = window.setTimeout(() => {
-            setLandedCode(null);
-            onInsertDoneRef.current?.();
-          }, 920);
-        }, 660);
-      });
-    });
-
-    return () => {
-      if (raf1) window.cancelAnimationFrame(raf1);
-      if (raf2) window.cancelAnimationFrame(raf2);
-    };
-  }, [archiveInsert]);
-
-  function clearPromoTimers() {
-    if (promoFlashTimerRef.current) {
-      window.clearTimeout(promoFlashTimerRef.current);
-      promoFlashTimerRef.current = null;
-    }
-    if (ceremonyTimerRef.current) {
-      window.clearTimeout(ceremonyTimerRef.current);
-      ceremonyTimerRef.current = null;
-    }
-  }
+  }, [lightbox.lightboxOpenRef, requestClose]);
 
   function handleChangeFilter(next: BinderFilterKey) {
     setFilter(next);
@@ -352,98 +214,6 @@ export function NookCompendiumBook({
     setPageIdx(next);
   }
 
-  function openLightboxForCat(templateCode: string) {
-    if (closingRef.current) return;
-    clearPromoTimers();
-    setLightboxCode(templateCode);
-    setRenameDraft(null);
-    setPromoFace("front");
-    setPromoFlash(false);
-    setPromoCeremony("none");
-  }
-
-  const lightboxCat = lightboxCode ? (ownedByTemplate.get(lightboxCode) ?? null) : null;
-  const lightboxOwnedIdx = lightboxCat
-    ? Math.max(
-        0,
-        orderedOwnedCats.findIndex((c) => c.id === lightboxCat.id),
-      )
-    : 0;
-
-  const handleStepOwnedInLightbox = useCallback(
-    (delta: -1 | 1) => {
-      if (flippingPromo || orderedOwnedCats.length <= 1 || !lightboxCat) return;
-      const nextIdx =
-        (lightboxOwnedIdx + delta + orderedOwnedCats.length) % orderedOwnedCats.length;
-      const target = orderedOwnedCats[nextIdx];
-      if (!target) return;
-      clearPromoTimers();
-      setLightboxCode(target.templateCode);
-      setRenameDraft(null);
-      setPromoFace("front");
-      setPromoFlash(false);
-      setPromoCeremony("none");
-    },
-    [flippingPromo, lightboxCat, lightboxOwnedIdx, orderedOwnedCats],
-  );
-
-  function toggleMuted() {
-    setMuted((prev) => {
-      const next = !prev;
-      writeGachaMuted(next);
-      return next;
-    });
-  }
-
-  async function handleRunPromotion() {
-    if (
-      !lightboxCat ||
-      promoteBusy ||
-      flippingPromo ||
-      closingRef.current ||
-      !canPromoteCat(lightboxCat, fish)
-    ) {
-      return;
-    }
-    unlockGachaAudio(muted);
-    const prevWaxSeal = lightboxCat.hasWaxSeal;
-    clearPromoTimers();
-    setFlippingPromo(true);
-    setPromoFlash(false);
-    setPromoCeremony("none");
-    setPromoFace("back");
-
-    const minDelay = new Promise<void>((resolve) => {
-      window.setTimeout(resolve, isMotionEnabled() ? 360 : 0);
-    });
-    const [updated] = await Promise.all([onPromoteCat(lightboxCat.id), minDelay]);
-
-    setPromoFace("front");
-    if (updated) {
-      playCardFlipChime(updated.craft, muted);
-      if (isMotionEnabled()) {
-        setPromoFlash(true);
-        const ceremony: PromoCeremonyKind =
-          !prevWaxSeal && updated.hasWaxSeal ? "wax-seal" : "tier-up";
-        setPromoCeremony(ceremony);
-        promoFlashTimerRef.current = window.setTimeout(() => setPromoFlash(false), 880);
-        ceremonyTimerRef.current = window.setTimeout(() => setPromoCeremony("none"), 960);
-      }
-    }
-    setFlippingPromo(false);
-  }
-
-  async function handleSaveRename(e: React.FormEvent) {
-    e.preventDefault();
-    if (!lightboxCat || !canRenameCat(lightboxCat) || renameBusy) return;
-    const effective = (renameDraft ?? lightboxCat.name).trim();
-    if (!effective || effective === lightboxCat.name) return;
-    const ok = await onRenameCat(lightboxCat.id, effective);
-    if (ok) {
-      setRenameDraft(null);
-    }
-  }
-
   const stampReady = stamps >= STAMP_PACK_COST;
 
   return (
@@ -454,7 +224,7 @@ export function NookCompendiumBook({
       aria-modal="true"
       aria-label={cleanCopy(wbCopy.tabPacks)}
       onClick={(e) => {
-        if (e.target === e.currentTarget && !lightboxCat) requestClose();
+        if (e.target === e.currentTarget && !lightbox.lightboxCat) requestClose();
       }}
     >
       <div className={styles.binderStage3d}>
@@ -506,8 +276,8 @@ export function NookCompendiumBook({
                 <span>吧台 {barSet.size}/2</span>
               </div>
 
-              <button type="button" className={styles.chromeBtn} onClick={toggleMuted}>
-                <span>{muted ? "静音" : "音效"}</span>
+              <button type="button" className={styles.chromeBtn} onClick={lightbox.toggleMuted}>
+                <span>{lightbox.muted ? "静音" : "音效"}</span>
               </button>
 
               <button
@@ -541,7 +311,7 @@ export function NookCompendiumBook({
               registerPocketRef={registerPocketRef}
               onChangeFilter={handleChangeFilter}
               onStepPage={handleStepPage}
-              onOpenCat={openLightboxForCat}
+              onOpenCat={lightbox.openLightboxForCat}
               onGoAltar={() => setActiveTab("altar")}
             />
           ) : (
@@ -556,44 +326,35 @@ export function NookCompendiumBook({
       </div>
 
       {/* Full-Size 3D Card Lightbox (Pack-Reveal Scale + Collapsible Control Drawer) */}
-      {lightboxCat ? (
+      {lightbox.lightboxCat ? (
         <NookCompendiumLightbox
-          cat={lightboxCat}
-          ownedIndex={lightboxOwnedIdx}
+          cat={lightbox.lightboxCat}
+          ownedIndex={lightbox.lightboxOwnedIdx}
           ownedTotal={orderedOwnedCats.length}
-          inStudy={studySet.has(lightboxCat.id)}
-          inCafe={barSet.has(lightboxCat.id)}
+          inStudy={studySet.has(lightbox.lightboxCat.id)}
+          inCafe={barSet.has(lightbox.lightboxCat.id)}
           fish={fish}
-          muted={muted}
-          promoFace={promoFace}
-          promoFlash={promoFlash}
-          flippingPromo={flippingPromo}
-          promoCeremony={promoCeremony}
+          muted={lightbox.muted}
+          promoFace={lightbox.promoFace}
+          promoFlash={lightbox.promoFlash}
+          flippingPromo={lightbox.flippingPromo}
+          promoCeremony={lightbox.promoCeremony}
           promoteBusy={promoteBusy}
           renameBusy={renameBusy}
-          renameDraft={renameDraft}
+          renameDraft={lightbox.renameDraft}
           dispatchingCatId={dispatchingCatId}
-          onStepOwned={handleStepOwnedInLightbox}
-          onToggleFace={() => {
-            if (!flippingPromo) setPromoFace((f) => (f === "front" ? "back" : "front"));
-          }}
-          onToggleMuted={toggleMuted}
+          onStepOwned={lightbox.handleStepOwnedInLightbox}
+          onToggleFace={lightbox.togglePromoFace}
+          onToggleMuted={lightbox.toggleMuted}
           onDispatchCat={onDispatchCat}
           onRunPromotion={() => {
-            void handleRunPromotion();
+            void lightbox.handleRunPromotion();
           }}
-          onChangeRenameDraft={setRenameDraft}
+          onChangeRenameDraft={lightbox.setRenameDraft}
           onSaveRename={(e) => {
-            void handleSaveRename(e);
+            void lightbox.handleSaveRename(e);
           }}
-          onClose={() => {
-            clearPromoTimers();
-            setLightboxCode(null);
-            setRenameDraft(null);
-            setPromoFace("front");
-            setPromoFlash(false);
-            setPromoCeremony("none");
-          }}
+          onClose={lightbox.closeLightbox}
         />
       ) : null}
 

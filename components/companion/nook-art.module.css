@@ -55,13 +55,6 @@
   50% { transform: scale(1.15); opacity: 0.82; }
 }
 
-@keyframes wobblePack {
-  0%, 100% { transform: rotate(0deg); }
-  18% { transform: rotate(-3.5deg); }
-  32% { transform: rotate(3.2deg); }
-  46% { transform: rotate(-2deg); }
-}
-
 /* Tactile Furniture Damped-Spring Keyframes (anchored at local 0px 0px) */
 @keyframes itemDropA {
   0% { transform: translateY(-7px) scale(0.95, 1.05); }
@@ -255,24 +248,6 @@
   100% { transform: translateY(-25px) scale(1.02); opacity: 0; }
 }
 
-@keyframes fxParticleA {
-  0% { transform: translate(0px, 0px) scale(0.5); opacity: 0; }
-  22% { transform: translate(-9px, -8px) scale(1.05); opacity: 0.95; }
-  100% { transform: translate(-18px, -24px) scale(0.7); opacity: 0; }
-}
-
-@keyframes fxParticleB {
-  0% { transform: translate(0px, 0px) scale(0.5); opacity: 0; }
-  24% { transform: translate(10px, -9px) scale(1.08); opacity: 0.92; }
-  100% { transform: translate(19px, -25px) scale(0.68); opacity: 0; }
-}
-
-@keyframes fxParticleC {
-  0% { transform: translate(0px, 0px) scale(0.45); opacity: 0; }
-  26% { transform: translate(2px, -13px) scale(1); opacity: 0.88; }
-  100% { transform: translate(-3px, -31px) scale(0.65); opacity: 0; }
-}
-
 @keyframes dustPuff {
   0% { transform: translate(0px, 0px) scale(0.5); opacity: 0.72; }
   100% { transform: translate(0px, -7px) scale(1.65); opacity: 0; }
@@ -399,13 +374,6 @@
   animation: bowlShimmer 2.8s ease-in-out 1.1s infinite;
 }
 
-.packWobble {
-  transform-box: fill-box;
-  transform-origin: bottom center;
-  animation: wobblePack 2.5s ease-in-out infinite;
-  cursor: pointer;
-}
-
 /* Tactile Furniture Inner <g> Motion */
 .itemMotion {
   transform-origin: 0px 0px;
@@ -441,10 +409,6 @@
 }
 
 /* Magnetic Snap-Ring & Selection Outlines */
-.snapDash {
-  animation: snapDashFlow 1.25s linear infinite;
-}
-
 .snapPulseA {
   animation:
     snapDashFlow 1.25s linear infinite,
@@ -582,18 +546,6 @@
   animation: floatFx 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.fxParticleA {
-  animation: fxParticleA 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.fxParticleB {
-  animation: fxParticleB 1.22s cubic-bezier(0.22, 1, 0.36, 1) 0.06s forwards;
-}
-
-.fxParticleC {
-  animation: fxParticleC 1.28s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
-}
-
 .dustPuff {
   transform-box: fill-box;
   transform-origin: center;
@@ -624,10 +576,8 @@
   .bowlSteam3,
   .bowlShimmer1,
   .bowlShimmer2,
-  .packWobble,
   .itemMotion,
   .itemMotion[data-pulse],
-  .snapDash,
   .snapPulseA,
   .snapPulseB,
   .snapRingA,
@@ -651,9 +601,6 @@
   .catSleepZ2,
   .teaserSwing,
   .floatFx,
-  .fxParticleA,
-  .fxParticleB,
-  .fxParticleC,
   .dustPuff,
   .tapRipple {
     animation: none !important;
@@ -694,9 +641,6 @@
   .bowlSteam3,
   .bowlShimmer1,
   .bowlShimmer2,
-  .fxParticleA,
-  .fxParticleB,
-  .fxParticleC,
   .dustPuff,
   .tapRipple,
   .snapRingA,

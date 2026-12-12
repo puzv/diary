@@ -195,6 +195,7 @@ async function queryMemoryMatch(
 type RawRevisitBootstrap = {
   available_tags: string[];
   memory_match: (FoundEntry & { priority: number }) | null;
+  tag_entries: FoundEntry[];
 };
 
 export async function getRevisitBootstrap(ownerId: string, rawTag: string): Promise<{
@@ -237,6 +238,19 @@ export async function getRevisitBootstrap(ownerId: string, rawTag: string): Prom
       FROM earlier
       ORDER BY priority, entry_date DESC, id DESC
       LIMIT 1
+    ),
+    tag_matches AS (
+      SELECT ${entryFields},
+        substr(body, 1, 160) ||
+        (CASE WHEN char_length(body) >= 161 THEN '…' ELSE '' END) AS excerpt,
+        entry_date
+      FROM entries
+      WHERE ${initialTag !== ""}::boolean
+        AND owner_id = ${user.id}::uuid
+        AND deleted_at IS NULL
+        AND ${initialTag} = ANY(tags)
+      ORDER BY entry_date DESC, id DESC
+      LIMIT ${pageSize + 1}
     )
     SELECT
       COALESCE((SELECT json_agg(tag) FROM top_tags), '[]'::json) AS available_tags,
@@ -248,7 +262,18 @@ export async function getRevisitBootstrap(ownerId: string, rawTag: string): Prom
         'title', title,
         'excerpt', excerpt,
         'priority', priority
-      ) FROM picked) AS memory_match`;
+      ) FROM picked) AS memory_match,
+      COALESCE((
+        SELECT json_agg(json_build_object(
+          'id', id,
+          'date', date,
+          'mood', mood,
+          'tags', tags,
+          'title', title,
+          'excerpt', excerpt
+        ) ORDER BY entry_date DESC, id DESC)
+        FROM tag_matches
+      ), '[]'::json) AS tag_entries`;
 
   let memoryPreview: MemoryState | null = null;
   if (bootstrap?.memory_match) {
@@ -257,9 +282,22 @@ export async function getRevisitBootstrap(ownerId: string, rawTag: string): Prom
     memoryPreview = { entry, label };
   }
 
-  const initialSearch = initialTag
-    ? await runSearchQuery(prisma, { ownerId: user.id, phrase: "", mood: "", tag: initialTag, turn: null }).catch(() => emptySearch)
-    : emptySearch;
+  let initialSearch: SearchState = emptySearch;
+  if (initialTag) {
+    const rawItems = bootstrap?.tag_entries ?? [];
+    const more = rawItems.length > pageSize;
+    const entries = rawItems.slice(0, pageSize);
+    initialSearch = {
+      phase: "results",
+      phrase: "",
+      mood: "",
+      tag: initialTag,
+      entries,
+      hasNewer: false,
+      hasOlder: entries.length > 0 && more,
+      message: entries.length ? "" : "没有找到符合条件的日记。",
+    };
+  }
 
   return {
     availableTags: bootstrap?.available_tags ?? [],

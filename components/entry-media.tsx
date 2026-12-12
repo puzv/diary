@@ -6,6 +6,7 @@ import type React from "react";
 import { useRef, useState } from "react";
 
 import { PaperFoldLoader } from "@/components/moments/paper-fold-loader";
+import { clearClientPrefetchCache } from "@/lib/client-prefetch";
 import type { PhotoMeta } from "@/lib/notebook-types";
 import styles from "./entry-media.module.css";
 
@@ -142,6 +143,7 @@ export function usePhotoAttachmentState(initialPhotos: PhotoMeta[]) {
         if (!response.ok || !result.ok || !result.photo) {
           throw new Error(result.message || "附图上传失败。");
         }
+        clearClientPrefetchCache();
         nextList = [...nextList, result.photo];
       }
       setPhotos(nextList);

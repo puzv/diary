@@ -22,6 +22,8 @@ import {
   type DailyCheckinResult,
   REQUEST_ID_RE,
   type SaveNookRoomResult,
+  fetchExistingOpPayload,
+  isPgUniqueViolation,
   opKeyCleanupSql,
 } from "./shared";
 
@@ -110,41 +112,53 @@ export async function runConvertStampToFish(requestId: string): Promise<ConvertS
     return { ok: false, message: "请求凭据格式无效，请重试。" };
   }
 
-  const [row] = await getPrisma().$queryRaw<ConvertRow[]>`
-    WITH cleanup AS (
-      ${opKeyCleanupSql(user.id)}
-    ), existing_op AS (
-      SELECT "result_payload"
-      FROM "companion_op_keys"
-      WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
-    ), updated_profile AS (
-      UPDATE "companion_profiles"
-      SET
-        "stamps" = "stamps" - 1,
-        "fish" = "fish" + 10,
-        "updated_at" = CURRENT_TIMESTAMP
-      WHERE "owner_id" = ${user.id}::uuid
-        AND "stamps" >= 1
-        AND NOT EXISTS (SELECT 1 FROM existing_op)
-      RETURNING "stamps", "fish", "unopened_packs"
-    ), saved_op AS (
-      INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
-      SELECT
-        ${user.id}::uuid,
-        ${requestId},
-        'CONVERT_STAMP',
-        jsonb_build_object('stamps', "stamps", 'fish', "fish", 'unopenedPacks', "unopened_packs")
-      FROM updated_profile
-      ON CONFLICT ("owner_id", "request_id") DO NOTHING
-      RETURNING "result_payload"
-    )
-    SELECT COALESCE(
-      (SELECT "result_payload" FROM existing_op),
-      (SELECT "result_payload" FROM saved_op)
-    ) AS "payload"
-  `;
+  let payload: ConvertRow["payload"] = null;
+  try {
+    const [row] = await getPrisma().$queryRaw<ConvertRow[]>`
+      WITH cleanup AS (
+        ${opKeyCleanupSql(user.id)}
+      ), existing_op AS (
+        SELECT "result_payload"
+        FROM "companion_op_keys"
+        WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
+      ), locked_profile AS MATERIALIZED (
+        SELECT "owner_id", "stamps"
+        FROM "companion_profiles"
+        WHERE "owner_id" = ${user.id}::uuid
+        FOR UPDATE
+      ), updated_profile AS (
+        UPDATE "companion_profiles" p
+        SET
+          "stamps" = p."stamps" - 1,
+          "fish" = p."fish" + 10,
+          "updated_at" = CURRENT_TIMESTAMP
+        FROM locked_profile lp
+        WHERE p."owner_id" = lp."owner_id"
+          AND lp."stamps" >= 1
+          AND p."stamps" >= 1
+          AND NOT EXISTS (SELECT 1 FROM existing_op)
+        RETURNING p."stamps", p."fish", p."unopened_packs"
+      ), saved_op AS (
+        INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+        SELECT
+          ${user.id}::uuid,
+          ${requestId},
+          'CONVERT_STAMP',
+          jsonb_build_object('stamps', "stamps", 'fish', "fish", 'unopenedPacks', "unopened_packs")
+        FROM updated_profile
+        RETURNING "result_payload"
+      )
+      SELECT COALESCE(
+        (SELECT "result_payload" FROM existing_op),
+        (SELECT "result_payload" FROM saved_op)
+      ) AS "payload"
+    `;
+    payload = row?.payload ?? null;
+  } catch (error) {
+    if (!isPgUniqueViolation(error)) throw error;
+    payload = await fetchExistingOpPayload<NonNullable<ConvertRow["payload"]>>(user.id, requestId);
+  }
 
-  const payload = row?.payload;
   if (!payload || typeof payload.stamps !== "number" || typeof payload.fish !== "number") {
     return { ok: false, message: "猫猫印章不足 1 枚。" };
   }
@@ -203,50 +217,61 @@ export async function runBuyNookShopEntry(
 
   const targetJson = JSON.stringify([targetId]);
 
-  const [row] = await getPrisma().$queryRaw<BuyNookRow[]>`
-    WITH existing_op AS (
-      SELECT "result_payload"
-      FROM "companion_op_keys"
-      WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
-    ), cur_profile AS (
-      SELECT "fish", "inventory"
-      FROM "companion_profiles"
-      WHERE "owner_id" = ${user.id}::uuid
-    ), updated_profile AS (
-      UPDATE "companion_profiles"
-      SET
-        "fish" = "fish" - ${price},
-        "inventory" = jsonb_set(
-          CASE WHEN jsonb_typeof("inventory") = 'object' THEN "inventory" ELSE '{}'::jsonb END,
-          ARRAY[${invKey}]::text[],
-          COALESCE("inventory"->${invKey}, '[]'::jsonb) || ${targetJson}::jsonb,
-          true
-        ),
-        "updated_at" = CURRENT_TIMESTAMP
-      WHERE "owner_id" = ${user.id}::uuid
-        AND "fish" >= ${price}
-        AND NOT (COALESCE("inventory"->${invKey}, '[]'::jsonb) @> ${targetJson}::jsonb)
-        AND NOT EXISTS (SELECT 1 FROM existing_op)
-      RETURNING "fish", "inventory"
-    ), saved_op AS (
-      INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+  let row: BuyNookRow | undefined;
+  try {
+    [row] = await getPrisma().$queryRaw<BuyNookRow[]>`
+      WITH cleanup AS (
+        ${opKeyCleanupSql(user.id)}
+      ), existing_op AS (
+        SELECT "result_payload"
+        FROM "companion_op_keys"
+        WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
+      ), cur_profile AS MATERIALIZED (
+        SELECT "owner_id", "fish", "inventory"
+        FROM "companion_profiles"
+        WHERE "owner_id" = ${user.id}::uuid
+        FOR UPDATE
+      ), updated_profile AS (
+        UPDATE "companion_profiles" p
+        SET
+          "fish" = p."fish" - ${price},
+          "inventory" = jsonb_set(
+            CASE WHEN jsonb_typeof(p."inventory") = 'object' THEN p."inventory" ELSE '{}'::jsonb END,
+            ARRAY[${invKey}]::text[],
+            COALESCE(p."inventory"->${invKey}, '[]'::jsonb) || ${targetJson}::jsonb,
+            true
+          ),
+          "updated_at" = CURRENT_TIMESTAMP
+        FROM cur_profile cp
+        WHERE p."owner_id" = cp."owner_id"
+          AND cp."fish" >= ${price}
+          AND p."fish" >= ${price}
+          AND NOT (COALESCE(cp."inventory"->${invKey}, '[]'::jsonb) @> ${targetJson}::jsonb)
+          AND NOT EXISTS (SELECT 1 FROM existing_op)
+        RETURNING p."fish", p."inventory"
+      ), saved_op AS (
+        INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+        SELECT
+          ${user.id}::uuid,
+          ${requestId},
+          'BUY_NOOK_ITEM',
+          jsonb_build_object('fish', "fish", 'inventory', "inventory")
+        FROM updated_profile
+        RETURNING "result_payload"
+      )
       SELECT
-        ${user.id}::uuid,
-        ${requestId},
-        'BUY_NOOK_ITEM',
-        jsonb_build_object('fish', "fish", 'inventory', "inventory")
-      FROM updated_profile
-      ON CONFLICT ("owner_id", "request_id") DO NOTHING
-      RETURNING "result_payload"
-    )
-    SELECT
-      COALESCE(
-        (SELECT "result_payload" FROM existing_op),
-        (SELECT "result_payload" FROM saved_op)
-      ) AS "payload",
-      COALESCE((SELECT (COALESCE("inventory"->${invKey}, '[]'::jsonb) @> ${targetJson}::jsonb) FROM cur_profile), false) AS "already_owned",
-      COALESCE((SELECT "fish" FROM cur_profile), 0) AS "current_fish"
-  `;
+        COALESCE(
+          (SELECT "result_payload" FROM existing_op),
+          (SELECT "result_payload" FROM saved_op)
+        ) AS "payload",
+        COALESCE((SELECT (COALESCE("inventory"->${invKey}, '[]'::jsonb) @> ${targetJson}::jsonb) FROM cur_profile), false) AS "already_owned",
+        COALESCE((SELECT "fish" FROM cur_profile), 0) AS "current_fish"
+    `;
+  } catch (error) {
+    if (!isPgUniqueViolation(error)) throw error;
+    const payload = await fetchExistingOpPayload<NonNullable<BuyNookRow["payload"]>>(user.id, requestId);
+    row = { payload, already_owned: false, current_fish: 0 };
+  }
 
   if (row?.payload && typeof row.payload.fish === "number") {
     revalidatePath("/hachimi");

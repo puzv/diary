@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 
+import { getPrisma } from "@/lib/prisma";
 import {
   CAFE_DOME_ORDER_MULTS,
   CAFE_ESPRESSO_BASE_RATES,
@@ -250,4 +251,61 @@ export function totalTipJarFishExprSql(nowMs: number): Prisma.Sql {
       END
     )
   `;
+}
+
+/**
+ * Detects PostgreSQL `23505` unique violation (e.g., two concurrent requests with
+ * the exact same `(owner_id, request_id)` colliding on `companion_op_keys_pkey`).
+ * Dropping `ON CONFLICT DO NOTHING` on `saved_op` ensures PostgreSQL rolls back
+ * the duplicate mutation atomically before we read the winner's committed payload.
+ */
+export function isPgUniqueViolation(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2002") return true;
+    if (error.code === "P2010") {
+      const meta = error.meta as { code?: unknown } | undefined;
+      return meta?.code === "23505";
+    }
+  }
+  if (error && typeof error === "object" && "code" in error) {
+    return (error as { code?: unknown }).code === "23505";
+  }
+  return false;
+}
+
+/**
+ * Rare-path fallback: loads the committed idempotent payload after a concurrent
+ * duplicate `requestId` hit `23505` and rolled back its redundant write.
+ */
+export async function fetchExistingOpPayload<T>(
+  ownerId: string,
+  requestId: string,
+): Promise<T | null> {
+  const [row] = await getPrisma().$queryRaw<{ payload: T | null }[]>`
+    SELECT "result_payload" AS "payload"
+    FROM "companion_op_keys"
+    WHERE "owner_id" = ${ownerId}::uuid AND "request_id" = ${requestId}
+    LIMIT 1
+  `;
+  return row?.payload ?? null;
+}
+
+export async function fetchExistingOpPayloadWithCats<T>(
+  ownerId: string,
+  requestId: string,
+): Promise<{ payload: T | null; cats: unknown }> {
+  const [row] = await getPrisma().$queryRaw<{ payload: T | null; cats: unknown }[]>`
+    WITH owned_cats AS (
+      ${ownedCatsJsonSelectSql(ownerId)}
+    )
+    SELECT
+      (
+        SELECT "result_payload"
+        FROM "companion_op_keys"
+        WHERE "owner_id" = ${ownerId}::uuid AND "request_id" = ${requestId}
+        LIMIT 1
+      ) AS "payload",
+      (SELECT "cats" FROM owned_cats) AS "cats"
+  `;
+  return { payload: row?.payload ?? null, cats: row?.cats ?? [] };
 }

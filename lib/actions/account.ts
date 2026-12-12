@@ -69,18 +69,20 @@ export async function changePasswordAction(
   const currentDigest = currentToken ? digestSessionToken(currentToken) : null;
 
   try {
-    await prisma.$transaction(async tx => {
-      await tx.user.update({
-        where: { id: user.id },
-        data: { passwordHash: nextHash },
-      });
-      await tx.session.deleteMany({
-        where: {
-          userId: user.id,
-          ...(currentDigest ? { NOT: { tokenDigest: currentDigest } } : {}),
-        },
-      });
-    });
+    await prisma.$executeRaw`
+      WITH updated_user AS (
+        UPDATE "users"
+        SET
+          "password_hash" = ${nextHash},
+          "updated_at" = CURRENT_TIMESTAMP
+        WHERE "id" = ${user.id}::uuid
+        RETURNING "id"
+      )
+      DELETE FROM "sessions" s
+      USING updated_user u
+      WHERE s."user_id" = u."id"
+        AND (${currentDigest === null}::boolean OR s."token_digest" <> ${currentDigest ?? ""})
+    `;
     evictUserCachedSessions(user.id, currentDigest);
     revalidatePath("/account");
     return { status: "success", message: "登录密码已更新。" };
