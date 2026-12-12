@@ -3,6 +3,7 @@ import {
   OBLIQUE_GRID,
   type NookItemKind,
   type NookPlacedItem,
+  type NookWallSide,
 } from "./catalog-data.ts";
 
 export function snapHalf(v: number): number {
@@ -210,12 +211,13 @@ export function validatePlacementCandidate(
     const wCols = spec.wCols ?? 1;
     const rawCol = (svgX - OBLIQUE_GRID.x0) / OBLIQUE_GRID.colW - wCols / 2;
     const col = Math.max(0, Math.min(OBLIQUE_GRID.cols - wCols, snapHalf(rawCol)));
-    const wallY = Math.max(142, Math.min(196, Math.round(svgY)));
+    const wallY = Math.max(OBLIQUE_GRID.minWallY, Math.min(196, Math.round(svgY)));
     let ok = svgY <= 222;
     let reason = ok ? "贴墙对齐" : "请放到上方后墙区域";
     if (ok) {
       for (const other of placed) {
         if (other.id === ignoreId || other.layer !== "wall") continue;
+        if (other.wallSide === "left" || other.wallSide === "right") continue;
         const oSpec = NookCatalog[other.kind];
         const oCol = other.col ?? 0;
         const oY = other.wallY ?? 170;
@@ -306,10 +308,50 @@ export function findAutoSpot(
 
   if (spec.layer === "wall") {
     const wCols = spec.wCols ?? 1;
-    for (let col = 0.5; col <= OBLIQUE_GRID.cols - wCols; col += 0.5) {
-      const cx = OBLIQUE_GRID.x0 + (col + wCols / 2) * OBLIQUE_GRID.colW;
-      const res = validatePlacementCandidate(placed, kind, cx, spec.defaultY ?? 168, null);
-      if (res.ok && res.layer === "wall") return { layer: "wall", col: res.col, wallY: res.wallY };
+    const defaultY = spec.defaultY ?? 156;
+    const sides: NookWallSide[] = ["back", "left", "right"];
+    for (const side of sides) {
+      const maxCols = side === "back" ? OBLIQUE_GRID.cols : OBLIQUE_GRID.sideWallCols;
+      for (let col = 0.5; col <= maxCols - wCols; col += 0.5) {
+        const collides = placed.some((other) => {
+          if (other.layer !== "wall") return false;
+          const oSide: NookWallSide =
+            other.wallSide === "left" || other.wallSide === "right" ? other.wallSide : "back";
+          if (oSide !== side) return false;
+          const oSpec = NookCatalog[other.kind];
+          return boxesOverlap(
+            col,
+            defaultY - 55,
+            wCols,
+            65,
+            other.col ?? 0,
+            (other.wallY ?? 170) - 55,
+            oSpec.wCols ?? 1,
+            65,
+          );
+        });
+        if (!collides) {
+          return { layer: "wall", wallSide: side, col, wallY: defaultY };
+        }
+      }
+    }
+    return null;
+  }
+
+  if (spec.layer === "ceiling") {
+    const gw = spec.gw ?? 1;
+    const gh = spec.gh ?? 1;
+    for (let gy = 1.0; gy <= OBLIQUE_GRID.rows - gh; gy += 0.5) {
+      for (let gx = 1.0; gx <= OBLIQUE_GRID.cols - gw; gx += 0.5) {
+        const collides = placed.some((other) => {
+          if (other.layer !== "ceiling") return false;
+          const oSpec = NookCatalog[other.kind];
+          return boxesOverlap(gx, gy, gw, gh, other.gx ?? 0, other.gy ?? 0, oSpec.gw ?? 1, oSpec.gh ?? 1);
+        });
+        if (!collides) {
+          return { layer: "ceiling", gx, gy };
+        }
+      }
     }
     return null;
   }
@@ -386,8 +428,8 @@ export function isFloorPointBlockedForCat(
   return false;
 }
 
-const CAT_GRID_US = Array.from({ length: 11 }, (_, i) => 0.5 + i * 0.5); // 0.5 .. 5.5
-const CAT_GRID_VS = Array.from({ length: 8 }, (_, i) => 0.5 + i * 0.5); // 0.5 .. 4.0
+const CAT_GRID_US = Array.from({ length: 15 }, (_, i) => 0.5 + i * 0.5); // 0.5 .. 7.5
+const CAT_GRID_VS = Array.from({ length: 10 }, (_, i) => 0.5 + i * 0.5); // 0.5 .. 5.0
 
 export function pickNearestWalkableCatPoint(
   placed: readonly NookPlacedItem[],

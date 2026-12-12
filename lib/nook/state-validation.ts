@@ -9,6 +9,7 @@ import {
   type NookPlacedItem,
   type NookPresetId,
   type NookRoomState,
+  type NookWallSide,
   OBLIQUE_GRID,
   STARTER_OWNED_FLOORS,
   STARTER_OWNED_ITEMS,
@@ -111,21 +112,44 @@ export function validateRoomStateStructure(
     const layer = item.layer;
     if (layer === "wall") {
       if (spec.layer !== "wall") return { ok: false, error: "图层类型不匹配" };
+      const rawSide = item.wallSide;
+      if (rawSide !== undefined && rawSide !== "back" && rawSide !== "left" && rawSide !== "right") {
+        return { ok: false, error: "墙面方位无效" };
+      }
+      const wallSide: NookWallSide = rawSide === "left" || rawSide === "right" ? rawSide : "back";
+      const maxCols = wallSide === "back" ? OBLIQUE_GRID.cols : OBLIQUE_GRID.sideWallCols;
       const col = typeof item.col === "number" ? snapHalf(item.col) : NaN;
       const wallY = typeof item.wallY === "number" ? Math.round(item.wallY) : NaN;
       const wCols = spec.wCols ?? 1;
-      if (!Number.isFinite(col) || col < 0 || col > OBLIQUE_GRID.cols - wCols || !Number.isFinite(wallY) || wallY < 142 || wallY > 198) {
+      if (
+        !Number.isFinite(col) ||
+        col < 0 ||
+        col > maxCols - wCols ||
+        !Number.isFinite(wallY) ||
+        wallY < OBLIQUE_GRID.minWallY ||
+        wallY > OBLIQUE_GRID.maxWallY
+      ) {
         return { ok: false, error: "墙面坐标越界" };
       }
-      normalized.push({ id: item.id, kind, layer: "wall", flipX, col, wallY, lit, noteText });
-    } else if (layer === "rug" || layer === "floor") {
+      normalized.push({
+        id: item.id,
+        kind,
+        layer: "wall",
+        flipX,
+        wallSide: wallSide === "back" && rawSide === undefined ? undefined : wallSide,
+        col,
+        wallY,
+        lit,
+        noteText,
+      });
+    } else if (layer === "rug" || layer === "floor" || layer === "ceiling") {
       if (spec.layer !== layer) return { ok: false, error: "图层类型不匹配" };
       const gx = typeof item.gx === "number" ? snapHalf(item.gx) : NaN;
       const gy = typeof item.gy === "number" ? snapHalf(item.gy) : NaN;
       const gw = spec.gw ?? 1;
       const gh = spec.gh ?? 1;
       if (!Number.isFinite(gx) || gx < 0 || gx > OBLIQUE_GRID.cols - gw || !Number.isFinite(gy) || gy < 0 || gy > OBLIQUE_GRID.rows - gh) {
-        return { ok: false, error: "地面坐标越界" };
+        return { ok: false, error: layer === "ceiling" ? "天花板坐标越界" : "地面坐标越界" };
       }
       normalized.push({ id: item.id, kind, layer, flipX, gx, gy, lit });
     } else if (layer === "surface") {
@@ -168,12 +192,17 @@ export function validateRoomStateStructure(
       if (b.layer !== a.layer) continue;
       const specB = NookCatalog[b.kind];
       if (a.layer === "wall") {
-        if (boxesOverlap(a.col!, a.wallY! - 55, specA.wCols ?? 1, 65, b.col!, b.wallY! - 55, specB.wCols ?? 1, 65)) {
+        const sideA: NookWallSide = a.wallSide === "left" || a.wallSide === "right" ? a.wallSide : "back";
+        const sideB: NookWallSide = b.wallSide === "left" || b.wallSide === "right" ? b.wallSide : "back";
+        if (
+          sideA === sideB &&
+          boxesOverlap(a.col!, a.wallY! - 55, specA.wCols ?? 1, 65, b.col!, b.wallY! - 55, specB.wCols ?? 1, 65)
+        ) {
           return { ok: false, error: "墙面物品存在重叠" };
         }
       } else {
         if (boxesOverlap(a.gx!, a.gy!, specA.gw ?? 1, specA.gh ?? 1, b.gx!, b.gy!, specB.gw ?? 1, specB.gh ?? 1)) {
-          return { ok: false, error: "地面或地毯物品存在重叠" };
+          return { ok: false, error: a.layer === "ceiling" ? "天花板挂饰存在重叠" : "地面或地毯物品存在重叠" };
         }
       }
     }
@@ -243,16 +272,34 @@ function migrateLegacyRoomState(raw: Record<string, unknown>, inventory: NookInv
 
     if (item.layer === "wall" && spec.layer === "wall" && typeof item.col === "number" && typeof item.wallY === "number") {
       const wCols = spec.wCols ?? 1;
-      const clampedCol = Math.max(0, Math.min(OBLIQUE_GRID.cols - wCols, snapHalf(item.col)));
-      const clampedY = Math.max(142, Math.min(196, Math.round(item.wallY)));
-      const candidate: NookPlacedItem = { id: item.id, kind, layer: "wall", flipX, col: clampedCol, wallY: clampedY, lit, noteText };
+      const wallSide: NookWallSide =
+        item.wallSide === "left" || item.wallSide === "right" ? item.wallSide : "back";
+      const maxCols = wallSide === "back" ? OBLIQUE_GRID.cols : OBLIQUE_GRID.sideWallCols;
+      const clampedCol = Math.max(0, Math.min(maxCols - wCols, snapHalf(item.col)));
+      const clampedY = Math.max(OBLIQUE_GRID.minWallY, Math.min(196, Math.round(item.wallY)));
+      const candidate: NookPlacedItem = {
+        id: item.id,
+        kind,
+        layer: "wall",
+        flipX,
+        wallSide: item.wallSide === undefined ? undefined : wallSide,
+        col: clampedCol,
+        wallY: clampedY,
+        lit,
+        noteText,
+      };
       const test = validateRoomStateStructure({ wallpaperId, flooringId, placed: [...placed, candidate] }, inventory);
       if (test.ok) {
         placed.push(candidate);
         seenKinds.add(kind);
         continue;
       }
-    } else if ((item.layer === "floor" || item.layer === "rug") && spec.layer === item.layer && typeof item.gx === "number" && typeof item.gy === "number") {
+    } else if (
+      (item.layer === "floor" || item.layer === "rug" || item.layer === "ceiling") &&
+      spec.layer === item.layer &&
+      typeof item.gx === "number" &&
+      typeof item.gy === "number"
+    ) {
       const gw = spec.gw ?? 1;
       const gh = spec.gh ?? 1;
       const clampedGx = Math.max(0, Math.min(OBLIQUE_GRID.cols - gw, snapHalf(item.gx)));
@@ -273,6 +320,7 @@ function migrateLegacyRoomState(raw: Record<string, unknown>, inventory: NookInv
         kind,
         layer: spot.layer,
         flipX,
+        wallSide: spot.wallSide,
         col: spot.col,
         wallY: spot.wallY,
         gx: spot.gx,

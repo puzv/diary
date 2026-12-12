@@ -99,6 +99,8 @@ function useCurioSpringEffect(
 export type NookDeskCuriosProps = {
   scene: HachimiScene;
   atelierOpen: boolean;
+  immersiveDesktop?: boolean;
+  collapsed?: boolean;
   cats: readonly OwnedCompanionCat[];
   studyOwnedCats: readonly OwnedCompanionCat[];
   unopenedPacks: number;
@@ -118,6 +120,8 @@ export type NookDeskCuriosProps = {
 export function NookDeskCurios({
   scene,
   atelierOpen,
+  immersiveDesktop = false,
+  collapsed = false,
   cats,
   studyOwnedCats,
   unopenedPacks,
@@ -154,7 +158,12 @@ export function NookDeskCurios({
   useCurioSpringEffect(teaRef, { pressRecoil: false });
 
   return (
-    <aside className={styles.deskCuriosCol} aria-label="书案器物席">
+    <aside
+      className={styles.deskCuriosCol}
+      data-immersive={immersiveDesktop ? "true" : "false"}
+      data-collapsed={collapsed ? "true" : "false"}
+      aria-label="书案器物席"
+    >
       {/* ==================== OBJECT 1: 3D HARDCOVER COMPENDIUM BOOK ==================== */}
       <button
         ref={bookRef}

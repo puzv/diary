@@ -109,11 +109,28 @@ export const NOOK_ITEM_COPY = {
     name: "黄铜百褶小台灯",
     tag: "低垂的暖黄灯罩，只照亮笔尖方寸之地",
   },
+  ceiling_pendant: {
+    name: "暖光草编吊灯",
+    tag: "垂落屋顶的一盏暖灯，夜里把整间书房烘得松软",
+  },
+  ceiling_ivy: {
+    name: "垂吊绿萝花篮",
+    tag: "麻绳吊起一篮青翠藤蔓，微风过处轻轻晃动",
+  },
+  ceiling_garland: {
+    name: "手账星星串灯",
+    tag: "缀满暖黄纸星与细灯珠，给屋顶添一弯小星河",
+  },
+  ceiling_mobile: {
+    name: "纸鹤木珠风铃",
+    tag: "手折朱红与棉白纸鹤悬于木环，随气流悠悠打转",
+  },
 } as const;
 
 export const NOOK_CATEGORY_LABELS = {
   all: "全部",
   surfaces: "🎨 墙面地板",
+  ceiling: "✨ 天花板",
   wall: "🪟 墙挂与便签",
   rug: "🧶 编织地毯",
   furniture: "🪑 书房大件",
@@ -348,6 +365,8 @@ export const HACHIMI_STUDY_UI_COPY = {
       eat: "低头细嚼鱼饼",
       play: "扑向绒羽逗猫棒",
       walk: "慢步巡看书房",
+      groom: "舔爪细细理毛",
+      stretch: "舒展身子伸懒腰",
       sit: "沐着窗光伴读",
     },
     feedPreviewBtn: "🐟 喂鱼饼 (试住)",
@@ -358,6 +377,7 @@ export const HACHIMI_STUDY_UI_COPY = {
     catCardBtn: "🃏 猫卡",
     openPackBtn: "🎁 拆包",
     inspectorLayers: {
+      ceiling: "天花板挂饰",
       wall: "墙面陈设",
       rug: "编织地毯",
       surface: "案头叠放",
@@ -383,6 +403,7 @@ export const HACHIMI_STUDY_UI_COPY = {
     formatBuyBtn: (price: number) => `🐟 ${price} 添置`,
     itemBadges: {
       stackable: "可上桌",
+      ceiling: "天花板",
       wall: "墙面",
       rug: "地毯",
       floor: "地面",

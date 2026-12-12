@@ -273,6 +273,16 @@
   100% { transform: translate(-3px, -31px) scale(0.65); opacity: 0; }
 }
 
+@keyframes dustPuff {
+  0% { transform: translate(0px, 0px) scale(0.5); opacity: 0.72; }
+  100% { transform: translate(0px, -7px) scale(1.65); opacity: 0; }
+}
+
+@keyframes tapRipple {
+  0% { transform: scale(0.35); opacity: 0.75; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+
 /* Ambient Classes */
 .foliage {
   transform-box: fill-box;
@@ -584,6 +594,18 @@
   animation: fxParticleC 1.28s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
 }
 
+.dustPuff {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dustPuff 0.5s ease-out forwards;
+}
+
+.tapRipple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tapRipple 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .foliage,
   .sunBeam,
@@ -631,7 +653,9 @@
   .floatFx,
   .fxParticleA,
   .fxParticleB,
-  .fxParticleC {
+  .fxParticleC,
+  .dustPuff,
+  .tapRipple {
     animation: none !important;
   }
 
@@ -673,6 +697,8 @@
   .fxParticleA,
   .fxParticleB,
   .fxParticleC,
+  .dustPuff,
+  .tapRipple,
   .snapRingA,
   .snapRingB {
     display: none;

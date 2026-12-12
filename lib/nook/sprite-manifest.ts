@@ -151,6 +151,18 @@ export const NOOK_ITEM_SPRITES: Record<NookItemKind, ItemSpriteSpec> = {
     spriteLitOffUrl: "/nook/items/lamp_desk_off.webp",
     spriteBox: { x: -18.8, y: -41.5, width: 37.6, height: 48.4 },
   },
+  ceiling_pendant: {
+    spriteBox: { x: -34, y: 0, width: 68, height: 84 },
+  },
+  ceiling_ivy: {
+    spriteBox: { x: -28, y: 0, width: 56, height: 86 },
+  },
+  ceiling_garland: {
+    spriteBox: { x: -66, y: 0, width: 132, height: 54 },
+  },
+  ceiling_mobile: {
+    spriteBox: { x: -34, y: 0, width: 68, height: 88 },
+  },
 };
 
 export const NOOK_SURFACE_SPRITES: {

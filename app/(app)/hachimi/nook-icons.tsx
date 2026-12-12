@@ -25,7 +25,9 @@ export type NookIconName =
   | "cafe"
   | "rest"
   | "chevronLeft"
-  | "chevronRight";
+  | "chevronRight"
+  | "sun"
+  | "moon";
 
 export function NookIcon({
   name,
@@ -149,6 +151,13 @@ export function NookIcon({
         <path d="M13.8 13.8C10.4 13.8 7.8 11.2 7.8 7.8C7.8 6.4 8.3 5.1 9.1 4.1C6.1 4.6 3.9 7.2 3.9 10.4C3.9 13.9 6.8 16.8 10.3 16.8C13 16.8 15.3 15.1 16.2 12.7C15.5 13.4 14.7 13.8 13.8 13.8Z" />
       ) : name === "chevronLeft" ? (
         <path d="M12.5 5.5L7.5 10L12.5 14.5" />
+      ) : name === "sun" ? (
+        <>
+          <circle cx="10" cy="10" r="3.4" />
+          <path d="M10 3.2V4.7M10 15.3V16.8M3.2 10H4.7M15.3 10H16.8M5.2 5.2L6.3 6.3M13.7 13.7L14.8 14.8M14.8 5.2L13.7 6.3M6.3 13.7L5.2 14.8" />
+        </>
+      ) : name === "moon" ? (
+        <path d="M14.8 12.6A5.6 5.6 0 0 1 7.4 5.2a5.8 5.8 0 1 0 7.4 7.4Z" />
       ) : (
         <path d="M7.5 5.5L12.5 10L7.5 14.5" />
       )}

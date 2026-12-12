@@ -32,6 +32,7 @@ export type NookTrayDrawerProps = {
   buyingKey: string | null;
   saveStatus: "idle" | "saving" | "saved" | "error";
   zoomMode: NookZoomMode;
+  hideZoomControls?: boolean;
   onSelectZoomMode: (mode: NookZoomMode) => void;
   onApplyPreset: (preset: "read_corner" | "study_corner") => void;
   onClearRoom: () => void;
@@ -60,6 +61,7 @@ export function NookTrayDrawer({
   buyingKey,
   saveStatus,
   zoomMode,
+  hideZoomControls = false,
   onSelectZoomMode,
   onApplyPreset,
   onClearRoom,
@@ -222,13 +224,15 @@ export function NookTrayDrawer({
           </div>
 
           <div className={styles.atelierSubTools}>
-            <NotchZoomSlider
-              value={zoomMode}
-              overviewLabel={stageCopy.zoomOverview}
-              closeupLabel={stageCopy.zoomCloseup}
-              ariaLabel={stageCopy.zoomAriaLabel}
-              onChange={onSelectZoomMode}
-            />
+            {!hideZoomControls ? (
+              <NotchZoomSlider
+                value={zoomMode}
+                overviewLabel={stageCopy.zoomOverview}
+                closeupLabel={stageCopy.zoomCloseup}
+                ariaLabel={stageCopy.zoomAriaLabel}
+                onChange={onSelectZoomMode}
+              />
+            ) : null}
 
             <div className={styles.atelierPresetGroup}>
               <button
@@ -401,11 +405,13 @@ export function NookTrayDrawer({
             const staggerIdx = Math.min(itemOffset + idx, 10);
             const badgeText = spec.stackable
               ? trayCopy.itemBadges.stackable
-              : spec.layer === "wall"
-                ? trayCopy.itemBadges.wall
-                : spec.layer === "rug"
-                  ? trayCopy.itemBadges.rug
-                  : trayCopy.itemBadges.floor;
+              : spec.layer === "ceiling"
+                ? trayCopy.itemBadges.ceiling
+                : spec.layer === "wall"
+                  ? trayCopy.itemBadges.wall
+                  : spec.layer === "rug"
+                    ? trayCopy.itemBadges.rug
+                    : trayCopy.itemBadges.floor;
 
             return (
               <article

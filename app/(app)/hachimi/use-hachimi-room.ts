@@ -314,6 +314,7 @@ export function useHachimiRoom({
         kind,
         layer: spot.layer,
         flipX: false,
+        wallSide: spot.wallSide,
         col: spot.col,
         wallY: spot.wallY,
         gx: spot.gx,
