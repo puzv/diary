@@ -23,7 +23,7 @@ import { NookLettersDesk } from "./nook-letters-desk";
 import { NookStage } from "./nook-stage";
 import { NookTrayDrawer } from "./nook-tray-drawer";
 import { type HachimiScene, NookCafeBackbarRail } from "./nook-workbench";
-import { useStudyCats } from "./use-companion-cat";
+import { formatStudyCatStatusText, useStudyCats } from "./use-companion-cat";
 import { useHachimiCompanion } from "./use-hachimi-companion";
 import { type ActiveHachimiModule, useHachimiRoom } from "./use-hachimi-room";
 import { useNookCamera } from "./use-nook-camera";
@@ -46,7 +46,6 @@ export function HachimiShell({
   const [desktopCuriosOpen, setDesktopCuriosOpen] = useState(true);
   const [bookInitialTab, setBookInitialTab] = useState<CompendiumTab>("binder");
   const [archiveInsert, setArchiveInsert] = useState<ArchiveInsertPayload | null>(null);
-  const [, setFocusCatCode] = useState<string | undefined>(undefined);
 
   const handleCloseModule = useCallback(() => {
     setActiveModule("none");
@@ -165,7 +164,6 @@ export function HachimiShell({
     roomStateRef,
     setRoomState,
     setScene,
-    setFocusCatCode,
     showToast,
   });
 
@@ -208,6 +206,7 @@ export function HachimiShell({
   const {
     registerCatGroupRef,
     registerCatRigHandle,
+    syncCatsNow,
     visual: catsVisual,
     fxItems,
     dustPuffs,
@@ -262,35 +261,12 @@ export function HachimiShell({
     if (arranging) {
       return saveStatus === "saving" ? stageCopy.savingHint : stageCopy.arrangingHint;
     }
-    if (cats.length === 0) {
-      return `${displayStudyCats[0]?.name ?? "糯米"} · ${stageCopy.catStatusPreviewSuffix}`;
-    }
-    if (displayStudyCats.length === 0) {
-      return stageCopy.catStatusEmptyStudy;
-    }
-    if (displayStudyCats.length > 1) {
-      return `${displayStudyCats.map((c) => c.name).join(" · ")}（${displayStudyCats.length} 只）`;
-    }
-    const lead = displayStudyCats[0];
-    const vis = catsVisual.byId[lead.id];
-    if (vis?.eyeState === "happy" && vis.pose !== "play") {
-      return `${lead.name} · ${stageCopy.catStatusPurring}`;
-    }
-    const poseLabel =
-      vis?.pose === "sleep"
-        ? stageCopy.catPoses.sleep
-        : vis?.pose === "eat"
-          ? stageCopy.catPoses.eat
-          : vis?.pose === "play"
-            ? stageCopy.catPoses.play
-            : vis?.pose === "groom"
-              ? stageCopy.catPoses.groom
-              : vis?.pose === "stretch"
-                ? stageCopy.catPoses.stretch
-                : vis?.pose === "walk"
-                  ? stageCopy.catPoses.walk
-                  : stageCopy.catPoses.sit;
-    return `${lead.name} · ${poseLabel}`;
+    return formatStudyCatStatusText({
+      displayCats: displayStudyCats,
+      catsVisualById: catsVisual.byId,
+      hasOwnedCats: cats.length > 0,
+      compact: true,
+    });
   }, [arranging, cats.length, catsVisual.byId, displayStudyCats, saveStatus]);
 
   const handleSwitchScene = useCallback(
@@ -374,6 +350,7 @@ export function HachimiShell({
                 stageRef={stageRef}
                 registerCatGroupRef={registerCatGroupRef}
                 registerCatRigHandle={registerCatRigHandle}
+                syncCatsNow={syncCatsNow}
                 roomState={roomState}
                 displayCats={displayStudyCats}
                 hasOwnedCats={cats.length > 0}

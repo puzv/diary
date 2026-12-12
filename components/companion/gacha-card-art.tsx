@@ -64,7 +64,17 @@ function CardSpriteForeground({
   );
 }
 
-function PixelLayers({ template, craft }: { template: CatCardTemplate; craft: CatCraft }) {
+function PixelLayers({
+  template,
+  craft,
+  includeMid,
+  includeFg,
+}: {
+  template: CatCardTemplate;
+  craft: CatCraft;
+  includeMid: boolean;
+  includeFg: boolean;
+}) {
   const isGold = craft === "gold";
   const isHolo = craft === "holo";
   const isSilver = craft === "silver";
@@ -162,7 +172,7 @@ function PixelLayers({ template, craft }: { template: CatCardTemplate; craft: Ca
         )}
       </svg>
     ),
-    mid: (
+    mid: includeMid ? (
       <svg viewBox="0 0 120 120" shapeRendering="crispEdges" aria-hidden="true">
         <rect x="28" y="20" width="64" height="44" fill={windowFill} />
         <rect x="26" y="18" width="68" height="4" fill={frameFill} />
@@ -229,8 +239,8 @@ function PixelLayers({ template, craft }: { template: CatCardTemplate; craft: Ca
           }
         />
       </svg>
-    ),
-    fg: (
+    ) : null,
+    fg: includeFg ? (
       <svg viewBox="0 0 120 120" shapeRendering="crispEdges" aria-hidden="true">
         <rect x="40" y="94" width="40" height="6" fill="rgba(12,16,24,0.34)" />
         <rect x="76" y="66" width="8" height="22" fill={coat.tail} />
@@ -259,11 +269,23 @@ function PixelLayers({ template, craft }: { template: CatCardTemplate; craft: Ca
         <rect x="44" y="66" width="32" height="4" fill={isSilver ? "#94a3b8" : "#c84b38"} />
         <rect x="57" y="69" width="6" height="6" fill={isSilver ? "#f8fafc" : "#f59e0b"} />
       </svg>
-    ),
+    ) : null,
   };
 }
 
-function CollageLayers({ template, craft, uid }: { template: CatCardTemplate; craft: CatCraft; uid: string }) {
+function CollageLayers({
+  template,
+  craft,
+  uid,
+  includeMid,
+  includeFg,
+}: {
+  template: CatCardTemplate;
+  craft: CatCraft;
+  uid: string;
+  includeMid: boolean;
+  includeFg: boolean;
+}) {
   const isGold = craft === "gold";
   const isHolo = craft === "holo";
   const isSilver = craft === "silver";
@@ -350,7 +372,7 @@ function CollageLayers({ template, craft, uid }: { template: CatCardTemplate; cr
         <circle cx="34" cy="40" r="24" fill="#e3d6c1" opacity="0.7" />
       </svg>
     ),
-    mid: isGold ? (
+    mid: !includeMid ? null : isGold ? (
       <svg viewBox="0 0 200 200" aria-hidden="true">
         <defs>
           <linearGradient id={haloId} x1="0" y1="0" x2="1" y2="1">
@@ -403,7 +425,7 @@ function CollageLayers({ template, craft, uid }: { template: CatCardTemplate; cr
         <path d="M164 148 Q182 118 156 98 Q144 120 154 148 Z" fill="#b86b52" stroke="#ffffff" strokeWidth="3" />
       </svg>
     ),
-    fg: (
+    fg: includeFg ? (
       <svg viewBox="0 0 200 200" aria-hidden="true">
         <defs>
           <linearGradient id={rimId} x1="0" y1="0" x2="1" y2="1">
@@ -470,11 +492,23 @@ function CollageLayers({ template, craft, uid }: { template: CatCardTemplate; cr
           </g>
         </g>
       </svg>
-    ),
+    ) : null,
   };
 }
 
-function JournalLayers({ template, craft, uid }: { template: CatCardTemplate; craft: CatCraft; uid: string }) {
+function JournalLayers({
+  template,
+  craft,
+  uid,
+  includeMid,
+  includeFg,
+}: {
+  template: CatCardTemplate;
+  craft: CatCraft;
+  uid: string;
+  includeMid: boolean;
+  includeFg: boolean;
+}) {
   const isGold = craft === "gold";
   const isHolo = craft === "holo";
   const isSilver = craft === "silver";
@@ -544,7 +578,7 @@ function JournalLayers({ template, craft, uid }: { template: CatCardTemplate; cr
         <line x1="0" y1="136" x2="200" y2="136" stroke="#b69a74" strokeWidth="1.5" />
       </svg>
     ),
-    mid: isGold ? (
+    mid: !includeMid ? null : isGold ? (
       <svg viewBox="0 0 200 200" aria-hidden="true">
         <path d="M44 128 V68 A56 56 0 0 1 156 68 V128 Z" fill="#3a2206" stroke="#fde047" strokeWidth="3.6" />
         <circle cx="100" cy="70" r="24" fill="#fef08a" opacity="0.22" />
@@ -600,7 +634,7 @@ function JournalLayers({ template, craft, uid }: { template: CatCardTemplate; cr
         <path d="M48 146 L52 170" stroke="#c84b38" strokeWidth="2.2" />
       </svg>
     ),
-    fg: (
+    fg: includeFg ? (
       <svg viewBox="0 0 200 200" aria-hidden="true">
         <g
           stroke={isSilver ? "#e2e8f0" : "#46392e"}
@@ -643,16 +677,21 @@ function JournalLayers({ template, craft, uid }: { template: CatCardTemplate; cr
           ) : null}
         </g>
       </svg>
-    ),
+    ) : null,
   };
 }
 
-function useCardLayers(template: CatCardTemplate, craftOverride?: CatCraft) {
+function useCardLayers(
+  template: CatCardTemplate,
+  craftOverride: CatCraft | undefined,
+  includeMid: boolean,
+  includeFg: boolean,
+) {
   const uid = useId().replace(/:/g, "");
   const craft = craftOverride ?? template.craft;
-  if (template.artStyle === "pixel") return PixelLayers({ template, craft });
-  if (template.artStyle === "collage") return CollageLayers({ template, craft, uid });
-  return JournalLayers({ template, craft, uid });
+  if (template.artStyle === "pixel") return PixelLayers({ template, craft, includeMid, includeFg });
+  if (template.artStyle === "collage") return CollageLayers({ template, craft, uid, includeMid, includeFg });
+  return JournalLayers({ template, craft, uid, includeMid, includeFg });
 }
 
 export function GachaCardArtPlanes({
@@ -673,9 +712,9 @@ export function GachaCardArtPlanes({
   filigreeClass: string;
 }) {
   const craft = craftOverride ?? template.craft;
-  const layers = useCardLayers(template, craft);
   const spriteSpec = CAT_TEMPLATE_SPRITES[template.templateCode];
   const cardUrl = spriteSpec?.cardUrl;
+  const layers = useCardLayers(template, craft, true, !cardUrl);
   const pixelated = Boolean(spriteSpec?.pixelated || template.artStyle === "pixel");
   const filigreeColor =
     craft === "gold"
@@ -729,9 +768,9 @@ export function GachaCardMiniThumb({
   craftOverride?: CatCraft;
 }) {
   const craft = craftOverride ?? template.craft;
-  const layers = useCardLayers(template, craft);
   const spriteSpec = CAT_TEMPLATE_SPRITES[template.templateCode];
   const cardUrl = spriteSpec?.cardUrl;
+  const layers = useCardLayers(template, craft, false, !cardUrl);
   const pixelated = Boolean(spriteSpec?.pixelated || template.artStyle === "pixel");
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}>

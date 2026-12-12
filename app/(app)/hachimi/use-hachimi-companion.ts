@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import {
   dispatchCompanionCatAction,
@@ -28,9 +28,6 @@ import {
   toRoamingCatSpec,
 } from "@/lib/nook-catalog";
 import {
-  type HachimiSandboxSnapshot,
-  IS_DEV_SANDBOX_AVAILABLE,
-  buildDevSandboxSnapshot,
   simulateSandboxDispatchCat,
   simulateSandboxFeedStudy,
   simulateSandboxPromoteCat,
@@ -39,6 +36,8 @@ import {
 } from "./dev-sandbox";
 import type { HachimiScene } from "./nook-workbench";
 import { useHachimiCafeAndLetters } from "./use-hachimi-cafe-letters";
+import { formatCooldownShort, useHachimiClock } from "./use-hachimi-clock";
+import { useHachimiSandbox } from "./use-hachimi-sandbox";
 import { newRequestId } from "./use-nook-drag";
 
 export type TearModalState = {
@@ -48,13 +47,6 @@ export type TearModalState = {
   isDuplicate: boolean;
   fishBonus: number;
 };
-
-export function formatCooldownShort(ms: number): string {
-  const mins = Math.max(1, Math.ceil(ms / 60_000));
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return h > 0 ? `${h}h${m > 0 ? `${m}m` : ""}` : `${m}m`;
-}
 
 export function useHachimiCompanion({
   initial,
@@ -67,7 +59,6 @@ export function useHachimiCompanion({
   roomStateRef,
   setRoomState,
   setScene,
-  setFocusCatCode,
   showToast,
 }: {
   initial: CompanionSummary;
@@ -80,7 +71,6 @@ export function useHachimiCompanion({
   roomStateRef: React.MutableRefObject<NookRoomState>;
   setRoomState: React.Dispatch<React.SetStateAction<NookRoomState>>;
   setScene: React.Dispatch<React.SetStateAction<HachimiScene>>;
-  setFocusCatCode: React.Dispatch<React.SetStateAction<string | undefined>>;
   showToast: (msg: string, tone?: "neutral" | "ok" | "error") => void;
 }) {
   const [stamps, setStamps] = useState(initial.stamps);
@@ -90,9 +80,6 @@ export function useHachimiCompanion({
   const [studyFeedState, setStudyFeedState] = useState<StudyFeedState>(initial.studyFeedState);
   const [cafeState, setCafeState] = useState<CafeState>(initial.cafeState);
   const [letters, setLetters] = useState<CompanionLetter[]>(initial.letters);
-  const [nowMs, setNowMs] = useState<number>(initial.serverNowMs);
-
-  const realSnapshotRef = useRef<(HachimiSandboxSnapshot & { roomState: NookRoomState }) | null>(null);
 
   const [pullingPack, setPullingPack] = useState(false);
   const [dispatchingCatId, setDispatchingCatId] = useState<string | null>(null);
@@ -105,60 +92,16 @@ export function useHachimiCompanion({
   const pullReqIdRef = useRef<{ payMode: "pack" | "stamps"; id: string } | null>(null);
   const modalSeqRef = useRef(0);
 
-  // Latest-state ref so the 30s background clock skips re-rendering whenever
-  // visible tip-jar / cooldown numbers haven't changed.
-  const clockWatchRef = useRef({
+  const { nowMs, setNowMs } = useHachimiClock({
+    initialNowMs: initial.serverNowMs,
     today: initial.today,
     studyFeedState,
     cafeState,
     cats,
   });
 
-  useEffect(() => {
-    clockWatchRef.current = {
-      today: initial.today,
-      studyFeedState,
-      cafeState,
-      cats,
-    };
-  }, [cafeState, cats, initial.today, studyFeedState]);
-
-  useEffect(() => {
-    const tickIfVisibleMetricChanged = () => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      const nextNow = Date.now();
-      setNowMs((prevNow) => {
-        const w = clockWatchRef.current;
-        const prevJar = computeCafeTipJar(w.cafeState, w.cats, prevNow);
-        const nextJar = computeCafeTipJar(w.cafeState, w.cats, nextNow);
-        if (
-          prevJar.totalFish !== nextJar.totalFish ||
-          prevJar.fillPct !== nextJar.fillPct
-        ) {
-          return nextNow;
-        }
-        const prevFeed = getStudyFeedAvailability(w.studyFeedState, w.today, prevNow);
-        const nextFeed = getStudyFeedAvailability(w.studyFeedState, w.today, nextNow);
-        if (prevFeed.canFeed !== nextFeed.canFeed || prevFeed.reason !== nextFeed.reason) {
-          return nextNow;
-        }
-        if (
-          prevFeed.reason === "cooldown" &&
-          formatCooldownShort(prevFeed.cooldownRemainingMs) !==
-            formatCooldownShort(nextFeed.cooldownRemainingMs)
-        ) {
-          return nextNow;
-        }
-        return prevNow;
-      });
-    };
-
-    const timer = window.setInterval(tickIfVisibleMetricChanged, 30_000);
-    document.addEventListener("visibilitychange", tickIfVisibleMetricChanged);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", tickIfVisibleMetricChanged);
-    };
+  const clearTearModal = useCallback(() => {
+    setTearModal(null);
   }, []);
 
   const studyOwnedCats = useMemo(
@@ -290,6 +233,7 @@ export function useHachimiCompanion({
       roomStateRef,
       sandboxMode,
       setFish,
+      setNowMs,
       showToast,
       studyCatIds,
       studyFeedState,
@@ -325,7 +269,6 @@ export function useHachimiCompanion({
         setFish(sim.fish);
         setCats(sim.cats);
         setStudyCatIds(sim.studyCatIds);
-        setFocusCatCode(sim.cat.templateCode);
         setTearModal({
           key: ++modalSeqRef.current,
           catId: sim.cat.id,
@@ -363,7 +306,6 @@ export function useHachimiCompanion({
           if (!exists) return [...prev, res.cat];
           return prev.map((c) => (c.templateCode === res.cat.templateCode ? res.cat : c));
         });
-        setFocusCatCode(res.cat.templateCode);
         setTearModal({
           key: ++modalSeqRef.current,
           catId: res.cat.id,
@@ -383,7 +325,6 @@ export function useHachimiCompanion({
       pullingPack,
       sandboxMode,
       setFish,
-      setFocusCatCode,
       showToast,
       stamps,
       studyCatIds,
@@ -456,7 +397,7 @@ export function useHachimiCompanion({
         setCafeBusy(false);
       }
     },
-    [cafeBusy, cafeState, cats, dispatchingCatId, sandboxMode, setScene, showToast, studyCatIds],
+    [cafeBusy, cafeState, cats, dispatchingCatId, sandboxMode, setNowMs, setScene, showToast, studyCatIds],
   );
 
   const handlePromoteCat = useCallback(
@@ -553,94 +494,34 @@ export function useHachimiCompanion({
     showToast,
   });
 
-  const handleEnterSandbox = useCallback(() => {
-    if (!IS_DEV_SANDBOX_AVAILABLE || sandboxMode) return;
-    realSnapshotRef.current = {
-      stamps,
-      fish,
-      unopenedPacks,
-      cats,
-      studyCatIds,
-      studyFeedState,
-      cafeState,
-      letters,
-      inventory,
-      roomState: roomStateRef.current,
-    };
-    const now = Date.now();
-    const snap = buildDevSandboxSnapshot(initial.today, now);
-    setSandboxMode(true);
-    setStamps(snap.stamps);
-    setFish(snap.fish);
-    setUnopenedPacks(snap.unopenedPacks);
-    setCats(snap.cats);
-    setStudyCatIds(snap.studyCatIds);
-    setStudyFeedState(snap.studyFeedState);
-    setCafeState(snap.cafeState);
-    setLetters(snap.letters);
-    setInventory(snap.inventory);
-    setNowMs(now);
-    setTearModal(null);
-    showToast("已开启本地内存沙盒（不写数据库，棉棉可直接连续晋升至 UR 火漆章）", "ok");
-  }, [
-    cafeState,
-    cats,
-    fish,
-    initial.today,
-    inventory,
-    letters,
-    roomStateRef,
+  const sandboxControls = useHachimiSandbox({
+    today: initial.today,
     sandboxMode,
-    setFish,
-    setInventory,
     setSandboxMode,
-    showToast,
     stamps,
-    studyCatIds,
-    studyFeedState,
+    setStamps,
+    fish,
+    setFish,
     unopenedPacks,
-  ]);
-
-  const handleExitSandbox = useCallback(() => {
-    const real = realSnapshotRef.current;
-    setSandboxMode(false);
-    setTearModal(null);
-    if (real) {
-      setStamps(real.stamps);
-      setFish(real.fish);
-      setUnopenedPacks(real.unopenedPacks);
-      setCats(real.cats);
-      setStudyCatIds(real.studyCatIds);
-      setStudyFeedState(real.studyFeedState);
-      setCafeState(real.cafeState);
-      setLetters(real.letters);
-      setInventory(real.inventory);
-      roomStateRef.current = real.roomState;
-      setRoomState(real.roomState);
-      realSnapshotRef.current = null;
-    }
-    showToast("已退出内存沙盒，恢复真实账号存档");
-  }, [roomStateRef, setFish, setInventory, setRoomState, setSandboxMode, showToast]);
-
-  const handleBoostSandbox = useCallback(() => {
-    setFish((prev) => prev + 1000);
-    setUnopenedPacks((prev) => prev + 2);
-    setStamps((prev) => prev + 7);
-    setCats((prev) => prev.map((c) => ({ ...c, affection: c.affection + 300 })));
-    showToast("沙盒：全员 +300 好感 · +1000 鱼干 · +2 猫包", "ok");
-  }, [setFish, showToast]);
-
-  const handleResetSandboxCooldowns = useCallback(() => {
-    setStudyFeedState({ date: initial.today, count: 0, lastFedAtMs: 0 });
-    setCafeState((prev) => ({
-      ...prev,
-      orderCount: 0,
-      customerServed: false,
-      customerReply: "",
-      bankedFish: prev.bankedFish + 60,
-    }));
-    showToast("沙盒：已重置 4h 投喂冷却与猫咖熟客上限，小费罐 +60", "ok");
-  }, [initial.today, showToast]);
+    setUnopenedPacks,
+    cats,
+    setCats,
+    studyCatIds,
+    setStudyCatIds,
+    studyFeedState,
+    setStudyFeedState,
+    cafeState,
+    setCafeState,
+    letters,
+    setLetters,
+    inventory,
+    setInventory,
+    roomStateRef,
+    setRoomState,
+    setNowMs,
+    clearTearModal,
+    showToast,
+  });
 
   const liveTearCat = useMemo(() => {
     if (!tearModal) return null;
@@ -678,10 +559,7 @@ export function useHachimiCompanion({
     handleDispatchCat,
     handlePromoteCat,
     handleRenameCat,
-    handleEnterSandbox,
-    handleExitSandbox,
-    handleBoostSandbox,
-    handleResetSandboxCooldowns,
+    ...sandboxControls,
     ...cafeAndLetters,
   };
 }

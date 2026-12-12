@@ -68,7 +68,7 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
   const reunionBodyTemplate = LETTER_TEMPLATES_COPY.reunion.formatBody(999999);
 
   const [row] = await getPrisma().$queryRaw<BootstrapRow[]>`
-    WITH prev AS (
+    WITH prev AS MATERIALIZED (
       SELECT
         "last_app_checkin_date",
         to_char("last_nook_visit_date", 'YYYY-MM-DD') AS "prev_nook_visit_date",
@@ -82,6 +82,7 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
         "letters"
       FROM "companion_profiles"
       WHERE "owner_id" = ${ownerId}::uuid
+      FOR UPDATE
     ), lead_cat AS (
       SELECT
         c."id"::text AS "id",

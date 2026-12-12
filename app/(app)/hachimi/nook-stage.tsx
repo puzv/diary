@@ -1,19 +1,15 @@
 "use client";
 
 import type React from "react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
 import type { CatRigHandle } from "@/components/companion/cat-rig-types";
 import artStyles from "@/components/companion/nook-art.module.css";
 import { NookCatGraphic } from "@/components/companion/nook-cat-art";
-import { NookItemGraphic, NookSvgDefs } from "@/components/companion/nook-decor-art";
 import { isMotionEnabled } from "@/components/moments/spring";
 import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import {
-  DEFAULT_NOTE_TEXT,
   FLOORINGS,
-  MAX_NOTE_LENGTH,
-  NOOK_ITEM_SPRITES,
   NOOK_SURFACE_SPRITES,
   NookCatalog,
   type NookPlacedItem,
@@ -21,7 +17,6 @@ import {
   type NookWallSide,
   type RoamingCatSpec,
   STUDY_3D,
-  type StandeeProjectionMode,
   type StudyCamera3D,
   type Vec3,
   WALLPAPERS,
@@ -29,68 +24,37 @@ import {
   buildStandeeWorld3dCardTransform,
   getCatTemplate,
   getItemWorldPosition3D,
-  getStandeeExtrusionSliceOffsets,
-  getStandeeExtrusionSpec,
   getStandeeProjectionMode,
   getStandeeWorldYawDeg,
   gridFloorToWorld,
   normalizeWallSide,
   project3D,
-  wallToLocalPx,
   wallToWorld,
 } from "@/lib/nook-catalog";
 import styles from "./hachimi.module.css";
-import { NookIcon, PullCordSwitch, cleanCopy } from "./nook-moments";
-import type {
-  DustPuffFx,
-  FloatingFx,
-  FloorTapRippleFx,
-  StudyCatsVisualState,
+import { NookIcon, cleanCopy } from "./nook-moments";
+import { NookStageColophon } from "./nook-stage-inspector";
+import {
+  NookStageStandeeItem,
+  type PartitionedStandee,
+  type StandeeTrack,
+} from "./nook-stage-standee";
+import { NookStageWallPlane } from "./nook-stage-wall-plane";
+import {
+  type DustPuffFx,
+  type FloatingFx,
+  type FloorTapRippleFx,
+  type StudyCatsVisualState,
+  formatStudyCatStatusText,
 } from "./use-companion-cat";
 import type { NookCameraPreset } from "./use-nook-camera";
 import type { DragUiState } from "./use-nook-drag";
 
-function WallNoteForm({
-  itemId,
-  initialText,
-  onSave,
-}: {
-  itemId: string;
-  initialText: string;
-  onSave: (id: string, draftText: string) => void;
-}) {
-  const [noteDraft, setNoteDraft] = useState(initialText);
-
-  return (
-    <form
-      className={styles.noteForm}
-      onSubmit={(e) => {
-        e.preventDefault();
-        const trimmed = noteDraft.trim().slice(0, MAX_NOTE_LENGTH) || DEFAULT_NOTE_TEXT;
-        setNoteDraft(trimmed);
-        onSave(itemId, trimmed);
-      }}
-    >
-      <input
-        type="text"
-        className={styles.noteInput}
-        maxLength={MAX_NOTE_LENGTH}
-        value={noteDraft}
-        onChange={(e) => setNoteDraft(e.target.value)}
-        placeholder={HACHIMI_STUDY_UI_COPY.stage.wallNotePlaceholder}
-        aria-label={HACHIMI_STUDY_UI_COPY.stage.wallNoteAriaLabel}
-      />
-      <button type="submit" className={styles.inspActionBtn}>
-        <span>{HACHIMI_STUDY_UI_COPY.stage.wallNoteSaveBtn}</span>
-      </button>
-    </form>
-  );
-}
-
 export type NookStageProps = {
   stageRef: React.RefObject<HTMLDivElement | null>;
-  registerCatGroupRef: (catId: string, node: HTMLDivElement | null) => void;
+  registerCatGroupRef: (catId: string, node: HTMLDivElement | null, fallbackIdx?: number) => void;
   registerCatRigHandle?: (catId: string, handle: CatRigHandle | null) => void;
+  syncCatsNow: (cam?: StudyCamera3D) => void;
   roomState: NookRoomState;
   displayCats: readonly RoamingCatSpec[];
   hasOwnedCats: boolean;
@@ -127,16 +91,6 @@ export type NookStageProps = {
   onQuickOpenPack: () => void;
 };
 
-type StandeeTrack = {
-  slotEl: HTMLDivElement;
-  cardEl: HTMLDivElement | null;
-  projectionMode: StandeeProjectionMode;
-  world: Vec3;
-  worldYawDeg: number;
-  depthBias: number;
-  lastFovStr: string;
-};
-
 type LampHaloTrack = {
   el: HTMLDivElement;
   world: Vec3;
@@ -148,20 +102,13 @@ type FxTrack = {
 };
 
 const BACK_WALL_COLS = Array.from({ length: STUDY_3D.cols + 1 }, (_, i) => i);
-const SIDE_WALL_COLS = [0, 1, 2, 3, 4, 5, STUDY_3D.sideWallCols];
 const FLOOR_ROW_STOPS = [0, 1, 2, 3, 4, 5, STUDY_3D.rows];
-const WALL_GUIDE_YS = [88, 146, 198];
-
-function getWallSideLabel(side: NookWallSide): string {
-  if (side === "left") return "左墙";
-  if (side === "right") return "右墙";
-  return "正墙";
-}
 
 export function NookStage({
   stageRef,
   registerCatGroupRef,
   registerCatRigHandle,
+  syncCatsNow,
   roomState,
   displayCats,
   hasOwnedCats,
@@ -266,7 +213,7 @@ export function NookStage({
     pulseTimersRef.current.set(key, timerId);
   }, []);
 
-  // Zero-re-render 60fps synchronization of CSS 3D room box + projected foreground standees/halos/FX
+  // Zero-re-render 60fps synchronization of CSS 3D room box + projected foreground standees/halos/FX/cats
   useEffect(() => {
     return subscribeCamera((cam) => {
       const worldEl = world3dRef.current;
@@ -298,13 +245,15 @@ export function NookStage({
         const proj = project3D(track.world.x, track.world.y, track.world.z, cam);
         track.el.style.transform = `translate3d(${proj.sx.toFixed(1)}px, ${proj.sy.toFixed(1)}px, 0)`;
       }
+      syncCatsNow(cam);
     });
-  }, [subscribeCamera]);
+  }, [subscribeCamera, syncCatsNow]);
 
   // Synchronously re-apply live 60fps camera transforms before browser paint whenever React updates items/FX
   useLayoutEffect(() => {
     syncCameraNow();
-  }, [camera3D, fxItems, roomState.placed, syncCameraNow]);
+    syncCatsNow();
+  }, [camera3D, fxItems, roomState.placed, syncCameraNow, syncCatsNow]);
 
   useEffect(() => {
     const prevMeta = prevPlacedMetaRef.current;
@@ -384,14 +333,7 @@ export function NookStage({
   const partitioned = useMemo(() => {
     const walls: Record<NookWallSide, NookPlacedItem[]> = { back: [], left: [], right: [] };
     const rugs: NookPlacedItem[] = [];
-    const standees: Array<{
-      item: NookPlacedItem;
-      projectionMode: StandeeProjectionMode;
-      world: Vec3;
-      worldYawDeg: number;
-      depthBias: number;
-      isCeiling: boolean;
-    }> = [];
+    const standees: PartitionedStandee[] = [];
     const lamps: Array<{ item: NookPlacedItem; world: Vec3 }> = [];
     const windows: Array<{ item: NookPlacedItem; side: NookWallSide }> = [];
 
@@ -468,259 +410,15 @@ export function NookStage({
 
   const stageCopy = HACHIMI_STUDY_UI_COPY.stage;
 
-  const catStatusText = useMemo(() => {
-    if (!hasOwnedCats) {
-      return `${displayCats[0]?.name ?? "糯米"} · ${stageCopy.catStatusPreviewSuffix}`;
-    }
-    if (displayCats.length === 0) {
-      return stageCopy.catStatusEmptyStudy;
-    }
-    if (displayCats.length > 1) {
-      return `${displayCats.map((c) => c.name).join(" · ")}（${displayCats.length} 只伴读中）`;
-    }
-    const lead = displayCats[0];
-    const vis = catsVisual.byId[lead.id];
-    if (vis?.eyeState === "happy" && vis.pose !== "play") {
-      return `${lead.name} · ${stageCopy.catStatusPurring}`;
-    }
-    const poseLabel =
-      vis?.pose === "sleep"
-        ? stageCopy.catPoses.sleep
-        : vis?.pose === "eat"
-          ? stageCopy.catPoses.eat
-          : vis?.pose === "play"
-            ? stageCopy.catPoses.play
-            : vis?.pose === "groom"
-              ? stageCopy.catPoses.groom
-              : vis?.pose === "stretch"
-                ? stageCopy.catPoses.stretch
-                : vis?.pose === "walk"
-                  ? stageCopy.catPoses.walk
-                  : stageCopy.catPoses.sit;
-    return `${lead.name} · ${poseLabel}`;
-  }, [catsVisual.byId, displayCats, hasOwnedCats, stageCopy]);
-
-  const isInspectingItem = Boolean(arranging && selectedItem);
-
-  const renderWallPlaneContent = (side: NookWallSide) => {
-    const isBack = side === "back";
-    const planeW = isBack ? STUDY_3D.roomW : STUDY_3D.roomD;
-    const colStops = isBack ? BACK_WALL_COLS : SIDE_WALL_COLS;
-    const unit = isBack ? STUDY_3D.tileW : STUDY_3D.tileD;
-    const items = partitioned.walls[side];
-
-    const dragWallPreview =
-      dragUi?.preview?.layer === "wall" && dragUi.preview.wallSide === side ? dragUi.preview : null;
-    const selectedWallItem =
-      arranging &&
-      !dragUi?.preview &&
-      selectedItem?.layer === "wall" &&
-      normalizeWallSide(selectedItem.wallSide) === side
-        ? selectedItem
-        : null;
-
-    return (
-      <>
-        {/* Wallpaper texture spanning wall */}
-        <div
-          className={styles.wallSurfaceClip}
-          style={{ background: wallFallbackBg }}
-          aria-hidden="true"
-        >
-          {wallSpriteUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={wallSpriteUrl}
-              alt=""
-              draggable={false}
-              className={styles.wallSurfaceImg}
-              style={{ filter: surfaceFilter }}
-            />
-          ) : null}
-          <div className={styles.wallCrownMolding} />
-          <div className={styles.wallBaseboard} />
-          <div className={styles.wallCornerShade} data-side={side} />
-        </div>
-
-        {/* Front architectural bleed strip on Left & Right walls to seal ultrawide translucent edges */}
-        {side === "left" ? (
-          <div
-            className={styles.wallBleedLeft}
-            style={{ width: `${STUDY_3D.frontBleedZ}px`, background: wallFallbackBg }}
-            aria-hidden="true"
-          >
-            {wallSpriteUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={wallSpriteUrl}
-                alt=""
-                draggable={false}
-                className={styles.wallSurfaceImg}
-                style={{ filter: surfaceFilter }}
-              />
-            ) : null}
-            <div className={styles.wallCrownMolding} />
-            <div className={styles.wallBaseboard} />
-          </div>
-        ) : null}
-        {side === "right" ? (
-          <div
-            className={styles.wallBleedRight}
-            style={{ width: `${STUDY_3D.frontBleedZ}px`, background: wallFallbackBg }}
-            aria-hidden="true"
-          >
-            {wallSpriteUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={wallSpriteUrl}
-                alt=""
-                draggable={false}
-                className={styles.wallSurfaceImg}
-                style={{ filter: surfaceFilter }}
-              />
-            ) : null}
-            <div className={styles.wallCrownMolding} />
-            <div className={styles.wallBaseboard} />
-          </div>
-        ) : null}
-
-        {/* Dashed Arrange Grid Guides on this Wall */}
-        <svg
-          className={styles.planeGridSvg}
-          viewBox={`0 0 ${planeW} ${STUDY_3D.roomH}`}
-          style={{ opacity: arranging ? 1 : 0 }}
-          aria-hidden="true"
-        >
-          {colStops.map((c) => (
-            <line
-              key={`${side}-c-${c}`}
-              x1={c * unit}
-              y1={14}
-              x2={c * unit}
-              y2={STUDY_3D.roomH - 12}
-              stroke={isDark ? "#b8d0c0" : "#5e4e3c"}
-              strokeWidth={0.9}
-              strokeDasharray="4 4"
-              opacity={0.34}
-            />
-          ))}
-          {WALL_GUIDE_YS.map((wy) => {
-            const { ly } = wallToLocalPx(side, 0, wy);
-            return (
-              <line
-                key={`${side}-y-${wy}`}
-                x1={0}
-                y1={ly}
-                x2={planeW}
-                y2={ly}
-                stroke={isDark ? "#b8d0c0" : "#5e4e3c"}
-                strokeWidth={0.8}
-                strokeDasharray="4 5"
-                opacity={0.3}
-              />
-            );
-          })}
-          {dragWallPreview ? (
-            <rect
-              x={dragWallPreview.col * unit}
-              y={wallToLocalPx(side, 0, dragWallPreview.wallY).ly - 68}
-              width={dragWallPreview.wCols * unit}
-              height={72}
-              rx={7}
-              fill={dragWallPreview.ok ? "#38594e" : "#c84b38"}
-              fillOpacity={0.18}
-              stroke={dragWallPreview.ok ? "#38594e" : "#c84b38"}
-              strokeWidth={2.2}
-              strokeDasharray="6 4"
-              className={snapPulseClass}
-            />
-          ) : selectedWallItem &&
-            typeof selectedWallItem.col === "number" &&
-            typeof selectedWallItem.wallY === "number" ? (
-            <rect
-              x={selectedWallItem.col * unit}
-              y={wallToLocalPx(side, 0, selectedWallItem.wallY).ly - 68}
-              width={(NookCatalog[selectedWallItem.kind].wCols ?? 1) * unit}
-              height={72}
-              rx={7}
-              fill="#b87d32"
-              fillOpacity={0.1}
-              stroke="#b87d32"
-              strokeWidth={2}
-              strokeDasharray="6 4"
-              className={artStyles.idleSelection}
-            />
-          ) : null}
-        </svg>
-
-        {/* Wall-Mounted Items (flat in true 3D perspective on Back / Left / Right Wall!) */}
-        {items.map((item) => {
-          const spec = NookCatalog[item.kind];
-          const wCols = spec.wCols ?? 1;
-          const col = item.col ?? 0;
-          const wallY = item.wallY ?? spec.defaultY ?? 156;
-          const { lx, ly } = wallToLocalPx(side, col + wCols / 2, wallY);
-          const isDragging = dragUi?.draggingId === item.id;
-          const isSurfaceTarget = dragUi?.surfaceParentId === item.id;
-          return (
-            <div
-              key={item.id}
-              className={styles.wallItemAnchor}
-              style={{ left: `${lx}px`, top: `${ly}px` }}
-            >
-              <svg
-                className={styles.wallItemSvg}
-                viewBox="-84 -116 168 148"
-                width="168"
-                height="148"
-              >
-                <g
-                  className={styles.svgItem}
-                  data-arranging={arranging ? "true" : "false"}
-                  data-dragging={isDragging ? "true" : "false"}
-                  transform={item.flipX ? "scale(-1 1)" : undefined}
-                  onPointerDown={(e) => onStartMoveDrag(e, item)}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <g
-                    ref={(node) => registerItemMotionRef(item.id, node)}
-                    className={
-                      isDragging
-                        ? `${artStyles.itemMotion} ${artStyles.itemDragging}`
-                        : artStyles.itemMotion
-                    }
-                  >
-                    <NookItemGraphic
-                      kind={item.kind}
-                      prefix="nook-room"
-                      isDark={isDark}
-                      lit={item.lit !== false}
-                      animated
-                    />
-                  </g>
-                  {isSurfaceTarget ? (
-                    <ellipse
-                      cx={0}
-                      cy={spec.surfaceOffsetY ?? -6}
-                      rx={36}
-                      ry={10}
-                      fill="#38594e"
-                      fillOpacity={0.22}
-                      stroke="#38594e"
-                      strokeWidth={1.8}
-                      strokeDasharray="4 3"
-                      className={snapPulseClass}
-                      pointerEvents="none"
-                    />
-                  ) : null}
-                </g>
-              </svg>
-            </div>
-          );
-        })}
-      </>
-    );
-  };
+  const catStatusText = useMemo(
+    () =>
+      formatStudyCatStatusText({
+        displayCats,
+        catsVisualById: catsVisual.byId,
+        hasOwnedCats,
+      }),
+    [catsVisual.byId, displayCats, hasOwnedCats],
+  );
 
   const dragFloorPreview =
     dragUi?.preview && (dragUi.preview.layer === "floor" || dragUi.preview.layer === "rug")
@@ -758,11 +456,6 @@ export function NookStage({
           role="region"
           aria-label={stageCopy.svgAriaLabel}
         >
-          {/* Shared SVG Gradients & Patterns for any fallback vector graphics */}
-          <svg className={styles.sharedSvgDefs} aria-hidden="true">
-            <NookSvgDefs prefix="nook-room" />
-          </svg>
-
           {/* LAYER 1: Hardware-Accelerated Convex Hollow 3D Room Shell (Zero Self-Intersections) */}
           <div
             className={styles.stage3dViewport}
@@ -864,7 +557,20 @@ export function NookStage({
                   transform: `translate3d(0px, ${STUDY_3D.wallCenterY}px, ${-STUDY_3D.roomD / 2}px)`,
                 }}
               >
-                {renderWallPlaneContent("back")}
+                <NookStageWallPlane
+                  side="back"
+                  items={partitioned.walls.back}
+                  wallFallbackBg={wallFallbackBg}
+                  wallSpriteUrl={wallSpriteUrl}
+                  surfaceFilter={surfaceFilter}
+                  isDark={isDark}
+                  arranging={arranging}
+                  dragUi={dragUi}
+                  selectedItem={selectedItem}
+                  snapPulseClass={snapPulseClass}
+                  registerItemMotionRef={registerItemMotionRef}
+                  onStartMoveDrag={onStartMoveDrag}
+                />
               </div>
 
               {/* Left Wall (5.5 cols, facing +X) */}
@@ -879,7 +585,20 @@ export function NookStage({
                   transform: `translate3d(${-STUDY_3D.roomW / 2}px, ${STUDY_3D.wallCenterY}px, 0px) rotateY(90deg)`,
                 }}
               >
-                {renderWallPlaneContent("left")}
+                <NookStageWallPlane
+                  side="left"
+                  items={partitioned.walls.left}
+                  wallFallbackBg={wallFallbackBg}
+                  wallSpriteUrl={wallSpriteUrl}
+                  surfaceFilter={surfaceFilter}
+                  isDark={isDark}
+                  arranging={arranging}
+                  dragUi={dragUi}
+                  selectedItem={selectedItem}
+                  snapPulseClass={snapPulseClass}
+                  registerItemMotionRef={registerItemMotionRef}
+                  onStartMoveDrag={onStartMoveDrag}
+                />
               </div>
 
               {/* Right Wall (5.5 cols, facing -X) */}
@@ -894,7 +613,20 @@ export function NookStage({
                   transform: `translate3d(${STUDY_3D.roomW / 2}px, ${STUDY_3D.wallCenterY}px, 0px) rotateY(-90deg)`,
                 }}
               >
-                {renderWallPlaneContent("right")}
+                <NookStageWallPlane
+                  side="right"
+                  items={partitioned.walls.right}
+                  wallFallbackBg={wallFallbackBg}
+                  wallSpriteUrl={wallSpriteUrl}
+                  surfaceFilter={surfaceFilter}
+                  isDark={isDark}
+                  arranging={arranging}
+                  dragUi={dragUi}
+                  selectedItem={selectedItem}
+                  snapPulseClass={snapPulseClass}
+                  registerItemMotionRef={registerItemMotionRef}
+                  onStartMoveDrag={onStartMoveDrag}
+                />
               </div>
 
               {/* Floor Plane (8×5.5 playable grid + front bleed threshold, facing UP) */}
@@ -1121,258 +853,35 @@ export function NookStage({
 
           {/* LAYER 2: Analytic 3D-Projected Upright Paper-Theater Standees (Furniture, Ceiling Hangings + 60fps Cats) */}
           <div className={styles.stageStandeeLayer}>
-            {partitioned.standees.map(({ item, projectionMode, world, worldYawDeg, depthBias, isCeiling }) => {
-              const spec = NookCatalog[item.kind];
-              const spriteSpec = NOOK_ITEM_SPRITES[item.kind];
-              const proj = project3D(world.x, world.y, world.z, camera3D);
-              const isDragging = dragUi?.draggingId === item.id;
-              const isSurfaceTarget = dragUi?.surfaceParentId === item.id;
-              const isSelectedSurface =
-                arranging && !dragUi?.preview && selectedItem?.id === item.id && item.layer === "surface";
-              const surfaceY = spec.surfaceOffsetY || -24;
-              const zIndex = Math.round(3000 - proj.depth - depthBias);
+            {partitioned.standees.map((entry) => (
+              <NookStageStandeeItem
+                key={entry.item.id}
+                entry={entry}
+                camera3D={camera3D}
+                isDark={isDark}
+                arranging={arranging}
+                bowlFishVisual={catsVisual.bowlFishVisual}
+                dragUi={dragUi}
+                selectedItem={selectedItem}
+                snapPulseClass={snapPulseClass}
+                snapRingClass={snapRingClass}
+                standeeMapRef={standeeMapRef}
+                standeeCardMapRef={standeeCardMapRef}
+                registerItemMotionRef={registerItemMotionRef}
+                onStartMoveDrag={onStartMoveDrag}
+              />
+            ))}
 
-              const extrusion =
-                projectionMode === "world3d" ? getStandeeExtrusionSpec(item.kind) : { depth: 0, slices: 0, shadow: null };
-              const { frontZ, backZs } = getStandeeExtrusionSliceOffsets(extrusion);
-              const sliceSpriteUrl =
-                (isDark && spriteSpec?.spriteNightUrl) || spec.spriteUrl || spriteSpec?.spriteUrl;
-              const spriteBox = spec.spriteBox ?? spriteSpec?.spriteBox;
-              const hasExtrusion = Boolean(projectionMode === "world3d" && backZs.length > 0 && sliceSpriteUrl && spriteBox);
-
-              const frontSvg = (
-                <svg
-                  className={
-                    isCeiling
-                      ? styles.ceilingStandeeSvg
-                      : hasExtrusion
-                        ? styles.standeeSvgExtruded
-                        : styles.standeeSvg
-                  }
-                  viewBox={isCeiling ? "-84 -12 168 132" : "-84 -128 168 164"}
-                  width="168"
-                  height={isCeiling ? "132" : "164"}
-                  style={hasExtrusion && frontZ > 0 ? { transform: `translateZ(${frontZ}px)` } : undefined}
-                >
-                  <g
-                    className={styles.svgItem}
-                    data-arranging={arranging ? "true" : "false"}
-                    data-dragging={isDragging ? "true" : "false"}
-                    transform={item.flipX ? "scale(-1 1)" : undefined}
-                    onPointerDown={(e) => onStartMoveDrag(e, item)}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <g
-                      ref={(node) => registerItemMotionRef(item.id, node)}
-                      className={
-                        isDragging
-                          ? `${artStyles.itemMotion} ${artStyles.itemDragging}`
-                          : artStyles.itemMotion
-                      }
-                    >
-                      <g className={isCeiling && !isDragging ? styles.ceilingSway : undefined}>
-                        <NookItemGraphic
-                          kind={item.kind}
-                          prefix="nook-room"
-                          isDark={isDark}
-                          lit={item.lit !== false}
-                          bowlFish={item.kind === "ceramic_bowl" ? catsVisual.bowlFishVisual : 0}
-                          animated
-                        />
-                      </g>
-                    </g>
-                    {isSurfaceTarget ? (
-                      <g pointerEvents="none">
-                        <ellipse
-                          cx={0}
-                          cy={surfaceY}
-                          rx={34}
-                          ry={11}
-                          fill="#38594e"
-                          fillOpacity={0.2}
-                          stroke="#38594e"
-                          strokeWidth={1.7}
-                          strokeDasharray="4 3"
-                          className={snapPulseClass}
-                        />
-                        <g transform={`translate(0 ${surfaceY})`}>
-                          <ellipse
-                            cx={0}
-                            cy={0}
-                            rx={34}
-                            ry={11}
-                            fill="none"
-                            stroke="#38594e"
-                            strokeWidth={1.4}
-                            className={snapRingClass}
-                          />
-                        </g>
-                      </g>
-                    ) : null}
-                    {isSelectedSurface ? (
-                      <circle
-                        cx={0}
-                        cy={-16}
-                        r={22}
-                        fill="none"
-                        stroke="#b87d32"
-                        strokeWidth={1.7}
-                        strokeDasharray="4.5 3"
-                        className={artStyles.idleSelection}
-                        pointerEvents="none"
-                      />
-                    ) : null}
-                  </g>
-                </svg>
-              );
-
-              if (projectionMode === "world3d") {
-                const fovStr = `${camera3D.fov.toFixed(1)}px`;
-                const cardTransform = buildStandeeWorld3dCardTransform(camera3D, world, worldYawDeg);
-                return (
-                  <div
-                    key={item.id}
-                    ref={(slotNode) => {
-                      if (slotNode) {
-                        standeeMapRef.current.set(item.id, {
-                          slotEl: slotNode,
-                          cardEl: standeeCardMapRef.current.get(item.id) ?? null,
-                          projectionMode,
-                          world,
-                          worldYawDeg,
-                          depthBias,
-                          lastFovStr: fovStr,
-                        });
-                      } else {
-                        standeeMapRef.current.delete(item.id);
-                      }
-                    }}
-                    className={styles.standeeWorld3dSlot}
-                    style={{ perspective: fovStr, zIndex }}
-                  >
-                    <div
-                      ref={(cardNode) => {
-                        if (cardNode) {
-                          standeeCardMapRef.current.set(item.id, cardNode);
-                          const existing = standeeMapRef.current.get(item.id);
-                          if (existing) existing.cardEl = cardNode;
-                        } else {
-                          standeeCardMapRef.current.delete(item.id);
-                        }
-                      }}
-                      className={styles.standeeWorld3dCard}
-                      data-dragging={isDragging ? "true" : "false"}
-                      style={{ transform: cardTransform }}
-                    >
-                      {/* Flat 3D floor contact shadow anchoring big furniture to the wood floor */}
-                      {extrusion.shadow ? (
-                        <div
-                          className={styles.standeeFloorShadow}
-                          style={{
-                            width: `${extrusion.shadow.width}px`,
-                            height: `${extrusion.shadow.height}px`,
-                            left: `${-extrusion.shadow.width / 2}px`,
-                            top: `${-extrusion.shadow.height / 2}px`,
-                            opacity: isDragging
-                              ? extrusion.shadow.opacity * 0.4
-                              : isDark
-                                ? Math.min(0.62, extrusion.shadow.opacity * 1.28)
-                                : extrusion.shadow.opacity,
-                            transform: `translate3d(0px, ${extrusion.shadow.offsetY}px, 0px) rotateX(90deg)`,
-                          }}
-                          aria-hidden="true"
-                        />
-                      ) : null}
-
-                      {/* Silhouette-matched thick diorama slices behind front watercolor art */}
-                      {hasExtrusion && sliceSpriteUrl && spriteBox
-                        ? backZs.map((zPx, sliceIdx) => {
-                            const depthRatio = backZs.length > 1 ? sliceIdx / (backZs.length - 1) : 1;
-                            const bright = isDark
-                              ? (0.5 + depthRatio * 0.16).toFixed(3)
-                              : (0.7 + depthRatio * 0.18).toFixed(3);
-                            const sat = isDark ? "0.92" : "1.08";
-                            return (
-                              <div
-                                key={sliceIdx}
-                                className={styles.standeeExtrudeSlice}
-                                style={{
-                                  transform: `translateZ(${zPx}px)${item.flipX ? " scaleX(-1)" : ""}`,
-                                }}
-                                aria-hidden="true"
-                              >
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={sliceSpriteUrl}
-                                  alt=""
-                                  draggable={false}
-                                  className={styles.standeeExtrudeImg}
-                                  style={{
-                                    left: `${spriteBox.x}px`,
-                                    top: `${spriteBox.y}px`,
-                                    width: `${spriteBox.width}px`,
-                                    height: `${spriteBox.height}px`,
-                                    filter: `brightness(${bright}) saturate(${sat})`,
-                                  }}
-                                />
-                              </div>
-                            );
-                          })
-                        : null}
-
-                      {frontSvg}
-                    </div>
-                  </div>
-                );
-              }
-
-              return (
-                <div
-                  key={item.id}
-                  ref={(node) => {
-                    if (node) {
-                      standeeMapRef.current.set(item.id, {
-                        slotEl: node,
-                        cardEl: null,
-                        projectionMode,
-                        world,
-                        worldYawDeg,
-                        depthBias,
-                        lastFovStr: "",
-                      });
-                    } else {
-                      standeeMapRef.current.delete(item.id);
-                    }
-                  }}
-                  className={styles.standeeAnchor}
-                  style={{
-                    transform: `translate3d(${proj.sx.toFixed(1)}px, ${proj.sy.toFixed(1)}px, 0) scale(${proj.scale.toFixed(4)})`,
-                    zIndex,
-                  }}
-                >
-                  {frontSvg}
-                </div>
-              );
-            })}
-
-            {/* Co-Living Companion Cats (60fps Skeletal Rigs + WebP Sprites, Depth-Sorted in 3D!) */}
-            {displayCats.map((cat) => {
+            {/* Co-Living Companion Cats (60fps Imperative DOM Transforms + Skeletal Rigs / WebP Sprites) */}
+            {displayCats.map((cat, idx) => {
               const vis = catsVisual.byId[cat.id];
               const tpl = getCatTemplate(cat.templateCode);
-              const gx = vis?.depthGx ?? 3.1;
-              const gy = vis?.depthGy ?? 3.1;
-              const w = gridFloorToWorld(gx, gy);
-              const proj = project3D(w.x, w.y, w.z, camera3D);
               return (
                 <div
                   key={`cat:${cat.id}`}
-                  ref={(node) => registerCatGroupRef(cat.id, node)}
+                  ref={(node) => registerCatGroupRef(cat.id, node, idx)}
                   className={styles.standeeAnchor}
-                  style={{
-                    transform: `translate3d(${proj.sx.toFixed(1)}px, ${proj.sy.toFixed(1)}px, 0) scale(${proj.scale.toFixed(4)})`,
-                    zIndex: Math.round(3000 - proj.depth + 4),
-                    opacity: arranging ? 0.78 : 1,
-                  }}
+                  style={{ opacity: arranging ? 0.78 : 1 }}
                 >
                   <svg
                     className={styles.standeeSvg}
@@ -1604,116 +1113,20 @@ export function NookStage({
         </div>
 
         {/* Museum Breathing Colophon Plaque / Atelier Pull-Cord Inspector */}
-        <figcaption
-          className={styles.museumColophon}
-          data-inspecting={isInspectingItem ? "true" : "false"}
-        >
-          {isInspectingItem && selectedItem ? (
-            <div className={styles.inlineInspector}>
-              <div className={styles.inspectorTop}>
-                <div className={styles.inspectorTitle}>
-                  <span className={styles.inspectorDot} />
-                  <span className={styles.inspectorItemName}>
-                    {NookCatalog[selectedItem.kind].name}
-                  </span>
-                  <span className={styles.inspectorMeta}>
-                    {selectedItem.layer === "ceiling"
-                      ? stageCopy.inspectorLayers.ceiling
-                      : selectedItem.layer === "wall"
-                        ? getWallSideLabel(normalizeWallSide(selectedItem.wallSide))
-                        : selectedItem.layer === "rug"
-                          ? stageCopy.inspectorLayers.rug
-                          : selectedItem.layer === "surface"
-                            ? stageCopy.inspectorLayers.surface
-                            : stageCopy.inspectorLayers.floor}
-                  </span>
-                </div>
-
-                <div className={styles.inspectorActions}>
-                  {NookCatalog[selectedItem.kind].isLamp ? (
-                    <PullCordSwitch
-                      lit={selectedItem.lit !== false}
-                      onLabel={stageCopy.lampTurnOn}
-                      offLabel={stageCopy.lampTurnOff}
-                      onToggle={() => onToggleLampLit(selectedItem.id)}
-                    />
-                  ) : null}
-                  <button
-                    type="button"
-                    className={styles.inspActionBtn}
-                    onClick={() => onFlipItem(selectedItem.id)}
-                  >
-                    <NookIcon name="flip" size={13} />
-                    <span>{cleanCopy(stageCopy.flipBtn)}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`${styles.inspActionBtn} ${styles.inspActionDanger}`}
-                    onClick={() => onStashItem(selectedItem.id)}
-                  >
-                    <NookIcon name="stash" size={13} />
-                    <span>{cleanCopy(stageCopy.stashBtn)}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.inspCloseBtn}
-                    aria-label="取消选中家具"
-                    onClick={onClearSelection}
-                  >
-                    <NookIcon name="close" size={12} />
-                  </button>
-                </div>
-              </div>
-
-              {NookCatalog[selectedItem.kind].isNote ? (
-                <WallNoteForm
-                  key={`${selectedItem.id}:${selectedItem.noteText ?? ""}`}
-                  itemId={selectedItem.id}
-                  initialText={selectedItem.noteText || DEFAULT_NOTE_TEXT}
-                  onSave={onSaveWallNote}
-                />
-              ) : null}
-            </div>
-          ) : (
-            <>
-              <div className={styles.colophonLeft}>
-                <span
-                  className={styles.breathOrb}
-                  data-arranging={arranging ? "true" : "false"}
-                  aria-hidden="true"
-                >
-                  <span className={styles.breathRingOuter} />
-                  <span className={styles.breathRingInner} />
-                  <span className={styles.breathCore} />
-                </span>
-                <span className={styles.colophonText}>
-                  {arranging
-                    ? saveStatus === "saving"
-                      ? stageCopy.savingHint
-                      : stageCopy.arrangingHint
-                    : catStatusText}
-                </span>
-              </div>
-
-              <div className={styles.colophonRight}>
-                {!hasOwnedCats && unopenedPacks > 0 && !arranging ? (
-                  <button
-                    type="button"
-                    className={styles.colophonActionLink}
-                    onClick={onQuickOpenPack}
-                  >
-                    <span>拆开首包结缘</span>
-                    <NookIcon name="chevronRight" size={13} />
-                  </button>
-                ) : (
-                  <span className={styles.colophonQuietNote}>
-                    {arranging ? "拖入三面墙或地板自动吸附" : "拖动环视三面墙 · 轻触地板唤小猫"}
-                  </span>
-                )}
-              </div>
-            </>
-          )}
-        </figcaption>
+        <NookStageColophon
+          arranging={arranging}
+          selectedItem={selectedItem}
+          saveStatus={saveStatus}
+          catStatusText={catStatusText}
+          hasOwnedCats={hasOwnedCats}
+          unopenedPacks={unopenedPacks}
+          onToggleLampLit={onToggleLampLit}
+          onFlipItem={onFlipItem}
+          onStashItem={onStashItem}
+          onClearSelection={onClearSelection}
+          onSaveWallNote={onSaveWallNote}
+          onQuickOpenPack={onQuickOpenPack}
+        />
       </figure>
     </section>
   );

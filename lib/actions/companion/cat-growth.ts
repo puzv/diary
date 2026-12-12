@@ -25,6 +25,9 @@ import {
   REQUEST_ID_RE,
   type RenameCatResult,
   UUID_RE,
+  fetchExistingOpPayload,
+  isPgUniqueViolation,
+  opKeyCleanupSql,
 } from "./shared";
 
 type FeedStudyRow = {
@@ -56,123 +59,134 @@ export async function runFeedStudyCats(requestId: string): Promise<FeedStudyCats
   const today = todayInDiaryZone();
   const nowMs = Date.now();
 
-  const [row] = await getPrisma().$queryRaw<FeedStudyRow[]>`
-    WITH existing_op AS (
-      SELECT "result_payload"
-      FROM "companion_op_keys"
-      WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
-    ), cur AS (
-      SELECT
-        p."fish",
-        p."study_cat_ids",
-        p."study_feed_state",
-        CASE
-          WHEN jsonb_typeof(p."study_cat_ids") = 'array' THEN jsonb_array_length(p."study_cat_ids")
-          ELSE 0
-        END AS "study_count",
-        CASE
-          WHEN p."study_feed_state"->>'date' = ${today}
-          THEN GREATEST(0, COALESCE((p."study_feed_state"->>'count')::int, 0))
-          ELSE 0
-        END AS "used_today",
-        GREATEST(
-          0::bigint,
-          ${STUDY_FEED_COOLDOWN_MS}::bigint - (
-            ${nowMs}::bigint - COALESCE((p."study_feed_state"->>'lastFedAtMs')::bigint, 0)
-          )
-        ) AS "cooldown_ms",
-        (
-          COALESCE(p."room_state"->'placed', '[]'::jsonb) @> '[{"kind":"ceramic_bowl","layer":"floor"}]'::jsonb
-        ) AS "has_bowl"
-      FROM "companion_profiles" p
-      WHERE p."owner_id" = ${user.id}::uuid
-    ), bond_calc AS (
-      SELECT
-        c.*,
-        CASE WHEN c."has_bowl" THEN ${STUDY_FEED_BASE_BOND + STUDY_FEED_BOWL_BONUS}::int ELSE ${STUDY_FEED_BASE_BOND}::int END AS "bond_gain"
-      FROM cur c
-    ), updated_profile AS (
-      UPDATE "companion_profiles" p
-      SET
-        "fish" = p."fish" - ${STUDY_FEED_FISH_COST},
-        "study_feed_state" = jsonb_build_object(
-          'date', ${today},
-          'count', bc."used_today" + 1,
-          'lastFedAtMs', ${nowMs}::bigint
-        ),
-        "updated_at" = CURRENT_TIMESTAMP
-      FROM bond_calc bc
-      WHERE p."owner_id" = ${user.id}::uuid
-        AND NOT EXISTS (SELECT 1 FROM existing_op)
-        AND bc."study_count" > 0
-        AND bc."fish" >= ${STUDY_FEED_FISH_COST}
-        AND bc."used_today" < ${STUDY_DAILY_FEED_LIMIT}
-        AND bc."cooldown_ms" = 0
-      RETURNING p."fish", p."study_feed_state", p."study_cat_ids", bc."bond_gain", bc."has_bowl"
-    ), updated_cats AS (
-      UPDATE "companion_cats" c
-      SET
-        "affection" = c."affection" + up."bond_gain",
-        "updated_at" = CURRENT_TIMESTAMP
-      FROM updated_profile up
-      WHERE c."owner_id" = ${user.id}::uuid
-        AND c."id"::text IN (SELECT jsonb_array_elements_text(up."study_cat_ids"))
-      RETURNING c."id"
-    ), cats_snapshot AS (
-      SELECT COALESCE(
-        jsonb_agg(
+  let row: FeedStudyRow | undefined;
+  try {
+    [row] = await getPrisma().$queryRaw<FeedStudyRow[]>`
+      WITH cleanup AS (
+        ${opKeyCleanupSql(user.id)}
+      ), existing_op AS (
+        SELECT "result_payload"
+        FROM "companion_op_keys"
+        WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
+      ), cur AS MATERIALIZED (
+        SELECT
+          p."owner_id",
+          p."fish",
+          p."study_cat_ids",
+          p."study_feed_state",
+          CASE
+            WHEN jsonb_typeof(p."study_cat_ids") = 'array' THEN jsonb_array_length(p."study_cat_ids")
+            ELSE 0
+          END AS "study_count",
+          CASE
+            WHEN p."study_feed_state"->>'date' = ${today}
+            THEN GREATEST(0, COALESCE((p."study_feed_state"->>'count')::int, 0))
+            ELSE 0
+          END AS "used_today",
+          GREATEST(
+            0::bigint,
+            ${STUDY_FEED_COOLDOWN_MS}::bigint - (
+              ${nowMs}::bigint - COALESCE((p."study_feed_state"->>'lastFedAtMs')::bigint, 0)
+            )
+          ) AS "cooldown_ms",
+          (
+            COALESCE(p."room_state"->'placed', '[]'::jsonb) @> '[{"kind":"ceramic_bowl","layer":"floor"}]'::jsonb
+          ) AS "has_bowl"
+        FROM "companion_profiles" p
+        WHERE p."owner_id" = ${user.id}::uuid
+        FOR UPDATE
+      ), bond_calc AS (
+        SELECT
+          c.*,
+          CASE WHEN c."has_bowl" THEN ${STUDY_FEED_BASE_BOND + STUDY_FEED_BOWL_BONUS}::int ELSE ${STUDY_FEED_BASE_BOND}::int END AS "bond_gain"
+        FROM cur c
+      ), updated_profile AS (
+        UPDATE "companion_profiles" p
+        SET
+          "fish" = p."fish" - ${STUDY_FEED_FISH_COST},
+          "study_feed_state" = jsonb_build_object(
+            'date', ${today},
+            'count', bc."used_today" + 1,
+            'lastFedAtMs', ${nowMs}::bigint
+          ),
+          "updated_at" = CURRENT_TIMESTAMP
+        FROM bond_calc bc
+        WHERE p."owner_id" = bc."owner_id"
+          AND NOT EXISTS (SELECT 1 FROM existing_op)
+          AND bc."study_count" > 0
+          AND bc."fish" >= ${STUDY_FEED_FISH_COST}
+          AND p."fish" >= ${STUDY_FEED_FISH_COST}
+          AND bc."used_today" < ${STUDY_DAILY_FEED_LIMIT}
+          AND bc."cooldown_ms" = 0
+        RETURNING p."fish", p."study_feed_state", p."study_cat_ids", bc."bond_gain", bc."has_bowl"
+      ), updated_cats AS (
+        UPDATE "companion_cats" c
+        SET
+          "affection" = c."affection" + up."bond_gain",
+          "updated_at" = CURRENT_TIMESTAMP
+        FROM updated_profile up
+        WHERE c."owner_id" = ${user.id}::uuid
+          AND c."id"::text IN (SELECT jsonb_array_elements_text(up."study_cat_ids"))
+        RETURNING c."id"
+      ), cats_snapshot AS (
+        SELECT COALESCE(
+          jsonb_agg(
+            jsonb_build_object(
+              'id', c."id"::text,
+              'templateCode', c."template_code",
+              'name', c."name",
+              'artStyle', c."art_style",
+              'rarity', c."rarity",
+              'craft', c."craft",
+              'hasWaxSeal', c."has_wax_seal",
+              'natureLabel', c."nature_label",
+              'favoriteFood', c."favorite_food",
+              'solarTerm', c."solar_term",
+              'copies', c."copies",
+              'affection', c."affection" + CASE
+                WHEN EXISTS (SELECT 1 FROM updated_cats uc WHERE uc."id" = c."id") THEN (SELECT "bond_gain" FROM updated_profile LIMIT 1)
+                ELSE 0
+              END,
+              'createdAt', to_char(c."created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+            )
+            ORDER BY c."created_at" ASC
+          ),
+          '[]'::jsonb
+        ) AS "cats"
+        FROM "companion_cats" c
+        WHERE c."owner_id" = ${user.id}::uuid
+      ), saved_op AS (
+        INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+        SELECT
+          ${user.id}::uuid,
+          ${requestId},
+          'FEED_STUDY_CATS',
           jsonb_build_object(
-            'id', c."id"::text,
-            'templateCode', c."template_code",
-            'name', c."name",
-            'artStyle', c."art_style",
-            'rarity', c."rarity",
-            'craft', c."craft",
-            'hasWaxSeal', c."has_wax_seal",
-            'natureLabel', c."nature_label",
-            'favoriteFood', c."favorite_food",
-            'solarTerm', c."solar_term",
-            'copies', c."copies",
-            'affection', c."affection" + CASE
-              WHEN EXISTS (SELECT 1 FROM updated_cats uc WHERE uc."id" = c."id") THEN (SELECT "bond_gain" FROM updated_profile LIMIT 1)
-              ELSE 0
-            END,
-            'createdAt', to_char(c."created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+            'fish', up."fish",
+            'bondGain', up."bond_gain",
+            'usedBowlBonus', up."has_bowl",
+            'fedCount', (SELECT COUNT(*)::int FROM updated_cats),
+            'studyFeedState', up."study_feed_state",
+            'cats', (SELECT "cats" FROM cats_snapshot)
           )
-          ORDER BY c."created_at" ASC
-        ),
-        '[]'::jsonb
-      ) AS "cats"
-      FROM "companion_cats" c
-      WHERE c."owner_id" = ${user.id}::uuid
-    ), saved_op AS (
-      INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+        FROM updated_profile up
+        RETURNING "result_payload"
+      )
       SELECT
-        ${user.id}::uuid,
-        ${requestId},
-        'FEED_STUDY_CATS',
-        jsonb_build_object(
-          'fish', up."fish",
-          'bondGain', up."bond_gain",
-          'usedBowlBonus', up."has_bowl",
-          'fedCount', (SELECT COUNT(*)::int FROM updated_cats),
-          'studyFeedState', up."study_feed_state",
-          'cats', (SELECT "cats" FROM cats_snapshot)
-        )
-      FROM updated_profile up
-      ON CONFLICT ("owner_id", "request_id") DO NOTHING
-      RETURNING "result_payload"
-    )
-    SELECT
-      COALESCE(
-        (SELECT "result_payload" FROM existing_op),
-        (SELECT "result_payload" FROM saved_op)
-      ) AS "payload",
-      COALESCE((SELECT "fish" FROM cur), 0) AS "cur_fish",
-      COALESCE((SELECT "study_count" FROM cur), 0) AS "study_count",
-      COALESCE((SELECT "used_today" FROM cur), 0) AS "used_today",
-      COALESCE((SELECT "cooldown_ms" FROM cur), 0)::double precision AS "cooldown_ms"
-  `;
+        COALESCE(
+          (SELECT "result_payload" FROM existing_op),
+          (SELECT "result_payload" FROM saved_op)
+        ) AS "payload",
+        COALESCE((SELECT "fish" FROM cur), 0) AS "cur_fish",
+        COALESCE((SELECT "study_count" FROM cur), 0) AS "study_count",
+        COALESCE((SELECT "used_today" FROM cur), 0) AS "used_today",
+        COALESCE((SELECT "cooldown_ms" FROM cur), 0)::double precision AS "cooldown_ms"
+    `;
+  } catch (error) {
+    if (!isPgUniqueViolation(error)) throw error;
+    const payload = await fetchExistingOpPayload<NonNullable<FeedStudyRow["payload"]>>(user.id, requestId);
+    row = { payload, cur_fish: 0, study_count: 0, used_today: 0, cooldown_ms: 0 };
+  }
 
   if (row?.payload && typeof row.payload.fish === "number") {
     revalidatePath("/hachimi");
@@ -246,201 +260,236 @@ export async function runPromoteCatCard(
   const waxDateLabel = `${today} · ${LETTER_TEMPLATES_COPY.waxSeal.locationSuffix}`;
   const promoDateLabel = `${today} · ${LETTER_TEMPLATES_COPY.promotion.locationSuffix}`;
 
-  const [row] = await getPrisma().$queryRaw<PromoteCatRow[]>`
-    WITH existing_op AS (
-      SELECT "result_payload"
-      FROM "companion_op_keys"
-      WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
-    ), target AS (
-      SELECT
-        c."id",
-        c."name",
-        c."rarity",
-        c."craft",
-        c."has_wax_seal",
-        c."affection",
-        p."fish",
-        p."letters",
-        CASE
-          WHEN c."rarity" = 'N' THEN ${tierN.nextBond}::int
-          WHEN c."rarity" = 'R' THEN ${tierR.nextBond}::int
-          WHEN c."rarity" = 'SR' THEN ${tierSR.nextBond}::int
-          WHEN c."rarity" = 'SSR' THEN ${tierSSR.nextBond}::int
-          WHEN c."rarity" = 'UR' AND NOT c."has_wax_seal" THEN ${tierUR.nextBond}::int
-          ELSE 0
-        END AS "req_bond",
-        CASE
-          WHEN c."rarity" = 'N' THEN ${tierN.nextFish}::int
-          WHEN c."rarity" = 'R' THEN ${tierR.nextFish}::int
-          WHEN c."rarity" = 'SR' THEN ${tierSR.nextFish}::int
-          WHEN c."rarity" = 'SSR' THEN ${tierSSR.nextFish}::int
-          WHEN c."rarity" = 'UR' AND NOT c."has_wax_seal" THEN ${tierUR.nextFish}::int
-          ELSE 0
-        END AS "req_fish",
-        CASE
-          WHEN c."rarity" = 'N' THEN 'R'
-          WHEN c."rarity" = 'R' THEN 'SR'
-          WHEN c."rarity" = 'SR' THEN 'SSR'
-          WHEN c."rarity" = 'SSR' THEN 'UR'
-          ELSE 'UR'
-        END AS "next_rarity",
-        CASE
-          WHEN c."rarity" = 'N' THEN 'paper'
-          WHEN c."rarity" = 'R' THEN 'silver'
-          WHEN c."rarity" = 'SR' THEN 'holo'
-          WHEN c."rarity" = 'SSR' THEN 'gold'
-          ELSE 'gold'
-        END AS "next_craft",
-        (c."rarity" = 'UR' AND NOT c."has_wax_seal") AS "next_wax_seal",
-        CASE
-          WHEN c."rarity" = 'N' THEN ${tierR.label}
-          WHEN c."rarity" = 'R' THEN ${tierSR.label}
-          WHEN c."rarity" = 'SR' THEN ${tierSSR.label}
-          WHEN c."rarity" = 'SSR' THEN ${tierUR.label}
-          ELSE ${tierWax.label}
-        END AS "next_label"
-      FROM "companion_cats" c
-      JOIN "companion_profiles" p ON p."owner_id" = c."owner_id"
-      WHERE c."owner_id" = ${user.id}::uuid AND c."id" = ${catId}::uuid
-    ), new_letter_cte AS (
-      SELECT
-        t."id",
-        CASE
-          WHEN t."next_wax_seal" THEN 'wax_seal_' || t."id"::text
-          ELSE 'promo_' || t."id"::text || '_' || regexp_replace(t."next_label", '\s+', '', 'g')
-        END AS "lid",
-        CASE
-          WHEN t."next_wax_seal" THEN jsonb_build_object(
-            'id', 'wax_seal_' || t."id"::text,
-            'kind', 'wax_seal',
-            'tag', ${LETTER_TEMPLATES_COPY.waxSeal.tag},
-            'title', ${LETTER_TEMPLATES_COPY.waxSeal.title},
-            'body', ${LETTER_TEMPLATES_COPY.waxSeal.body},
-            'fromCatId', t."id"::text,
-            'fromCatName', t."name",
-            'date', ${waxDateLabel},
-            'unread', true,
-            'giftFish', 25,
-            'giftClaimed', false
-          )
-          ELSE jsonb_build_object(
-            'id', 'promo_' || t."id"::text || '_' || regexp_replace(t."next_label", '\s+', '', 'g'),
-            'kind', 'promotion',
-            'tag', ${LETTER_TEMPLATES_COPY.promotion.tag},
-            'title', replace(${promoTitleTemplate}, '__TIER_LABEL__', t."next_label"),
-            'body', ${LETTER_TEMPLATES_COPY.promotion.body},
-            'fromCatId', t."id"::text,
-            'fromCatName', t."name",
-            'date', ${promoDateLabel},
-            'unread', true,
-            'giftFish', 10,
-            'giftClaimed', false
-          )
-        END AS "letter_obj"
-      FROM target t
-    ), updated_cat AS (
-      UPDATE "companion_cats" c
-      SET
-        "rarity" = t."next_rarity",
-        "craft" = t."next_craft",
-        "has_wax_seal" = CASE WHEN t."next_wax_seal" THEN true ELSE c."has_wax_seal" END,
-        "affection" = c."affection" - t."req_bond",
-        "updated_at" = CURRENT_TIMESTAMP
-      FROM target t
-      WHERE c."owner_id" = ${user.id}::uuid
-        AND c."id" = t."id"
-        AND NOT EXISTS (SELECT 1 FROM existing_op)
-        AND NOT (t."rarity" = 'UR' AND t."has_wax_seal")
-        AND t."affection" >= t."req_bond"
-        AND t."fish" >= t."req_fish"
-      RETURNING
-        c."id"::text AS "id",
-        c."template_code",
-        c."name",
-        c."art_style",
-        c."rarity",
-        c."craft",
-        c."has_wax_seal",
-        c."nature_label",
-        c."favorite_food",
-        c."solar_term",
-        c."copies",
-        c."affection",
-        to_char(c."created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "created_at"
-    ), updated_profile AS (
-      UPDATE "companion_profiles" p
-      SET
-        "fish" = p."fish" - t."req_fish",
-        "letters" = CASE
-          WHEN EXISTS (
-            SELECT 1
-            FROM jsonb_array_elements(
-              CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
-            ) AS elem
-            WHERE elem->>'id' = nl."lid"
-          ) THEN CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
-          ELSE (
-            SELECT COALESCE(jsonb_agg(item), '[]'::jsonb)
-            FROM (
-              SELECT item
+  let row: PromoteCatRow | undefined;
+  try {
+    [row] = await getPrisma().$queryRaw<PromoteCatRow[]>`
+      WITH cleanup AS (
+        ${opKeyCleanupSql(user.id)}
+      ), existing_op AS (
+        SELECT "result_payload"
+        FROM "companion_op_keys"
+        WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
+      ), locked_profile AS MATERIALIZED (
+        SELECT "owner_id", "fish", "letters"
+        FROM "companion_profiles"
+        WHERE "owner_id" = ${user.id}::uuid
+        FOR UPDATE
+      ), locked_cat AS MATERIALIZED (
+        SELECT
+          c."id",
+          c."owner_id",
+          c."name",
+          c."rarity",
+          c."craft",
+          c."has_wax_seal",
+          c."affection"
+        FROM "companion_cats" c
+        JOIN locked_profile lp ON lp."owner_id" = c."owner_id"
+        WHERE c."owner_id" = ${user.id}::uuid AND c."id" = ${catId}::uuid
+        FOR UPDATE OF c
+      ), target AS (
+        SELECT
+          c."id",
+          c."name",
+          c."rarity",
+          c."craft",
+          c."has_wax_seal",
+          c."affection",
+          p."fish",
+          p."letters",
+          CASE
+            WHEN c."rarity" = 'N' THEN ${tierN.nextBond}::int
+            WHEN c."rarity" = 'R' THEN ${tierR.nextBond}::int
+            WHEN c."rarity" = 'SR' THEN ${tierSR.nextBond}::int
+            WHEN c."rarity" = 'SSR' THEN ${tierSSR.nextBond}::int
+            WHEN c."rarity" = 'UR' AND NOT c."has_wax_seal" THEN ${tierUR.nextBond}::int
+            ELSE 0
+          END AS "req_bond",
+          CASE
+            WHEN c."rarity" = 'N' THEN ${tierN.nextFish}::int
+            WHEN c."rarity" = 'R' THEN ${tierR.nextFish}::int
+            WHEN c."rarity" = 'SR' THEN ${tierSR.nextFish}::int
+            WHEN c."rarity" = 'SSR' THEN ${tierSSR.nextFish}::int
+            WHEN c."rarity" = 'UR' AND NOT c."has_wax_seal" THEN ${tierUR.nextFish}::int
+            ELSE 0
+          END AS "req_fish",
+          CASE
+            WHEN c."rarity" = 'N' THEN 'R'
+            WHEN c."rarity" = 'R' THEN 'SR'
+            WHEN c."rarity" = 'SR' THEN 'SSR'
+            WHEN c."rarity" = 'SSR' THEN 'UR'
+            ELSE 'UR'
+          END AS "next_rarity",
+          CASE
+            WHEN c."rarity" = 'N' THEN 'paper'
+            WHEN c."rarity" = 'R' THEN 'silver'
+            WHEN c."rarity" = 'SR' THEN 'holo'
+            WHEN c."rarity" = 'SSR' THEN 'gold'
+            ELSE 'gold'
+          END AS "next_craft",
+          (c."rarity" = 'UR' AND NOT c."has_wax_seal") AS "next_wax_seal",
+          CASE
+            WHEN c."rarity" = 'N' THEN ${tierR.label}
+            WHEN c."rarity" = 'R' THEN ${tierSR.label}
+            WHEN c."rarity" = 'SR' THEN ${tierSSR.label}
+            WHEN c."rarity" = 'SSR' THEN ${tierUR.label}
+            ELSE ${tierWax.label}
+          END AS "next_label"
+        FROM locked_cat c
+        JOIN locked_profile p ON p."owner_id" = c."owner_id"
+      ), new_letter_cte AS (
+        SELECT
+          t."id",
+          CASE
+            WHEN t."next_wax_seal" THEN 'wax_seal_' || t."id"::text
+            ELSE 'promo_' || t."id"::text || '_' || regexp_replace(t."next_label", '\s+', '', 'g')
+          END AS "lid",
+          CASE
+            WHEN t."next_wax_seal" THEN jsonb_build_object(
+              'id', 'wax_seal_' || t."id"::text,
+              'kind', 'wax_seal',
+              'tag', ${LETTER_TEMPLATES_COPY.waxSeal.tag},
+              'title', ${LETTER_TEMPLATES_COPY.waxSeal.title},
+              'body', ${LETTER_TEMPLATES_COPY.waxSeal.body},
+              'fromCatId', t."id"::text,
+              'fromCatName', t."name",
+              'date', ${waxDateLabel},
+              'unread', true,
+              'giftFish', 25,
+              'giftClaimed', false
+            )
+            ELSE jsonb_build_object(
+              'id', 'promo_' || t."id"::text || '_' || regexp_replace(t."next_label", '\s+', '', 'g'),
+              'kind', 'promotion',
+              'tag', ${LETTER_TEMPLATES_COPY.promotion.tag},
+              'title', replace(${promoTitleTemplate}, '__TIER_LABEL__', t."next_label"),
+              'body', ${LETTER_TEMPLATES_COPY.promotion.body},
+              'fromCatId', t."id"::text,
+              'fromCatName', t."name",
+              'date', ${promoDateLabel},
+              'unread', true,
+              'giftFish', 10,
+              'giftClaimed', false
+            )
+          END AS "letter_obj"
+        FROM target t
+      ), updated_cat AS (
+        UPDATE "companion_cats" c
+        SET
+          "rarity" = t."next_rarity",
+          "craft" = t."next_craft",
+          "has_wax_seal" = CASE WHEN t."next_wax_seal" THEN true ELSE c."has_wax_seal" END,
+          "affection" = c."affection" - t."req_bond",
+          "updated_at" = CURRENT_TIMESTAMP
+        FROM target t
+        WHERE c."owner_id" = ${user.id}::uuid
+          AND c."id" = t."id"
+          AND NOT EXISTS (SELECT 1 FROM existing_op)
+          AND NOT (t."rarity" = 'UR' AND t."has_wax_seal")
+          AND t."affection" >= t."req_bond"
+          AND c."affection" >= t."req_bond"
+          AND t."fish" >= t."req_fish"
+        RETURNING
+          c."id"::text AS "id",
+          c."template_code",
+          c."name",
+          c."art_style",
+          c."rarity",
+          c."craft",
+          c."has_wax_seal",
+          c."nature_label",
+          c."favorite_food",
+          c."solar_term",
+          c."copies",
+          c."affection",
+          to_char(c."created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "created_at"
+      ), updated_profile AS (
+        UPDATE "companion_profiles" p
+        SET
+          "fish" = p."fish" - t."req_fish",
+          "letters" = CASE
+            WHEN EXISTS (
+              SELECT 1
               FROM jsonb_array_elements(
-                jsonb_build_array(nl."letter_obj") ||
                 CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
-              ) WITH ORDINALITY AS arr(item, ord)
-              ORDER BY ord ASC
-              LIMIT ${MAX_COMPANION_LETTERS}
-            ) sub
+              ) AS elem
+              WHERE elem->>'id' = nl."lid"
+            ) THEN CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
+            ELSE (
+              SELECT COALESCE(jsonb_agg(item), '[]'::jsonb)
+              FROM (
+                SELECT item
+                FROM jsonb_array_elements(
+                  jsonb_build_array(nl."letter_obj") ||
+                  CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
+                ) WITH ORDINALITY AS arr(item, ord)
+                ORDER BY ord ASC
+                LIMIT ${MAX_COMPANION_LETTERS}
+              ) sub
+            )
+          END,
+          "updated_at" = CURRENT_TIMESTAMP
+        FROM target t
+        JOIN new_letter_cte nl ON nl."id" = t."id"
+        JOIN updated_cat uc ON uc."id" = t."id"::text
+        WHERE p."owner_id" = ${user.id}::uuid
+          AND p."fish" >= t."req_fish"
+        RETURNING p."fish", p."letters", t."next_label"
+      ), saved_op AS (
+        INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+        SELECT
+          ${user.id}::uuid,
+          ${requestId},
+          'PROMOTE_CAT',
+          jsonb_build_object(
+            'fish', up."fish",
+            'letters', up."letters",
+            'nextLabel', up."next_label",
+            'cat', jsonb_build_object(
+              'id', uc."id",
+              'templateCode', uc."template_code",
+              'name', uc."name",
+              'artStyle', uc."art_style",
+              'rarity', uc."rarity",
+              'craft', uc."craft",
+              'hasWaxSeal', uc."has_wax_seal",
+              'natureLabel', uc."nature_label",
+              'favoriteFood', uc."favorite_food",
+              'solarTerm', uc."solar_term",
+              'copies', uc."copies",
+              'affection', uc."affection",
+              'createdAt', uc."created_at"
+            )
           )
-        END,
-        "updated_at" = CURRENT_TIMESTAMP
-      FROM target t
-      JOIN new_letter_cte nl ON nl."id" = t."id"
-      JOIN updated_cat uc ON uc."id" = t."id"::text
-      WHERE p."owner_id" = ${user.id}::uuid
-      RETURNING p."fish", p."letters", t."next_label"
-    ), saved_op AS (
-      INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+        FROM updated_profile up
+        CROSS JOIN updated_cat uc
+        RETURNING "result_payload"
+      )
       SELECT
-        ${user.id}::uuid,
-        ${requestId},
-        'PROMOTE_CAT',
-        jsonb_build_object(
-          'fish', up."fish",
-          'letters', up."letters",
-          'nextLabel', up."next_label",
-          'cat', jsonb_build_object(
-            'id', uc."id",
-            'templateCode', uc."template_code",
-            'name', uc."name",
-            'artStyle', uc."art_style",
-            'rarity', uc."rarity",
-            'craft', uc."craft",
-            'hasWaxSeal', uc."has_wax_seal",
-            'natureLabel', uc."nature_label",
-            'favoriteFood', uc."favorite_food",
-            'solarTerm', uc."solar_term",
-            'copies', uc."copies",
-            'affection', uc."affection",
-            'createdAt', uc."created_at"
-          )
-        )
-      FROM updated_profile up
-      CROSS JOIN updated_cat uc
-      ON CONFLICT ("owner_id", "request_id") DO NOTHING
-      RETURNING "result_payload"
-    )
-    SELECT
-      COALESCE(
-        (SELECT "result_payload" FROM existing_op),
-        (SELECT "result_payload" FROM saved_op)
-      ) AS "payload",
-      EXISTS(SELECT 1 FROM target) AS "cat_found",
-      COALESCE((SELECT ("rarity" = 'UR' AND "has_wax_seal") FROM target), false) AS "already_maxed",
-      COALESCE((SELECT "req_bond" FROM target), 0) AS "need_bond",
-      COALESCE((SELECT "req_fish" FROM target), 0) AS "need_fish",
-      COALESCE((SELECT "affection" FROM target), 0) AS "cur_bond",
-      COALESCE((SELECT "fish" FROM target), 0) AS "cur_fish"
-  `;
+        COALESCE(
+          (SELECT "result_payload" FROM existing_op),
+          (SELECT "result_payload" FROM saved_op)
+        ) AS "payload",
+        EXISTS(SELECT 1 FROM target) AS "cat_found",
+        COALESCE((SELECT ("rarity" = 'UR' AND "has_wax_seal") FROM target), false) AS "already_maxed",
+        COALESCE((SELECT "req_bond" FROM target), 0) AS "need_bond",
+        COALESCE((SELECT "req_fish" FROM target), 0) AS "need_fish",
+        COALESCE((SELECT "affection" FROM target), 0) AS "cur_bond",
+        COALESCE((SELECT "fish" FROM target), 0) AS "cur_fish"
+    `;
+  } catch (error) {
+    if (!isPgUniqueViolation(error)) throw error;
+    const payload = await fetchExistingOpPayload<NonNullable<PromoteCatRow["payload"]>>(user.id, requestId);
+    row = {
+      payload,
+      cat_found: true,
+      already_maxed: false,
+      need_bond: 0,
+      need_fish: 0,
+      cur_bond: 0,
+      cur_fish: 0,
+    };
+  }
 
   const payload = row?.payload;
   const cat = payload ? normalizeOwnedCat(payload.cat) : null;

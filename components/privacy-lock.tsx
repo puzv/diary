@@ -5,16 +5,15 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { BrandIcon } from "@/components/brand-icon";
 import { PinBoxes } from "@/components/moments/pin-boxes";
 import { logoutAction } from "@/lib/actions/auth";
+import {
+  PRIVACY_LOCK_TIMEOUT_MS,
+  type PrivacyLockConfig,
+  parsePrivacyConfig,
+} from "@/lib/privacy-lock-config";
 
-export type PrivacyLockConfig = {
-  enabled: boolean;
-  salt: string;
-  pinHash: string;
-  credentialId?: string;
-  timeoutMs: number;
-};
+export { parsePrivacyConfig, type PrivacyLockConfig };
 
-const TIMEOUT_MS = 5 * 60 * 1000;
+const TIMEOUT_MS = PRIVACY_LOCK_TIMEOUT_MS;
 const LOCK_CHANGE_EVENT = "hachimi-privacy-lock-change";
 
 function storageKey(userId: string) {
@@ -28,29 +27,6 @@ function hiddenKey(userId: string) {
 function readRawConfig(userId: string): string | null {
   try {
     return localStorage.getItem(storageKey(userId));
-  } catch {
-    return null;
-  }
-}
-
-export function parsePrivacyConfig(raw: string | null): PrivacyLockConfig | null {
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw) as Partial<PrivacyLockConfig>;
-    if (
-      typeof parsed.enabled === "boolean" &&
-      typeof parsed.salt === "string" &&
-      typeof parsed.pinHash === "string"
-    ) {
-      return {
-        enabled: parsed.enabled,
-        salt: parsed.salt,
-        pinHash: parsed.pinHash,
-        credentialId: typeof parsed.credentialId === "string" ? parsed.credentialId : undefined,
-        timeoutMs: typeof parsed.timeoutMs === "number" ? parsed.timeoutMs : TIMEOUT_MS,
-      };
-    }
-    return null;
   } catch {
     return null;
   }

@@ -25,6 +25,8 @@ import {
   REQUEST_ID_RE,
   UUID_RE,
   barMultSumForCurSql,
+  fetchExistingOpPayload,
+  isPgUniqueViolation,
   opKeyCleanupSql,
   ownedCatsJsonSelectSql,
   totalTipJarFishExprSql,
@@ -67,146 +69,156 @@ export async function runPullCatBoosterPack(
   const solarTerm = currentSolarTerm(todayInDiaryZone())?.name ?? "冬至";
   const newCatId = randomUUID();
 
-  const [row] = await getPrisma().$queryRaw<PullCatPackRow[]>`
-    WITH cleanup AS (
-      ${opKeyCleanupSql(user.id)}
-    ), existing_op AS (
-      SELECT "result_payload"
-      FROM "companion_op_keys"
-      WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
-    ), cur_profile AS (
-      SELECT "stamps", "fish", "unopened_packs"
-      FROM "companion_profiles"
-      WHERE "owner_id" = ${user.id}::uuid
-    ), prev_cat AS (
-      SELECT "id"
-      FROM "companion_cats"
-      WHERE "owner_id" = ${user.id}::uuid AND "template_code" = ${drawn.templateCode}
-    ), dup_flag AS (
-      SELECT
-        EXISTS(SELECT 1 FROM prev_cat) AS "is_dup",
-        (SELECT "id" FROM prev_cat LIMIT 1) AS "prev_id"
-    ), updated_profile AS (
-      UPDATE "companion_profiles"
-      SET
-        "unopened_packs" = "unopened_packs" - ${packCost},
-        "stamps" = "stamps" - ${stampCost},
-        "fish" = "fish" + CASE WHEN (SELECT "is_dup" FROM dup_flag) THEN ${DUPLICATE_CAT_FISH_BONUS} ELSE 0 END,
-        "roaming_cat_id" = COALESCE("roaming_cat_id", (SELECT "prev_id" FROM dup_flag), ${newCatId}::uuid),
-        "study_cat_ids" = CASE
-          WHEN NOT (SELECT "is_dup" FROM dup_flag)
-            AND (
-              jsonb_typeof("study_cat_ids") IS DISTINCT FROM 'array'
-              OR jsonb_array_length("study_cat_ids") < ${MAX_STUDY_CATS}
+  let row: PullCatPackRow | undefined;
+  try {
+    [row] = await getPrisma().$queryRaw<PullCatPackRow[]>`
+      WITH cleanup AS (
+        ${opKeyCleanupSql(user.id)}
+      ), existing_op AS (
+        SELECT "result_payload"
+        FROM "companion_op_keys"
+        WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
+      ), cur_profile AS MATERIALIZED (
+        SELECT "owner_id", "stamps", "fish", "unopened_packs"
+        FROM "companion_profiles"
+        WHERE "owner_id" = ${user.id}::uuid
+        FOR UPDATE
+      ), prev_cat AS (
+        SELECT "id"
+        FROM "companion_cats"
+        WHERE "owner_id" = ${user.id}::uuid AND "template_code" = ${drawn.templateCode}
+      ), dup_flag AS (
+        SELECT
+          EXISTS(SELECT 1 FROM prev_cat) AS "is_dup",
+          (SELECT "id" FROM prev_cat LIMIT 1) AS "prev_id"
+      ), updated_profile AS (
+        UPDATE "companion_profiles" p
+        SET
+          "unopened_packs" = p."unopened_packs" - ${packCost},
+          "stamps" = p."stamps" - ${stampCost},
+          "fish" = p."fish" + CASE WHEN (SELECT "is_dup" FROM dup_flag) THEN ${DUPLICATE_CAT_FISH_BONUS} ELSE 0 END,
+          "roaming_cat_id" = COALESCE(p."roaming_cat_id", (SELECT "prev_id" FROM dup_flag), ${newCatId}::uuid),
+          "study_cat_ids" = CASE
+            WHEN NOT (SELECT "is_dup" FROM dup_flag)
+              AND (
+                jsonb_typeof(p."study_cat_ids") IS DISTINCT FROM 'array'
+                OR jsonb_array_length(p."study_cat_ids") < ${MAX_STUDY_CATS}
+              )
+              AND NOT (
+                COALESCE(p."cafe_state"->'barSlots', '[]'::jsonb) @> jsonb_build_array(${newCatId}::text)
+              )
+            THEN (
+              CASE WHEN jsonb_typeof(p."study_cat_ids") = 'array' THEN p."study_cat_ids" ELSE '[]'::jsonb END
+            ) || jsonb_build_array(${newCatId}::text)
+            ELSE p."study_cat_ids"
+          END,
+          "updated_at" = CURRENT_TIMESTAMP
+        FROM cur_profile cp
+        WHERE p."owner_id" = cp."owner_id"
+          AND cp."unopened_packs" >= ${packCost}
+          AND cp."stamps" >= ${stampCost}
+          AND p."unopened_packs" >= ${packCost}
+          AND p."stamps" >= ${stampCost}
+          AND NOT EXISTS (SELECT 1 FROM existing_op)
+        RETURNING p."stamps", p."fish", p."unopened_packs", p."roaming_cat_id"::text AS "roaming_cat_id", p."study_cat_ids"
+      ), upserted_cat AS (
+        INSERT INTO "companion_cats" (
+          "id",
+          "owner_id",
+          "template_code",
+          "name",
+          "art_style",
+          "rarity",
+          "craft",
+          "has_wax_seal",
+          "nature_label",
+          "favorite_food",
+          "solar_term",
+          "copies",
+          "affection"
+        )
+        SELECT
+          ${newCatId}::uuid,
+          ${user.id}::uuid,
+          ${drawn.templateCode},
+          ${drawn.defaultName},
+          ${drawn.artStyle},
+          ${drawn.rarity},
+          ${drawn.craft},
+          false,
+          ${drawn.natureLabel},
+          ${drawn.favoriteFood},
+          ${solarTerm},
+          1,
+          0
+        FROM updated_profile
+        ON CONFLICT ("owner_id", "template_code") DO UPDATE
+        SET
+          "copies" = "companion_cats"."copies" + 1,
+          "affection" = "companion_cats"."affection" + 15,
+          "updated_at" = CURRENT_TIMESTAMP
+        RETURNING
+          "id"::text AS "id",
+          "template_code",
+          "name",
+          "art_style",
+          "rarity",
+          "craft",
+          "has_wax_seal",
+          "nature_label",
+          "favorite_food",
+          "solar_term",
+          "copies",
+          "affection",
+          to_char("created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "created_at"
+      ), saved_op AS (
+        INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+        SELECT
+          ${user.id}::uuid,
+          ${requestId},
+          'PULL_CAT_PACK',
+          jsonb_build_object(
+            'stamps', p."stamps",
+            'fish', p."fish",
+            'unopenedPacks', p."unopened_packs",
+            'roamingCatId', p."roaming_cat_id",
+            'studyCatIds', p."study_cat_ids",
+            'isDuplicate', d."is_dup",
+            'fishBonus', CASE WHEN d."is_dup" THEN ${DUPLICATE_CAT_FISH_BONUS} ELSE 0 END,
+            'cat', jsonb_build_object(
+              'id', c."id",
+              'templateCode', c."template_code",
+              'name', c."name",
+              'artStyle', c."art_style",
+              'rarity', c."rarity",
+              'craft', c."craft",
+              'hasWaxSeal', c."has_wax_seal",
+              'natureLabel', c."nature_label",
+              'favoriteFood', c."favorite_food",
+              'solarTerm', c."solar_term",
+              'copies', c."copies",
+              'affection', c."affection",
+              'createdAt', c."created_at"
             )
-            AND NOT (
-              COALESCE("cafe_state"->'barSlots', '[]'::jsonb) @> jsonb_build_array(${newCatId}::text)
-            )
-          THEN (
-            CASE WHEN jsonb_typeof("study_cat_ids") = 'array' THEN "study_cat_ids" ELSE '[]'::jsonb END
-          ) || jsonb_build_array(${newCatId}::text)
-          ELSE "study_cat_ids"
-        END,
-        "updated_at" = CURRENT_TIMESTAMP
-      WHERE "owner_id" = ${user.id}::uuid
-        AND "unopened_packs" >= ${packCost}
-        AND "stamps" >= ${stampCost}
-        AND NOT EXISTS (SELECT 1 FROM existing_op)
-      RETURNING "stamps", "fish", "unopened_packs", "roaming_cat_id"::text AS "roaming_cat_id", "study_cat_ids"
-    ), upserted_cat AS (
-      INSERT INTO "companion_cats" (
-        "id",
-        "owner_id",
-        "template_code",
-        "name",
-        "art_style",
-        "rarity",
-        "craft",
-        "has_wax_seal",
-        "nature_label",
-        "favorite_food",
-        "solar_term",
-        "copies",
-        "affection"
+          )
+        FROM updated_profile p
+        CROSS JOIN upserted_cat c
+        CROSS JOIN dup_flag d
+        RETURNING "result_payload"
       )
       SELECT
-        ${newCatId}::uuid,
-        ${user.id}::uuid,
-        ${drawn.templateCode},
-        ${drawn.defaultName},
-        ${drawn.artStyle},
-        ${drawn.rarity},
-        ${drawn.craft},
-        false,
-        ${drawn.natureLabel},
-        ${drawn.favoriteFood},
-        ${solarTerm},
-        1,
-        0
-      FROM updated_profile
-      ON CONFLICT ("owner_id", "template_code") DO UPDATE
-      SET
-        "copies" = "companion_cats"."copies" + 1,
-        "affection" = "companion_cats"."affection" + 15,
-        "updated_at" = CURRENT_TIMESTAMP
-      RETURNING
-        "id"::text AS "id",
-        "template_code",
-        "name",
-        "art_style",
-        "rarity",
-        "craft",
-        "has_wax_seal",
-        "nature_label",
-        "favorite_food",
-        "solar_term",
-        "copies",
-        "affection",
-        to_char("created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "created_at"
-    ), saved_op AS (
-      INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
-      SELECT
-        ${user.id}::uuid,
-        ${requestId},
-        'PULL_CAT_PACK',
-        jsonb_build_object(
-          'stamps', p."stamps",
-          'fish', p."fish",
-          'unopenedPacks', p."unopened_packs",
-          'roamingCatId', p."roaming_cat_id",
-          'studyCatIds', p."study_cat_ids",
-          'isDuplicate', d."is_dup",
-          'fishBonus', CASE WHEN d."is_dup" THEN ${DUPLICATE_CAT_FISH_BONUS} ELSE 0 END,
-          'cat', jsonb_build_object(
-            'id', c."id",
-            'templateCode', c."template_code",
-            'name', c."name",
-            'artStyle', c."art_style",
-            'rarity', c."rarity",
-            'craft', c."craft",
-            'hasWaxSeal', c."has_wax_seal",
-            'natureLabel', c."nature_label",
-            'favoriteFood', c."favorite_food",
-            'solarTerm', c."solar_term",
-            'copies', c."copies",
-            'affection', c."affection",
-            'createdAt', c."created_at"
-          )
-        )
-      FROM updated_profile p
-      CROSS JOIN upserted_cat c
-      CROSS JOIN dup_flag d
-      ON CONFLICT ("owner_id", "request_id") DO NOTHING
-      RETURNING "result_payload"
-    )
-    SELECT
-      COALESCE(
-        (SELECT "result_payload" FROM existing_op),
-        (SELECT "result_payload" FROM saved_op)
-      ) AS "payload",
-      COALESCE((SELECT "stamps" FROM cur_profile), 0) AS "current_stamps",
-      COALESCE((SELECT "unopened_packs" FROM cur_profile), 0) AS "current_packs"
-  `;
+        COALESCE(
+          (SELECT "result_payload" FROM existing_op),
+          (SELECT "result_payload" FROM saved_op)
+        ) AS "payload",
+        COALESCE((SELECT "stamps" FROM cur_profile), 0) AS "current_stamps",
+        COALESCE((SELECT "unopened_packs" FROM cur_profile), 0) AS "current_packs"
+    `;
+  } catch (error) {
+    if (!isPgUniqueViolation(error)) throw error;
+    const payload = await fetchExistingOpPayload<NonNullable<PullCatPackRow["payload"]>>(user.id, requestId);
+    row = { payload, current_stamps: 0, current_packs: 0 };
+  }
 
   const payload = row?.payload;
   const normalizedCat = payload ? normalizeOwnedCat(payload.cat) : null;
@@ -284,7 +296,7 @@ export async function runDispatchCompanionCat(
           FROM "companion_cats"
           WHERE "owner_id" = ${user.id}::uuid AND "id" = NULLIF(${targetCatText}, '')::uuid
         ) AS "ok"
-    ), cur AS (
+    ), cur AS MATERIALIZED (
       SELECT
         p."study_cat_ids",
         p."cafe_state",
@@ -294,6 +306,7 @@ export async function runDispatchCompanionCat(
         LEAST(3, GREATEST(1, COALESCE((p."cafe_state"->'equipLevels'->>'vinyl')::int, 1))) AS "vin_lv"
       FROM "companion_profiles" p
       WHERE p."owner_id" = ${user.id}::uuid
+      FOR UPDATE
     ), tip_calc AS (
       SELECT
         c."bar0",

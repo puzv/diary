@@ -10,6 +10,7 @@ import type {
   CatRigHandle,
 } from "@/components/companion/cat-rig-types";
 import { isMotionEnabled } from "@/components/moments/spring";
+import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import {
   NookCatalog,
   type NookPlacedItem,
@@ -50,8 +51,6 @@ export type SingleCatVisual = {
   eyeState: CatEyeState;
   dir: 1 | -1;
   teaserActive: boolean;
-  depthGx: number;
-  depthGy: number;
   reactionPulse?: CatReactionPulse | null;
 };
 
@@ -59,6 +58,52 @@ export type StudyCatsVisualState = {
   byId: Record<string, SingleCatVisual>;
   bowlFishVisual: number;
 };
+
+export function formatStudyCatStatusText({
+  displayCats,
+  catsVisualById,
+  hasOwnedCats,
+  compact = false,
+}: {
+  displayCats: readonly RoamingCatSpec[];
+  catsVisualById: Record<string, SingleCatVisual>;
+  hasOwnedCats: boolean;
+  compact?: boolean;
+}): string {
+  const stageCopy = HACHIMI_STUDY_UI_COPY.stage;
+  if (!hasOwnedCats) {
+    return `${displayCats[0]?.name ?? "糯米"} · ${stageCopy.catStatusPreviewSuffix}`;
+  }
+  if (displayCats.length === 0) {
+    return stageCopy.catStatusEmptyStudy;
+  }
+  if (displayCats.length > 1) {
+    const names = displayCats.map((c) => c.name).join(" · ");
+    return compact
+      ? `${names}（${displayCats.length} 只）`
+      : `${names}（${displayCats.length} 只伴读中）`;
+  }
+  const lead = displayCats[0];
+  const vis = catsVisualById[lead.id];
+  if (vis?.eyeState === "happy" && vis.pose !== "play") {
+    return `${lead.name} · ${stageCopy.catStatusPurring}`;
+  }
+  const poseLabel =
+    vis?.pose === "sleep"
+      ? stageCopy.catPoses.sleep
+      : vis?.pose === "eat"
+        ? stageCopy.catPoses.eat
+        : vis?.pose === "play"
+          ? stageCopy.catPoses.play
+          : vis?.pose === "groom"
+            ? stageCopy.catPoses.groom
+            : vis?.pose === "stretch"
+              ? stageCopy.catPoses.stretch
+              : vis?.pose === "walk"
+                ? stageCopy.catPoses.walk
+                : stageCopy.catPoses.sit;
+  return `${lead.name} · ${poseLabel}`;
+}
 
 const PURR_LINES = [
   "呼噜呼噜…好喜欢被摸头",
@@ -228,15 +273,12 @@ export function useStudyCats({
   const [visual, setVisual] = useState<StudyCatsVisualState>(() => {
     const byId: Record<string, SingleCatVisual> = {};
     cats.forEach((c, idx) => {
-      const slot = INITIAL_SLOTS[idx % INITIAL_SLOTS.length];
       byId[c.id] = {
         id: c.id,
         pose: "sit",
         eyeState: "open",
         dir: idx % 2 === 0 ? 1 : -1,
         teaserActive: false,
-        depthGx: slot.gx,
-        depthGy: slot.gy,
       };
     });
     return { byId, bowlFishVisual: 0 };
@@ -246,23 +288,44 @@ export function useStudyCats({
   const [dustPuffs, setDustPuffs] = useState<DustPuffFx[]>([]);
   const [tapRipples, setTapRipples] = useState<FloorTapRippleFx[]>([]);
 
+  const applyCatDomTransform = useCallback(
+    (catId: string, node: HTMLDivElement, cam: StudyCamera3D, fallbackIdx = 0) => {
+      const sim = simsRef.current.get(catId);
+      const fallback = INITIAL_SLOTS[fallbackIdx % INITIAL_SLOTS.length];
+      const gx = sim ? sim.gx : fallback.gx;
+      const gy = sim ? sim.gy : fallback.gy;
+      const yOffset = sim ? sim.yOffset : 0;
+      const w = gridFloorToWorld(gx, gy, -yOffset);
+      const proj = project3D(w.x, w.y, w.z, cam);
+      const overMat = Boolean(sim?.onCushion) || isPointOnFlatMat(placedRef.current, gx, gy);
+      node.style.transform = `translate3d(${proj.sx.toFixed(1)}px, ${proj.sy.toFixed(1)}px, 0) scale(${proj.scale.toFixed(4)})`;
+      node.style.zIndex = String(Math.round(3000 - proj.depth + (overMat ? 24 : 4)));
+    },
+    [],
+  );
+
+  const syncCatsNow = useCallback(
+    (cam?: StudyCamera3D) => {
+      const activeCam = cam ?? camera3DRef.current;
+      let idx = 0;
+      for (const [catId, node] of catGroupMapRef.current.entries()) {
+        applyCatDomTransform(catId, node, activeCam, idx);
+        idx++;
+      }
+    },
+    [applyCatDomTransform, camera3DRef],
+  );
+
   const registerCatGroupRef = useCallback(
-    (catId: string, node: HTMLDivElement | null) => {
+    (catId: string, node: HTMLDivElement | null, fallbackIdx = 0) => {
       if (node) {
         catGroupMapRef.current.set(catId, node);
-        const sim = simsRef.current.get(catId);
-        if (sim) {
-          const w = gridFloorToWorld(sim.gx, sim.gy, -sim.yOffset);
-          const proj = project3D(w.x, w.y, w.z, camera3DRef.current);
-          const overMat = sim.onCushion || isPointOnFlatMat(placedRef.current, sim.gx, sim.gy);
-          node.style.transform = `translate3d(${proj.sx.toFixed(1)}px, ${proj.sy.toFixed(1)}px, 0) scale(${proj.scale.toFixed(4)})`;
-          node.style.zIndex = String(Math.round(3000 - proj.depth + (overMat ? 24 : 4)));
-        }
+        applyCatDomTransform(catId, node, camera3DRef.current, fallbackIdx);
       } else {
         catGroupMapRef.current.delete(catId);
       }
     },
-    [camera3DRef],
+    [applyCatDomTransform, camera3DRef],
   );
 
   const registerCatRigHandle = useCallback((catId: string, handle: CatRigHandle | null) => {
@@ -399,7 +462,9 @@ export function useStudyCats({
         reactionUntil: 0,
       });
     });
-  }, [catIdsKey, cats]);
+
+    syncCatsNow();
+  }, [catIdsKey, cats, syncCatsNow]);
 
   // React to furniture layout edits so cats politely step aside if covered.
   useEffect(() => {
@@ -982,8 +1047,6 @@ export function useStudyCats({
           const nextEye: CatEyeState =
             sim.happyUntil > now ? "happy" : blinkActive ? "blink" : "open";
           const nextTeaser = sim.teaserUntil > now;
-          const depthGx = Math.round(sim.gx * 10) / 10;
-          const depthGy = Math.round(sim.gy * 10) / 10;
           const nextPulse: CatReactionPulse | null =
             sim.reactionKind && sim.reactionUntil > now
               ? { kind: sim.reactionKind, parity: sim.reactionParity }
@@ -995,8 +1058,6 @@ export function useStudyCats({
             old.eyeState !== nextEye ||
             old.dir !== sim.dir ||
             old.teaserActive !== nextTeaser ||
-            old.depthGx !== depthGx ||
-            old.depthGy !== depthGy ||
             old.reactionPulse?.kind !== nextPulse?.kind ||
             old.reactionPulse?.parity !== nextPulse?.parity
           ) {
@@ -1008,8 +1069,6 @@ export function useStudyCats({
             eyeState: nextEye,
             dir: sim.dir,
             teaserActive: nextTeaser,
-            depthGx,
-            depthGy,
             reactionPulse: nextPulse,
           };
         }
@@ -1036,6 +1095,7 @@ export function useStudyCats({
   return {
     registerCatGroupRef,
     registerCatRigHandle,
+    syncCatsNow,
     visual,
     fxItems,
     dustPuffs,

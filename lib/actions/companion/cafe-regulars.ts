@@ -20,6 +20,9 @@ import {
   CAFE_DOME_MULT_BS_SQL,
   REQUEST_ID_RE,
   type ServeCafeRegularResult,
+  fetchExistingOpPayloadWithCats,
+  isPgUniqueViolation,
+  opKeyCleanupSql,
   ownedCatsJsonSelectSql,
 } from "./shared";
 
@@ -66,172 +69,182 @@ export async function runServeCafeRegular(
   const cafeMilestoneBodyTemplate = LETTER_TEMPLATES_COPY.cafeMilestone.formatBody("__CAT_NAME__");
   const cafeMilestoneDateLabel = `${today} · ${LETTER_TEMPLATES_COPY.cafeMilestone.locationSuffix}`;
 
-  const [row] = await getPrisma().$queryRaw<ServeRegularRow[]>`
-    WITH existing_op AS (
-      SELECT "result_payload"
-      FROM "companion_op_keys"
-      WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
-    ), cur AS (
-      SELECT
-        p."cafe_state",
-        p."letters",
-        CASE WHEN jsonb_typeof(p."cafe_state"->'barSlots') = 'array' THEN p."cafe_state"->'barSlots'->>0 ELSE NULL END AS "bar0",
-        CASE WHEN jsonb_typeof(p."cafe_state"->'barSlots') = 'array' THEN p."cafe_state"->'barSlots'->>1 ELSE NULL END AS "bar1",
-        LEAST(3, GREATEST(1, COALESCE((p."cafe_state"->'equipLevels'->>'dome')::int, 1))) AS "dome_lv",
-        COALESCE((p."cafe_state"->>'customerIdx')::int, 0) % 4 AS "cust_idx",
-        CASE
-          WHEN p."cafe_state"->>'orderDate' = ${today}
-          THEN GREATEST(0, COALESCE((p."cafe_state"->>'orderCount')::int, 0))
-          ELSE 0
-        END AS "orders_today",
-        CASE
-          WHEN p."cafe_state"->>'orderDate' = ${today}
-          THEN COALESCE((p."cafe_state"->>'customerServed')::boolean, false)
-          ELSE false
-        END AS "already_served",
-        GREATEST(0, COALESCE((p."cafe_state"->>'totalOrdersServed')::int, 0)) AS "total_served"
-      FROM "companion_profiles" p
-      WHERE p."owner_id" = ${user.id}::uuid
-    ), bar_stats AS (
-      SELECT
-        c.*,
-        COUNT(mc."id")::int AS "bar_count",
-        COALESCE(AVG(${CAFE_CAT_TIP_MULT_MC_SQL}), 1.0) AS "avg_mult",
-        COALESCE(MIN(mc."name"), '吧台小猫') AS "lead_name",
-        COALESCE(jsonb_agg(mc."template_code") FILTER (WHERE mc."template_code" IS NOT NULL), '[]'::jsonb) AS "bar_templates"
-      FROM cur c
-      LEFT JOIN "companion_cats" mc
-        ON mc."owner_id" = ${user.id}::uuid
-        AND (mc."id"::text = c."bar0" OR mc."id"::text = c."bar1")
-      GROUP BY
-        c."cafe_state", c."letters", c."bar0", c."bar1", c."dome_lv",
-        c."cust_idx", c."orders_today", c."already_served", c."total_served"
-    ), calc AS (
-      SELECT
-        bs.*,
-        CASE
-          WHEN ${isUniversalDual}::boolean THEN bs."bar_count" >= 2
-          ELSE bs."bar_templates" @> ${reqTemplatesJson}::jsonb
-        END AS "recipe_unlocked",
-        CASE bs."cust_idx"
-          WHEN 0 THEN ${matchesPerRegular[0]}::boolean
-          WHEN 1 THEN ${matchesPerRegular[1]}::boolean
-          WHEN 2 THEN ${matchesPerRegular[2]}::boolean
-          ELSE ${matchesPerRegular[3]}::boolean
-        END AS "is_perfect",
-        CASE bs."cust_idx"
-          WHEN 0 THEN ${repliesPerRegular[0]}
-          WHEN 1 THEN ${repliesPerRegular[1]}
-          WHEN 2 THEN ${repliesPerRegular[2]}
-          ELSE ${repliesPerRegular[3]}
-        END AS "happy_reply",
-        ${CAFE_DOME_MULT_BS_SQL} AS "dome_mult"
-      FROM bar_stats bs
-    ), reward_calc AS (
-      SELECT
-        ca.*,
-        GREATEST(
-          1,
-          ROUND(
-            ${recipe.baseTip}::double precision
-            * ca."avg_mult"
-            * ca."dome_mult"
-            * (CASE WHEN ca."is_perfect" THEN 2.0 ELSE 1.0 END)
-          )::int
-        ) AS "fish_earned",
-        CASE WHEN ca."is_perfect" THEN ca."happy_reply" ELSE ${fallbackReply} END AS "reply_text",
-        (ca."total_served" + 1) AS "next_total_served"
-      FROM calc ca
-    ), milestone_letter AS (
-      SELECT
-        jsonb_build_object(
-          'id', 'cafe_guest_milestone_3',
-          'kind', 'cafe_guest',
-          'tag', ${LETTER_TEMPLATES_COPY.cafeMilestone.tag},
-          'title', ${LETTER_TEMPLATES_COPY.cafeMilestone.title},
-          'body', replace(${cafeMilestoneBodyTemplate}, '__CAT_NAME__', rc."lead_name"),
-          'fromCatId', '',
-          'fromCatName', rc."lead_name",
-          'date', ${cafeMilestoneDateLabel},
-          'unread', true,
-          'giftFish', 12,
-          'giftClaimed', false
-        ) AS "letter_obj"
-      FROM reward_calc rc
-    ), updated AS (
-      UPDATE "companion_profiles" p
-      SET
-        "fish" = p."fish" + rc."fish_earned",
-        "cafe_state" = (
-          CASE WHEN jsonb_typeof(rc."cafe_state") = 'object' THEN rc."cafe_state" ELSE '{}'::jsonb END
-        ) || jsonb_build_object(
-          'customerIdx', rc."cust_idx",
-          'customerServed', true,
-          'customerReply', rc."reply_text",
-          'orderDate', ${today},
-          'orderCount', rc."orders_today" + 1,
-          'totalOrdersServed', rc."next_total_served"
-        ),
-        "letters" = CASE
-          WHEN rc."next_total_served" >= 3
-            AND NOT EXISTS (
-              SELECT 1
-              FROM jsonb_array_elements(
-                CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
-              ) AS elem
-              WHERE elem->>'id' = 'cafe_guest_milestone_3'
+  let row: ServeRegularRow | undefined;
+  try {
+    [row] = await getPrisma().$queryRaw<ServeRegularRow[]>`
+      WITH cleanup AS (
+        ${opKeyCleanupSql(user.id)}
+      ), existing_op AS (
+        SELECT "result_payload"
+        FROM "companion_op_keys"
+        WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
+      ), cur AS MATERIALIZED (
+        SELECT
+          p."owner_id",
+          p."cafe_state",
+          p."letters",
+          CASE WHEN jsonb_typeof(p."cafe_state"->'barSlots') = 'array' THEN p."cafe_state"->'barSlots'->>0 ELSE NULL END AS "bar0",
+          CASE WHEN jsonb_typeof(p."cafe_state"->'barSlots') = 'array' THEN p."cafe_state"->'barSlots'->>1 ELSE NULL END AS "bar1",
+          LEAST(3, GREATEST(1, COALESCE((p."cafe_state"->'equipLevels'->>'dome')::int, 1))) AS "dome_lv",
+          COALESCE((p."cafe_state"->>'customerIdx')::int, 0) % 4 AS "cust_idx",
+          CASE
+            WHEN p."cafe_state"->>'orderDate' = ${today}
+            THEN GREATEST(0, COALESCE((p."cafe_state"->>'orderCount')::int, 0))
+            ELSE 0
+          END AS "orders_today",
+          CASE
+            WHEN p."cafe_state"->>'orderDate' = ${today}
+            THEN COALESCE((p."cafe_state"->>'customerServed')::boolean, false)
+            ELSE false
+          END AS "already_served",
+          GREATEST(0, COALESCE((p."cafe_state"->>'totalOrdersServed')::int, 0)) AS "total_served"
+        FROM "companion_profiles" p
+        WHERE p."owner_id" = ${user.id}::uuid
+        FOR UPDATE
+      ), bar_stats AS (
+        SELECT
+          c.*,
+          COUNT(mc."id")::int AS "bar_count",
+          COALESCE(AVG(${CAFE_CAT_TIP_MULT_MC_SQL}), 1.0) AS "avg_mult",
+          COALESCE(MIN(mc."name"), '吧台小猫') AS "lead_name",
+          COALESCE(jsonb_agg(mc."template_code") FILTER (WHERE mc."template_code" IS NOT NULL), '[]'::jsonb) AS "bar_templates"
+        FROM cur c
+        LEFT JOIN "companion_cats" mc
+          ON mc."owner_id" = ${user.id}::uuid
+          AND (mc."id"::text = c."bar0" OR mc."id"::text = c."bar1")
+        GROUP BY
+          c."owner_id", c."cafe_state", c."letters", c."bar0", c."bar1", c."dome_lv",
+          c."cust_idx", c."orders_today", c."already_served", c."total_served"
+      ), calc AS (
+        SELECT
+          bs.*,
+          CASE
+            WHEN ${isUniversalDual}::boolean THEN bs."bar_count" >= 2
+            ELSE bs."bar_templates" @> ${reqTemplatesJson}::jsonb
+          END AS "recipe_unlocked",
+          CASE bs."cust_idx"
+            WHEN 0 THEN ${matchesPerRegular[0]}::boolean
+            WHEN 1 THEN ${matchesPerRegular[1]}::boolean
+            WHEN 2 THEN ${matchesPerRegular[2]}::boolean
+            ELSE ${matchesPerRegular[3]}::boolean
+          END AS "is_perfect",
+          CASE bs."cust_idx"
+            WHEN 0 THEN ${repliesPerRegular[0]}
+            WHEN 1 THEN ${repliesPerRegular[1]}
+            WHEN 2 THEN ${repliesPerRegular[2]}
+            ELSE ${repliesPerRegular[3]}
+          END AS "happy_reply",
+          ${CAFE_DOME_MULT_BS_SQL} AS "dome_mult"
+        FROM bar_stats bs
+      ), reward_calc AS (
+        SELECT
+          ca.*,
+          GREATEST(
+            1,
+            ROUND(
+              ${recipe.baseTip}::double precision
+              * ca."avg_mult"
+              * ca."dome_mult"
+              * (CASE WHEN ca."is_perfect" THEN 2.0 ELSE 1.0 END)
+            )::int
+          ) AS "fish_earned",
+          CASE WHEN ca."is_perfect" THEN ca."happy_reply" ELSE ${fallbackReply} END AS "reply_text",
+          (ca."total_served" + 1) AS "next_total_served"
+        FROM calc ca
+      ), milestone_letter AS (
+        SELECT
+          jsonb_build_object(
+            'id', 'cafe_guest_milestone_3',
+            'kind', 'cafe_guest',
+            'tag', ${LETTER_TEMPLATES_COPY.cafeMilestone.tag},
+            'title', ${LETTER_TEMPLATES_COPY.cafeMilestone.title},
+            'body', replace(${cafeMilestoneBodyTemplate}, '__CAT_NAME__', rc."lead_name"),
+            'fromCatId', '',
+            'fromCatName', rc."lead_name",
+            'date', ${cafeMilestoneDateLabel},
+            'unread', true,
+            'giftFish', 12,
+            'giftClaimed', false
+          ) AS "letter_obj"
+        FROM reward_calc rc
+      ), updated AS (
+        UPDATE "companion_profiles" p
+        SET
+          "fish" = p."fish" + rc."fish_earned",
+          "cafe_state" = (
+            CASE WHEN jsonb_typeof(rc."cafe_state") = 'object' THEN rc."cafe_state" ELSE '{}'::jsonb END
+          ) || jsonb_build_object(
+            'customerIdx', rc."cust_idx",
+            'customerServed', true,
+            'customerReply', rc."reply_text",
+            'orderDate', ${today},
+            'orderCount', rc."orders_today" + 1,
+            'totalOrdersServed', rc."next_total_served"
+          ),
+          "letters" = CASE
+            WHEN rc."next_total_served" >= 3
+              AND NOT EXISTS (
+                SELECT 1
+                FROM jsonb_array_elements(
+                  CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
+                ) AS elem
+                WHERE elem->>'id' = 'cafe_guest_milestone_3'
+              )
+            THEN (
+              SELECT COALESCE(jsonb_agg(item), '[]'::jsonb)
+              FROM (
+                SELECT item
+                FROM jsonb_array_elements(
+                  jsonb_build_array((SELECT "letter_obj" FROM milestone_letter LIMIT 1)) ||
+                  CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
+                ) WITH ORDINALITY AS arr(item, ord)
+                ORDER BY ord ASC
+                LIMIT ${MAX_COMPANION_LETTERS}
+              ) sub
             )
-          THEN (
-            SELECT COALESCE(jsonb_agg(item), '[]'::jsonb)
-            FROM (
-              SELECT item
-              FROM jsonb_array_elements(
-                jsonb_build_array((SELECT "letter_obj" FROM milestone_letter LIMIT 1)) ||
-                CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
-              ) WITH ORDINALITY AS arr(item, ord)
-              ORDER BY ord ASC
-              LIMIT ${MAX_COMPANION_LETTERS}
-            ) sub
+            ELSE p."letters"
+          END,
+          "updated_at" = CURRENT_TIMESTAMP
+        FROM reward_calc rc
+        WHERE p."owner_id" = rc."owner_id"
+          AND NOT EXISTS (SELECT 1 FROM existing_op)
+          AND rc."recipe_unlocked"
+          AND NOT rc."already_served"
+          AND rc."orders_today" < ${CAFE_DAILY_ORDER_LIMIT}
+        RETURNING p."fish", rc."fish_earned", rc."is_perfect", p."cafe_state", p."letters"
+      ), saved_op AS (
+        INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+        SELECT
+          ${user.id}::uuid,
+          ${requestId},
+          'SERVE_CAFE_REGULAR',
+          jsonb_build_object(
+            'fish', u."fish",
+            'fishEarned', u."fish_earned",
+            'isPerfect', u."is_perfect",
+            'cafeState', u."cafe_state",
+            'letters', u."letters"
           )
-          ELSE p."letters"
-        END,
-        "updated_at" = CURRENT_TIMESTAMP
-      FROM reward_calc rc
-      WHERE p."owner_id" = ${user.id}::uuid
-        AND NOT EXISTS (SELECT 1 FROM existing_op)
-        AND rc."recipe_unlocked"
-        AND NOT rc."already_served"
-        AND rc."orders_today" < ${CAFE_DAILY_ORDER_LIMIT}
-      RETURNING p."fish", rc."fish_earned", rc."is_perfect", p."cafe_state", p."letters"
-    ), saved_op AS (
-      INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+        FROM updated u
+        RETURNING "result_payload"
+      ), owned_cats AS (
+        ${ownedCatsJsonSelectSql(user.id)}
+      )
       SELECT
-        ${user.id}::uuid,
-        ${requestId},
-        'SERVE_CAFE_REGULAR',
-        jsonb_build_object(
-          'fish', u."fish",
-          'fishEarned', u."fish_earned",
-          'isPerfect', u."is_perfect",
-          'cafeState', u."cafe_state",
-          'letters', u."letters"
-        )
-      FROM updated u
-      ON CONFLICT ("owner_id", "request_id") DO NOTHING
-      RETURNING "result_payload"
-    ), owned_cats AS (
-      ${ownedCatsJsonSelectSql(user.id)}
-    )
-    SELECT
-      COALESCE(
-        (SELECT "result_payload" FROM existing_op),
-        (SELECT "result_payload" FROM saved_op)
-      ) AS "payload",
-      (SELECT "cats" FROM owned_cats) AS "cats",
-      COALESCE((SELECT "orders_today" FROM calc), 0) AS "orders_today",
-      COALESCE((SELECT "already_served" FROM calc), false) AS "already_served",
-      COALESCE((SELECT "recipe_unlocked" FROM calc), false) AS "recipe_unlocked"
-  `;
+        COALESCE(
+          (SELECT "result_payload" FROM existing_op),
+          (SELECT "result_payload" FROM saved_op)
+        ) AS "payload",
+        (SELECT "cats" FROM owned_cats) AS "cats",
+        COALESCE((SELECT "orders_today" FROM calc), 0) AS "orders_today",
+        COALESCE((SELECT "already_served" FROM calc), false) AS "already_served",
+        COALESCE((SELECT "recipe_unlocked" FROM calc), false) AS "recipe_unlocked"
+    `;
+  } catch (error) {
+    if (!isPgUniqueViolation(error)) throw error;
+    const replay = await fetchExistingOpPayloadWithCats<NonNullable<ServeRegularRow["payload"]>>(user.id, requestId);
+    row = { ...replay, orders_today: 0, already_served: false, recipe_unlocked: true };
+  }
 
   if (row?.payload && typeof row.payload.fish === "number") {
     const ownedCats = normalizeOwnedCats(row.cats);
@@ -270,8 +283,9 @@ export async function runAdvanceCafeRegular(): Promise<AdvanceRegularResult> {
   const [row] = await getPrisma().$queryRaw<
     { cafe_state: unknown; cats: unknown; orders_today: number }[]
   >`
-    WITH cur AS (
+    WITH cur AS MATERIALIZED (
       SELECT
+        p."owner_id",
         p."cafe_state",
         CASE
           WHEN p."cafe_state"->>'orderDate' = ${today}
@@ -281,6 +295,7 @@ export async function runAdvanceCafeRegular(): Promise<AdvanceRegularResult> {
         COALESCE((p."cafe_state"->>'customerIdx')::int, 0) AS "cust_idx"
       FROM "companion_profiles" p
       WHERE p."owner_id" = ${user.id}::uuid
+      FOR UPDATE
     ), updated AS (
       UPDATE "companion_profiles" p
       SET
@@ -295,7 +310,7 @@ export async function runAdvanceCafeRegular(): Promise<AdvanceRegularResult> {
         ),
         "updated_at" = CURRENT_TIMESTAMP
       FROM cur c
-      WHERE p."owner_id" = ${user.id}::uuid
+      WHERE p."owner_id" = c."owner_id"
         AND c."orders_today" < ${CAFE_DAILY_ORDER_LIMIT}
       RETURNING p."cafe_state"
     ), owned_cats AS (
