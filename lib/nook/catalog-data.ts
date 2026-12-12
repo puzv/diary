@@ -27,10 +27,15 @@ export type NookItemKind =
   | "potted_plant"
   | "ceramic_bowl"
   | "yarn_ball"
-  | "lamp_desk";
+  | "lamp_desk"
+  | "ceiling_pendant"
+  | "ceiling_ivy"
+  | "ceiling_garland"
+  | "ceiling_mobile";
 
-export type NookLayer = "wall" | "rug" | "floor" | "surface";
-export type NookCategory = "all" | "surfaces" | "wall" | "rug" | "furniture" | "small" | "shop";
+export type NookLayer = "ceiling" | "wall" | "rug" | "floor" | "surface";
+export type NookWallSide = "back" | "left" | "right";
+export type NookCategory = "all" | "surfaces" | "ceiling" | "wall" | "rug" | "furniture" | "small" | "shop";
 export type NookPresetId = "read_corner" | "study_corner" | "custom";
 
 export const DEFAULT_NOTE_TEXT = NOOK_DEFAULTS_COPY.defaultWallNoteText;
@@ -78,6 +83,8 @@ export type NookPlacedItem = {
   kind: NookItemKind;
   layer: NookLayer;
   flipX: boolean;
+  /** Optional 3-wall side for wall-mounted items (defaults to "back" for legacy saves). */
+  wallSide?: NookWallSide;
   col?: number;
   wallY?: number;
   gx?: number;
@@ -142,11 +149,14 @@ export const OBLIQUE_GRID = {
   colW: 68,
   rowH: 40,
   shearX: -16,
-  cols: 6,
-  rows: 4.5,
+  cols: 8,
+  rows: 5.5,
+  sideWallCols: 5.5,
   skew: 0.4,
-  worldW: 512,
-  worldH: 368,
+  worldW: 688,
+  worldH: 472,
+  minWallY: 56,
+  maxWallY: 198,
 } as const;
 
 export const WALLPAPERS: Record<WallpaperId, SurfaceSpec<WallpaperId>> = {
@@ -408,11 +418,59 @@ export const NookCatalog: Record<NookItemKind, NookItemSpec> = {
     tag: NOOK_ITEM_COPY.lamp_desk.tag,
     ...NOOK_ITEM_SPRITES.lamp_desk,
   },
+
+  ceiling_pendant: {
+    kind: "ceiling_pendant",
+    name: NOOK_ITEM_COPY.ceiling_pendant.name,
+    cat: "ceiling",
+    layer: "ceiling",
+    gw: 1.5,
+    gh: 1.5,
+    price: 0,
+    isLamp: true,
+    tag: NOOK_ITEM_COPY.ceiling_pendant.tag,
+    ...NOOK_ITEM_SPRITES.ceiling_pendant,
+  },
+  ceiling_ivy: {
+    kind: "ceiling_ivy",
+    name: NOOK_ITEM_COPY.ceiling_ivy.name,
+    cat: "ceiling",
+    layer: "ceiling",
+    gw: 1.0,
+    gh: 1.0,
+    price: 0,
+    tag: NOOK_ITEM_COPY.ceiling_ivy.tag,
+    ...NOOK_ITEM_SPRITES.ceiling_ivy,
+  },
+  ceiling_garland: {
+    kind: "ceiling_garland",
+    name: NOOK_ITEM_COPY.ceiling_garland.name,
+    cat: "ceiling",
+    layer: "ceiling",
+    gw: 2.0,
+    gh: 1.0,
+    price: 30,
+    isLamp: true,
+    tag: NOOK_ITEM_COPY.ceiling_garland.tag,
+    ...NOOK_ITEM_SPRITES.ceiling_garland,
+  },
+  ceiling_mobile: {
+    kind: "ceiling_mobile",
+    name: NOOK_ITEM_COPY.ceiling_mobile.name,
+    cat: "ceiling",
+    layer: "ceiling",
+    gw: 1.5,
+    gh: 1.5,
+    price: 40,
+    tag: NOOK_ITEM_COPY.ceiling_mobile.tag,
+    ...NOOK_ITEM_SPRITES.ceiling_mobile,
+  },
 };
 
 export const NOOK_CATEGORIES: ReadonlyArray<{ id: NookCategory; label: string }> = [
   { id: "all", label: NOOK_CATEGORY_LABELS.all },
   { id: "surfaces", label: NOOK_CATEGORY_LABELS.surfaces },
+  { id: "ceiling", label: NOOK_CATEGORY_LABELS.ceiling },
   { id: "wall", label: NOOK_CATEGORY_LABELS.wall },
   { id: "rug", label: NOOK_CATEGORY_LABELS.rug },
   { id: "furniture", label: NOOK_CATEGORY_LABELS.furniture },
@@ -432,19 +490,21 @@ export function buildReadCornerPreset(inventory?: NookInventory): NookRoomState 
   const ownedFloors = new Set<FlooringId>(inventory?.ownedFloors ?? STARTER_OWNED_FLOORS);
 
   const candidates: NookPlacedItem[] = [
-    { id: "r_win", kind: "win_arch", layer: "wall", col: 1.5, wallY: 172, flipX: false },
-    { id: "r_sconce", kind: "lamp_sconce", layer: "wall", col: 3.0, wallY: 156, flipX: false, lit: true },
-    { id: "r_note", kind: "wall_note", layer: "wall", col: 4.5, wallY: 152, flipX: false, noteText: DEFAULT_NOTE_TEXT },
-    { id: "r_rug", kind: "rug_kilim", layer: "rug", gx: 1.0, gy: 1.0, flipX: false },
-    { id: "r_shelf", kind: "bookcase", layer: "floor", gx: 0.0, gy: 0.0, flipX: false },
-    { id: "r_chair", kind: "armchair", layer: "floor", gx: 1.5, gy: 1.0, flipX: false },
-    { id: "r_table", kind: "side_table", layer: "floor", gx: 3.0, gy: 1.0, flipX: false },
+    { id: "r_pendant", kind: "ceiling_pendant", layer: "ceiling", gx: 3.0, gy: 1.5, flipX: false, lit: true },
+    { id: "r_ivy", kind: "ceiling_ivy", layer: "ceiling", gx: 1.0, gy: 1.0, flipX: false },
+    { id: "r_win", kind: "win_arch", layer: "wall", wallSide: "back", col: 3.0, wallY: 164, flipX: false },
+    { id: "r_sconce", kind: "lamp_sconce", layer: "wall", wallSide: "left", col: 3.0, wallY: 146, flipX: false, lit: true },
+    { id: "r_note", kind: "wall_note", layer: "wall", wallSide: "right", col: 1.5, wallY: 144, flipX: false, noteText: DEFAULT_NOTE_TEXT },
+    { id: "r_rug", kind: "rug_kilim", layer: "rug", gx: 2.5, gy: 1.5, flipX: false },
+    { id: "r_shelf", kind: "bookcase", layer: "floor", gx: 0.5, gy: 0.0, flipX: false },
+    { id: "r_chair", kind: "armchair", layer: "floor", gx: 2.5, gy: 0.5, flipX: false },
+    { id: "r_table", kind: "side_table", layer: "floor", gx: 4.5, gy: 0.5, flipX: false },
     { id: "r_diary", kind: "vermilion_diary", layer: "surface", parentId: "r_table", slotIdx: 0, flipX: false },
-    { id: "r_cushion", kind: "cat_cushion", layer: "floor", gx: 1.5, gy: 2.5, flipX: false },
-    { id: "r_plant", kind: "potted_plant", layer: "floor", gx: 4.5, gy: 0.0, flipX: false },
-    { id: "r_bowl", kind: "ceramic_bowl", layer: "floor", gx: 4.5, gy: 2.0, flipX: false },
-    { id: "r_tower", kind: "cat_tower", layer: "floor", gx: 0.0, gy: 2.5, flipX: false },
-    { id: "r_yarn", kind: "yarn_ball", layer: "floor", gx: 3.5, gy: 3.0, flipX: false },
+    { id: "r_cushion", kind: "cat_cushion", layer: "floor", gx: 2.5, gy: 3.0, flipX: false },
+    { id: "r_plant", kind: "potted_plant", layer: "floor", gx: 6.5, gy: 0.5, flipX: false },
+    { id: "r_bowl", kind: "ceramic_bowl", layer: "floor", gx: 6.0, gy: 2.5, flipX: false },
+    { id: "r_tower", kind: "cat_tower", layer: "floor", gx: 0.5, gy: 2.5, flipX: false },
+    { id: "r_yarn", kind: "yarn_ball", layer: "floor", gx: 4.5, gy: 3.5, flipX: false },
   ];
 
   const placed = candidates.filter((item) => ownedItems.has(item.kind));
@@ -463,26 +523,28 @@ export function buildStudyCornerPreset(inventory?: NookInventory): NookRoomState
   const ownedFloors = new Set<FlooringId>(inventory?.ownedFloors ?? STARTER_OWNED_FLOORS);
 
   const candidates: NookPlacedItem[] = [
-    { id: "p_win", kind: "win_arch", layer: "wall", col: 1.0, wallY: 172, flipX: false },
-    { id: "p_wshelf", kind: "shelf_wall", layer: "wall", col: 3.0, wallY: 162, flipX: false },
-    { id: "p_sconce", kind: "lamp_sconce", layer: "wall", col: 5.0, wallY: 156, flipX: false, lit: true },
+    { id: "p_pendant", kind: "ceiling_pendant", layer: "ceiling", gx: 4.0, gy: 1.5, flipX: false, lit: true },
+    { id: "p_ivy", kind: "ceiling_ivy", layer: "ceiling", gx: 1.0, gy: 1.0, flipX: false },
+    { id: "p_win", kind: "win_arch", layer: "wall", wallSide: "back", col: 2.0, wallY: 164, flipX: false },
+    { id: "p_wshelf", kind: "shelf_wall", layer: "wall", wallSide: "back", col: 4.5, wallY: 154, flipX: false },
+    { id: "p_sconce", kind: "lamp_sconce", layer: "wall", wallSide: "right", col: 2.0, wallY: 146, flipX: false, lit: true },
     {
       id: "p_rug",
       kind: ownedItems.has("rug_sage") ? "rug_sage" : "rug_kilim",
       layer: "rug",
-      gx: 0.5,
+      gx: 1.5,
       gy: 1.5,
       flipX: false,
     },
-    { id: "p_tower", kind: "cat_tower", layer: "floor", gx: 1.5, gy: 0.5, flipX: false },
+    { id: "p_tower", kind: "cat_tower", layer: "floor", gx: 0.5, gy: 0.5, flipX: false },
     { id: "p_plant", kind: "potted_plant", layer: "surface", parentId: "p_wshelf", slotIdx: 0, flipX: false },
-    { id: "p_desk", kind: "desk_oak", layer: "floor", gx: 3.5, gy: 0.5, flipX: false },
+    { id: "p_desk", kind: "desk_oak", layer: "floor", gx: 4.5, gy: 0.5, flipX: false },
     { id: "p_diary", kind: "vermilion_diary", layer: "surface", parentId: "p_desk", slotIdx: 0, flipX: false },
     { id: "p_dlamp", kind: "lamp_desk", layer: "surface", parentId: "p_desk", slotIdx: 1, flipX: false, lit: true },
-    { id: "p_chair", kind: "armchair", layer: "floor", gx: 4.0, gy: 2.5, flipX: true },
-    { id: "p_cushion", kind: "cat_cushion", layer: "floor", gx: 0.5, gy: 2.5, flipX: false },
-    { id: "p_bowl", kind: "ceramic_bowl", layer: "floor", gx: 2.5, gy: 2.5, flipX: false },
-    { id: "p_yarn", kind: "yarn_ball", layer: "floor", gx: 0.0, gy: 1.0, flipX: false },
+    { id: "p_chair", kind: "armchair", layer: "floor", gx: 5.5, gy: 2.5, flipX: true },
+    { id: "p_cushion", kind: "cat_cushion", layer: "floor", gx: 1.5, gy: 3.0, flipX: false },
+    { id: "p_bowl", kind: "ceramic_bowl", layer: "floor", gx: 3.5, gy: 3.0, flipX: false },
+    { id: "p_yarn", kind: "yarn_ball", layer: "floor", gx: 0.5, gy: 2.5, flipX: false },
   ];
 
   const placed = candidates.filter((item) => ownedItems.has(item.kind));

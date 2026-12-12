@@ -11,14 +11,17 @@ import {
   DEFAULT_CAT_POSE_BOXES,
   getCatTemplate,
 } from "@/lib/nook-catalog";
+import {
+  type CatEyeState,
+  type CatPose,
+  type CatReactionPulse,
+  type CatRigHandle,
+  isRiggedCatTemplate,
+} from "./cat-rig-types";
 import artStyles from "./nook-art.module.css";
+import { NookCatRigGraphic } from "./nook-cat-rig";
 
-export type CatPose = "sit" | "walk" | "sleep" | "eat" | "play";
-export type CatEyeState = "open" | "blink" | "happy";
-export type CatReactionPulse = {
-  kind: "pet" | "feed";
-  parity: "a" | "b";
-};
+export type { CatEyeState, CatPose, CatReactionPulse, CatRigHandle };
 
 const DEFAULT_COAT: CatCoatPalette = getCatTemplate("journal_nuomi").coat;
 
@@ -299,6 +302,11 @@ function resolveCatSpritePose(
     return res ? { primaryKey: res.key, primaryUrl: res.url } : null;
   }
 
+  if (pose === "groom" || pose === "stretch") {
+    const res = pick("happy", "sit");
+    return res ? { primaryKey: res.key, primaryUrl: res.url } : null;
+  }
+
   if (eyeState === "happy") {
     const res = pick("happy", "sit");
     return res ? { primaryKey: res.key, primaryUrl: res.url } : null;
@@ -317,6 +325,7 @@ export function NookCatGraphic({
   pose,
   eyeState,
   dir,
+  templateCode,
   artStyle = "journal",
   coat = DEFAULT_COAT,
   craft = "paper",
@@ -326,10 +335,14 @@ export function NookCatGraphic({
   isDark = false,
   phaseSeed,
   reactionPulse = null,
+  useRig = false,
+  rigCatId,
+  registerRigHandle,
 }: {
   pose: CatPose;
   eyeState: CatEyeState;
   dir: 1 | -1;
+  templateCode?: string;
   artStyle?: CatArtStyle;
   coat?: CatCoatPalette;
   craft?: CatCraft;
@@ -339,12 +352,16 @@ export function NookCatGraphic({
   isDark?: boolean;
   phaseSeed?: string;
   reactionPulse?: CatReactionPulse | null;
+  useRig?: boolean;
+  rigCatId?: string;
+  registerRigHandle?: (catId: string, handle: CatRigHandle | null) => void;
 }) {
   const motionStyle = getCatMotionStyle(phaseSeed);
   const reactionAttr = reactionPulse ? `${reactionPulse.kind}-${reactionPulse.parity}` : undefined;
+  const shouldUseRig = Boolean(useRig && templateCode && isRiggedCatTemplate(templateCode));
 
   useEffect(() => {
-    if (!sprites && !spriteUrl) return;
+    if (shouldUseRig || (!sprites && !spriteUrl)) return;
     const p = sprites?.poses;
     preloadCatSpriteUrls([
       spriteUrl,
@@ -357,7 +374,22 @@ export function NookCatGraphic({
       p?.eat,
       p?.play,
     ]);
-  }, [sprites, spriteUrl]);
+  }, [shouldUseRig, sprites, spriteUrl]);
+
+  if (shouldUseRig && templateCode) {
+    return (
+      <NookCatRigGraphic
+        catId={rigCatId}
+        templateCode={templateCode}
+        pose={pose}
+        eyeState={eyeState}
+        dir={dir}
+        isDark={isDark}
+        showTeaser={showTeaser}
+        registerRigHandle={registerRigHandle}
+      />
+    );
+  }
 
   const resolvedSprite = resolveCatSpritePose(pose, eyeState, sprites, spriteUrl);
 
@@ -571,7 +603,7 @@ export function NookCatGraphic({
         ? artStyles.catPlay
         : artStyles.catBreathe;
 
-  if (pose === "sit" || pose === "play") {
+  if (pose === "sit" || pose === "play" || pose === "groom" || pose === "stretch") {
     return (
       <g style={collageStyle} transform={`scale(${facing} 1)`}>
         <g className={artStyles.catMotion} data-reaction={reactionAttr} style={motionStyle}>

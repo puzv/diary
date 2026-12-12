@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import React, { useEffect, useRef, useState } from "react";
 
 import { CHECKIN_CLAIMED_EVENT } from "@/components/companion/daily-supply-beacon";
+import { useEdition } from "@/components/edition/edition";
 import { isMotionEnabled } from "@/components/moments/spring";
 import { convertStampToFishAction } from "@/lib/actions/companion";
-import { clearClientPrefetchCache } from "@/lib/client-prefetch";
+import { clearClientPrefetchCache, useIntentPrefetch } from "@/lib/client-prefetch";
 import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
 import { MAX_STUDY_CATS } from "@/lib/nook-catalog";
 import { IS_DEV_SANDBOX_AVAILABLE } from "./dev-sandbox";
@@ -30,6 +32,9 @@ export type NookHudBarProps = {
   fish: number;
   unopenedPacks: number;
   sandboxMode: boolean;
+  mobileImmersive?: boolean;
+  desktopCuriosOpen?: boolean;
+  onToggleDesktopCurios?: () => void;
   onSwitchScene: (next: HachimiScene) => void;
   onOpenCompendium: () => void;
   onEnterSandbox: () => void;
@@ -51,6 +56,9 @@ export function NookHudBar({
   fish,
   unopenedPacks,
   sandboxMode,
+  mobileImmersive = false,
+  desktopCuriosOpen = true,
+  onToggleDesktopCurios,
   onSwitchScene,
   onOpenCompendium,
   onEnterSandbox,
@@ -60,6 +68,8 @@ export function NookHudBar({
   onConverted,
   showToast,
 }: NookHudBarProps) {
+  const { setEdition, theme, toggleTheme } = useEdition();
+  const { linkPrefetchProps } = useIntentPrefetch();
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [exchangeOpen, setExchangeOpen] = useState(false);
   const [sandboxMenuOpen, setSandboxMenuOpen] = useState(false);
@@ -223,84 +233,138 @@ export function NookHudBar({
       </div>
 
       {/* Minimalist Gallery Eyebrow Header: 3D Rocker Switch + Odometer Ledger */}
-      <header className={styles.galleryHeader}>
+      <header
+        className={styles.galleryHeader}
+        data-mobile-immersive={mobileImmersive ? "true" : "false"}
+      >
         <div className={styles.galleryHeaderLeft}>
-          <SceneRockerSwitch
-            scene={scene}
-            studyLabel={`书房 ${studyCatCount}/${MAX_STUDY_CATS}`}
-            cafeLabel="街角猫咖"
-            cafeJarFish={cafeJarFish}
-            onChange={onSwitchScene}
-          />
+          {mobileImmersive ? (
+            <Link
+              href="/timeline"
+              {...linkPrefetchProps("/timeline")}
+              className={styles.mobileDiaryBackPill}
+              onClick={() => setEdition("minimal")}
+              aria-label="返回今日日记"
+            >
+              <NookIcon name="chevronLeft" size={13} />
+              <span>日记</span>
+            </Link>
+          ) : null}
 
-          {IS_DEV_SANDBOX_AVAILABLE ? (
-            <div className={styles.sandboxAnchor}>
+          <div className={styles.desktopSceneRockerWrap}>
+            <SceneRockerSwitch
+              scene={scene}
+              studyLabel={`书房 ${studyCatCount}/${MAX_STUDY_CATS}`}
+              cafeLabel="街角猫咖"
+              cafeJarFish={cafeJarFish}
+              onChange={onSwitchScene}
+            />
+          </div>
+
+          {mobileImmersive ? (
+            <div className={styles.mobileScenePillSwitch} role="group" aria-label="切换伴读书房与街角猫咖">
               <button
                 type="button"
-                className={styles.sandboxMicroBtn}
-                data-active={sandboxMode ? "true" : "false"}
-                aria-expanded={sandboxMenuOpen}
-                title={sandboxMode ? "测试沙盒已开启（不写数据库）" : "开发者内存沙盒"}
-                onClick={() => setSandboxMenuOpen((prev) => !prev)}
+                className={styles.mobileScenePillBtn}
+                aria-pressed={scene === "study"}
+                onClick={() => onSwitchScene("study")}
               >
-                <NookIcon name="flask" size={13} />
-                {sandboxMode ? <span>沙盒中</span> : null}
+                书房
               </button>
+              <button
+                type="button"
+                className={styles.mobileScenePillBtn}
+                aria-pressed={scene === "cafe"}
+                onClick={() => onSwitchScene("cafe")}
+              >
+                <span>猫咖</span>
+                {cafeJarFish > 0 && scene !== "cafe" ? (
+                  <span className={styles.sceneRockerBadge}>{cafeJarFish}</span>
+                ) : null}
+              </button>
+            </div>
+          ) : null}
 
-              {sandboxMenuOpen ? (
-                <div className={styles.sandboxPopover} role="dialog" aria-label="本地开发内存沙盒">
-                  <div className={styles.sandboxPopTitle}>
-                    {sandboxMode ? "内存沙盒运行中（零写库）" : "本地测试沙盒"}
-                  </div>
-                  <p className={styles.sandboxPopDesc}>
-                    在内存中体验多猫同住、3D 撕包、图鉴书装裱与双栏书信台，退出后恢复真实存档。
-                  </p>
-                  <div className={styles.sandboxPopActions}>
-                    {sandboxMode ? (
-                      <>
-                        <button
-                          type="button"
-                          className={styles.sandboxActionBtn}
-                          onClick={onBoostSandbox}
-                        >
-                          +300 好感 · +1000 鱼干 · +2 包
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.sandboxActionBtn}
-                          onClick={onResetSandboxCooldowns}
-                        >
-                          重置 4h 投喂冷却与猫咖熟客
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.sandboxExitBtn}
-                          onClick={() => {
-                            onExitSandbox();
-                            setSandboxMenuOpen(false);
-                          }}
-                        >
-                          退出沙盒
-                        </button>
-                      </>
-                    ) : (
+          {mobileImmersive ? (
+            <button
+              type="button"
+              className={styles.mobileThemePill}
+              aria-label={theme === "dark" ? "切换到日间" : "切换到夜间"}
+              title={theme === "dark" ? "日间模式" : "夜间模式"}
+              onClick={toggleTheme}
+            >
+              <NookIcon name={theme === "dark" ? "sun" : "moon"} size={14} />
+            </button>
+          ) : null}
+        </div>
+
+        {IS_DEV_SANDBOX_AVAILABLE ? (
+          <div className={styles.sandboxAnchor}>
+            <button
+              type="button"
+              className={styles.sandboxMicroBtn}
+              data-active={sandboxMode ? "true" : "false"}
+              aria-expanded={sandboxMenuOpen}
+              title={sandboxMode ? "测试沙盒已开启（不写数据库）" : "开发者内存沙盒"}
+              onClick={() => setSandboxMenuOpen((prev) => !prev)}
+            >
+              <NookIcon name="flask" size={13} />
+              {sandboxMode ? <span>沙盒中</span> : null}
+            </button>
+
+            {sandboxMenuOpen ? (
+              <div className={styles.sandboxPopover} role="dialog" aria-label="本地开发内存沙盒">
+                <div className={styles.sandboxPopTitle}>
+                  {sandboxMode ? "内存沙盒运行中（零写库）" : "本地测试沙盒"}
+                </div>
+                <p className={styles.sandboxPopDesc}>
+                  在内存中体验多猫同住、3D 撕包、图鉴书装裱与双栏书信台，退出后恢复真实存档。
+                </p>
+                <div className={styles.sandboxPopActions}>
+                  {sandboxMode ? (
+                    <>
                       <button
                         type="button"
-                        className={styles.confirmBtn}
+                        className={styles.sandboxActionBtn}
+                        onClick={onBoostSandbox}
+                      >
+                        +300 好感 · +1000 鱼干 · +2 包
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.sandboxActionBtn}
+                        onClick={onResetSandboxCooldowns}
+                      >
+                        重置 4h 投喂冷却与猫咖熟客
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.sandboxExitBtn}
                         onClick={() => {
-                          onEnterSandbox();
+                          onExitSandbox();
                           setSandboxMenuOpen(false);
                         }}
                       >
-                        开启内存沙盒
+                        退出沙盒
                       </button>
-                    )}
-                  </div>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className={styles.confirmBtn}
+                      onClick={() => {
+                        onEnterSandbox();
+                        setSandboxMenuOpen(false);
+                      }}
+                    >
+                      开启内存沙盒
+                    </button>
+                  )}
                 </div>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className={styles.ledgerBar}>
           <div
@@ -411,6 +475,18 @@ export function NookHudBar({
             </div>
           ) : null}
         </div>
+
+        {mobileImmersive && onToggleDesktopCurios ? (
+          <button
+            type="button"
+            className={styles.desktopCuriosToggleBtn}
+            aria-expanded={desktopCuriosOpen}
+            onClick={onToggleDesktopCurios}
+          >
+            <span>{desktopCuriosOpen ? "收起桌台" : "展开桌台"}</span>
+            <NookIcon name={desktopCuriosOpen ? "chevronRight" : "chevronLeft"} size={13} />
+          </button>
+        ) : null}
       </header>
     </>
   );

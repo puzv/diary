@@ -25,6 +25,26 @@
     padding-inline: max(var(--m-writing-gutter), env(safe-area-inset-left)) max(var(--m-writing-gutter), env(safe-area-inset-right));
   }
 
+  /* 桌面端 /hachimi 书房满屏沉浸外壳（D1：保留全局顶栏，彻底释放视口宽高） */
+  html[data-edition="minimal"] .app-shell:has([data-hachimi-immersive="true"]) {
+    display: grid;
+    height: 100dvh;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: clip;
+  }
+
+  html[data-edition="minimal"] .app-shell .page-shell:has([data-hachimi-immersive="true"]) {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
   html[data-edition="minimal"] [data-desktop-journal]:not([data-minimal-entry-detail]),
   html[data-edition="minimal"] [data-desktop-journal]:not([data-minimal-entry-detail]) > [data-mobile-view] {
     height: 100%;
@@ -328,6 +348,17 @@
   }
 
   html[data-edition="minimal"] .app-shell .page-shell:has([data-desktop-journal]) {
+    padding: 0;
+  }
+
+  /* 手机端 /hachimi 书房全屏沉浸外壳：收起全局顶栏并清零页边距（桌面端与日记页不受影响） */
+  html[data-edition="minimal"] .app-shell:has([data-hachimi-immersive="true"]) > [data-minimal-nav][data-edition-toolbar] {
+    display: none;
+  }
+
+  html[data-edition="minimal"] .app-shell .page-shell:has([data-hachimi-immersive="true"]) {
+    max-width: none;
+    margin: 0;
     padding: 0;
   }
 

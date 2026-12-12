@@ -1,13 +1,14 @@
 "use client";
 
 import type React from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { GachaRevealModal } from "@/components/companion/holo-cat-card";
 import { NookThumbSvg } from "@/components/companion/nook-decor-art";
 import { useThemeMode } from "@/components/edition/edition";
 import type { CompanionSummary } from "@/lib/companion-data";
-import { type NookItemKind, STAMP_PACK_COST } from "@/lib/nook-catalog";
+import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
+import { type NookItemKind, STAMP_PACK_COST, raycastStudyFloor } from "@/lib/nook-catalog";
 import { CafeBarStage } from "./cafe-bar-stage";
 import { HachimiMobileDock } from "./hachimi-mobile-dock";
 import styles from "./hachimi.module.css";
@@ -42,6 +43,7 @@ export function HachimiShell({
   const [sandboxMode, setSandboxMode] = useState(false);
   const [scene, setScene] = useState<HachimiScene>("study");
   const [activeModule, setActiveModule] = useState<ActiveHachimiModule>("none");
+  const [desktopCuriosOpen, setDesktopCuriosOpen] = useState(true);
   const [bookInitialTab, setBookInitialTab] = useState<CompendiumTab>("binder");
   const [archiveInsert, setArchiveInsert] = useState<ArchiveInsertPayload | null>(null);
   const [, setFocusCatCode] = useState<string | undefined>(undefined);
@@ -168,17 +170,56 @@ export function HachimiShell({
   });
 
   const arranging = scene === "study" && activeModule === "atelier";
+  const stageTapHandlerRef = useRef<(clientX: number, clientY: number) => void>(() => {});
+
+  const {
+    stageRef,
+    isMobileImmersive,
+    zoomMode,
+    selectZoomMode,
+    camera3D,
+    camera3DRef,
+    subscribeCamera,
+    syncCameraNow,
+    activePreset: activeCameraPreset,
+    selectCameraPreset,
+    setAutoLookCeiling,
+    nudgeYaw,
+    canPan,
+    panThumbRatio,
+    onStagePointerDown,
+    onStagePointerMove,
+    onStagePointerLeave,
+  } = useNookCamera({
+    disabled:
+      Boolean(tearModal) ||
+      activeModule === "book" ||
+      activeModule === "letters" ||
+      scene !== "study",
+    immersiveStudy: scene === "study",
+    arranging,
+    desktopCuriosOpen,
+    onBackgroundTap: clearSelection,
+    onStageTap: useCallback((clientX: number, clientY: number) => {
+      stageTapHandlerRef.current(clientX, clientY);
+    }, []),
+  });
 
   const {
     registerCatGroupRef,
+    registerCatRigHandle,
     visual: catsVisual,
     fxItems,
+    dustPuffs,
+    tapRipples,
     petCat,
+    summonCatToFloor,
     triggerTeaser,
     animateFeedStudy,
   } = useStudyCats({
     cats: displayStudyCats,
     placed: roomState.placed,
+    camera3DRef,
     showToast,
   });
 
@@ -186,38 +227,71 @@ export function HachimiShell({
     void runFeedStudy(animateFeedStudy);
   }, [animateFeedStudy, runFeedStudy]);
 
-  const {
-    stageRef,
-    zoomMode,
-    selectZoomMode,
-    worldStyle,
-    animating: cameraAnimating,
-    canPan,
-    panThumbRatio,
-    onStagePointerDown,
-    panBy,
-  } = useNookCamera({
-    disabled:
-      Boolean(tearModal) ||
-      activeModule === "book" ||
-      activeModule === "letters" ||
-      scene !== "study",
-    onBackgroundTap: clearSelection,
-  });
+  useEffect(() => {
+    stageTapHandlerRef.current = (clientX: number, clientY: number) => {
+      if (arranging || scene !== "study") return;
+      const stageEl = stageRef.current;
+      if (!stageEl) return;
+      const rect = stageEl.getBoundingClientRect();
+      const sx = clientX - rect.left;
+      const sy = clientY - rect.top;
+      const hit = raycastStudyFloor(sx, sy, camera3DRef.current, false);
+      if (!hit) return;
+      summonCatToFloor(hit.gx, hit.gy);
+    };
+  }, [arranging, camera3DRef, scene, stageRef, summonCatToFloor]);
 
-  const { svgRef, dragUi, startMoveDrag, startTrayDrag } = useNookDrag({
+  const { dragUi, startMoveDrag, startTrayDrag } = useNookDrag({
     arranging,
     ownedItems: inventory.ownedItems,
     roomStateRef,
     stageRef,
+    camera3DRef,
     setRoomState,
     commitRoomState,
     onSelectPlacedItem: selectPlacedItem,
     onToggleLampLit: toggleLampLit,
     onTapBowl: handleFeedStudy,
-    onEdgePan: panBy,
+    onEdgeYaw: nudgeYaw,
+    onCeilingDragChange: setAutoLookCeiling,
     showToast,
   });
+
+  const mobileCatStatusText = useMemo(() => {
+    const stageCopy = HACHIMI_STUDY_UI_COPY.stage;
+    if (arranging) {
+      return saveStatus === "saving" ? stageCopy.savingHint : stageCopy.arrangingHint;
+    }
+    if (cats.length === 0) {
+      return `${displayStudyCats[0]?.name ?? "糯米"} · ${stageCopy.catStatusPreviewSuffix}`;
+    }
+    if (displayStudyCats.length === 0) {
+      return stageCopy.catStatusEmptyStudy;
+    }
+    if (displayStudyCats.length > 1) {
+      return `${displayStudyCats.map((c) => c.name).join(" · ")}（${displayStudyCats.length} 只）`;
+    }
+    const lead = displayStudyCats[0];
+    const vis = catsVisual.byId[lead.id];
+    if (vis?.eyeState === "happy" && vis.pose !== "play") {
+      return `${lead.name} · ${stageCopy.catStatusPurring}`;
+    }
+    const poseLabel =
+      vis?.pose === "sleep"
+        ? stageCopy.catPoses.sleep
+        : vis?.pose === "eat"
+          ? stageCopy.catPoses.eat
+          : vis?.pose === "play"
+            ? stageCopy.catPoses.play
+            : vis?.pose === "groom"
+              ? stageCopy.catPoses.groom
+              : vis?.pose === "stretch"
+                ? stageCopy.catPoses.stretch
+                : vis?.pose === "walk"
+                  ? stageCopy.catPoses.walk
+                  : stageCopy.catPoses.sit;
+    return `${lead.name} · ${poseLabel}`;
+  }, [arranging, cats.length, catsVisual.byId, displayStudyCats, saveStatus]);
 
   const handleSwitchScene = useCallback(
     (nextScene: HachimiScene) => {
@@ -257,7 +331,13 @@ export function HachimiShell({
     unopenedPacks > 0 ? "再拆一包" : `${STAMP_PACK_COST} 印章兑一包`;
 
   return (
-    <main className={styles.shell} data-arranging={arranging ? "true" : "false"} data-lit-scope="">
+    <main
+      className={styles.shell}
+      data-arranging={arranging ? "true" : "false"}
+      data-hachimi-immersive={scene === "study" ? "true" : "false"}
+      data-curios-open={desktopCuriosOpen ? "true" : "false"}
+      data-lit-scope=""
+    >
       <div className={styles.atelierDeskWrap}>
         <NookHudBar
           userId={userId}
@@ -270,6 +350,9 @@ export function HachimiShell({
           fish={fish}
           unopenedPacks={unopenedPacks}
           sandboxMode={sandboxMode}
+          mobileImmersive={scene === "study"}
+          desktopCuriosOpen={desktopCuriosOpen}
+          onToggleDesktopCurios={() => setDesktopCuriosOpen((prev) => !prev)}
           onSwitchScene={handleSwitchScene}
           onOpenCompendium={() => handleOpenBook(unopenedPacks > 0 ? "altar" : "binder")}
           onEnterSandbox={handleEnterSandbox}
@@ -289,8 +372,8 @@ export function HachimiShell({
             {scene === "study" ? (
               <NookStage
                 stageRef={stageRef}
-                svgRef={svgRef}
                 registerCatGroupRef={registerCatGroupRef}
+                registerCatRigHandle={registerCatRigHandle}
                 roomState={roomState}
                 displayCats={displayStudyCats}
                 hasOwnedCats={cats.length > 0}
@@ -298,11 +381,16 @@ export function HachimiShell({
                 unopenedPacks={unopenedPacks}
                 catsVisual={catsVisual}
                 fxItems={fxItems}
+                dustPuffs={dustPuffs}
+                tapRipples={tapRipples}
                 isDark={isDark}
                 arranging={arranging}
                 saveStatus={saveStatus}
-                worldStyle={worldStyle}
-                cameraAnimating={cameraAnimating}
+                camera3D={camera3D}
+                subscribeCamera={subscribeCamera}
+                syncCameraNow={syncCameraNow}
+                activeCameraPreset={activeCameraPreset}
+                onSelectCameraPreset={selectCameraPreset}
                 canPan={canPan}
                 panThumbRatio={panThumbRatio}
                 selectedItem={selectedItem}
@@ -310,6 +398,8 @@ export function HachimiShell({
                 toast={toast}
                 onSwitchScene={handleSwitchScene}
                 onStagePointerDown={onStagePointerDown}
+                onStagePointerMove={onStagePointerMove}
+                onStagePointerLeave={onStagePointerLeave}
                 onClearSelection={clearSelection}
                 onStartMoveDrag={startMoveDrag}
                 onToggleLampLit={toggleLampLit}
@@ -355,6 +445,7 @@ export function HachimiShell({
                 buyingKey={buyingKey}
                 saveStatus={saveStatus}
                 zoomMode={zoomMode}
+                hideZoomControls={isMobileImmersive}
                 onSelectZoomMode={selectZoomMode}
                 onApplyPreset={applyPreset}
                 onClearRoom={clearRoom}
@@ -387,6 +478,12 @@ export function HachimiShell({
             <HachimiMobileDock
               scene={scene}
               activeModule={activeModule}
+              mobileImmersive={scene === "study"}
+              arranging={arranging}
+              catStatusText={mobileCatStatusText}
+              canPan={canPan}
+              panThumbRatio={panThumbRatio}
+              hasOwnedCats={cats.length > 0}
               feedDisabled={feedDisabled}
               feedMetaBadge={feedMetaBadge}
               unopenedPacks={unopenedPacks}
@@ -397,6 +494,9 @@ export function HachimiShell({
               lettersCount={letters.length}
               onFeedStudy={handleFeedStudy}
               onTriggerTeaser={triggerTeaser}
+              onQuickOpenPack={() => {
+                void handlePullPack("pack");
+              }}
               onToggleModule={handleToggleModule}
             />
           </div>
@@ -404,6 +504,8 @@ export function HachimiShell({
           <NookDeskCurios
             scene={scene}
             atelierOpen={activeModule === "atelier"}
+            immersiveDesktop={scene === "study"}
+            collapsed={!desktopCuriosOpen}
             cats={cats}
             studyOwnedCats={studyOwnedCats}
             unopenedPacks={unopenedPacks}

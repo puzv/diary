@@ -87,8 +87,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   min-height: 36px;
 }
 
@@ -96,6 +95,15 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.desktopSceneRockerWrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ledgerBar {
+  margin-left: auto;
 }
 
 /* ui-moments 3D Rocker Switch (伴读书房 | 街角猫咖) */
@@ -1777,6 +1785,17 @@ html[data-theme="dark"] .curioPillGold {
   background: rgba(255, 255, 255, 0.14);
   color: var(--m-bg, #faf8f4);
   transform: rotate(90deg);
+}
+
+.mobileDiaryBackPill,
+.mobileThemePill,
+.mobileScenePillSwitch,
+.desktopCuriosToggleBtn {
+  display: none;
+}
+
+.mobileStatusStrip {
+  display: none;
 }
 
 /* Dedicated Mobile / Tablet Native Touch Dock (< 960px) */
@@ -4944,6 +4963,1313 @@ html[data-theme="dark"] .deskEnvGift[data-pending="true"] {
   }
 }
 
+/* ============================================================================
+   MOBILE FULL-BLEED STUDY NOOK IMMERSIVE SHELL (< 760px, Scheme C 100dvh)
+   Desktop (>= 760px) & Diary pages remain 100% untouched.
+   ============================================================================ */
+@media (width < 760px) {
+  .shell[data-hachimi-immersive="true"] {
+    position: relative;
+    width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .shell[data-hachimi-immersive="true"] .atelierDeskWrap,
+  .shell[data-hachimi-immersive="true"] .atelierDeskGrid,
+  .shell[data-hachimi-immersive="true"] .primaryStageCol,
+  .shell[data-hachimi-immersive="true"] .stageCol {
+    width: 100%;
+    height: 100%;
+    gap: 0;
+    padding: 0;
+    margin: 0;
+  }
+
+  .shell[data-hachimi-immersive="true"] .studyPlate {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  .shell[data-hachimi-immersive="true"] .immersiveStage {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    touch-action: none;
+    background: #ecd7b2;
+  }
+
+  html[data-theme="dark"] .shell[data-hachimi-immersive="true"] .immersiveStage {
+    background: #1b1d25;
+  }
+
+  .shell[data-hachimi-immersive="true"] .panTrack {
+    display: none;
+  }
+
+  /* Floating Check-in Notice */
+  .shell[data-hachimi-immersive="true"] .checkinWrap {
+    position: fixed;
+    top: calc(max(10px, env(safe-area-inset-top)) + 84px);
+    left: 12px;
+    right: 12px;
+    z-index: 25;
+    pointer-events: none;
+  }
+
+  /* Floating Frosted Top HUD over Full-Bleed Upper Wall (Scheme 1 · 精简双层悬浮) */
+  .galleryHeader[data-mobile-immersive="true"] {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    z-index: 26;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .galleryHeader[data-mobile-immersive="true"] .galleryHeaderLeft {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .galleryHeader[data-mobile-immersive="true"] .desktopSceneRockerWrap {
+    display: none;
+  }
+
+  .galleryHeader[data-mobile-immersive="true"] .mobileDiaryBackPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 32px;
+    padding: 0 11px 0 8px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--m-line-strong, rgb(28 28 26 / 18%)) 88%, transparent);
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 86%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 4px 14px -6px rgb(28 28 26 / 24%);
+    color: var(--m-ink, #1c1c1a);
+    font-size: 12px;
+    font-weight: 640;
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .galleryHeader[data-mobile-immersive="true"] .mobileScenePillSwitch {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    padding: 2.5px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--m-line-strong, rgb(28 28 26 / 18%)) 88%, transparent);
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 84%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 4px 14px -6px rgb(28 28 26 / 24%);
+    flex-shrink: 0;
+  }
+
+  .galleryHeader[data-mobile-immersive="true"] .mobileScenePillBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 25px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--m-ink-3, #7a776e);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 160ms ease, color 160ms ease;
+  }
+
+  .galleryHeader[data-mobile-immersive="true"] .mobileScenePillBtn[aria-pressed="true"] {
+    background: var(--m-ink, #1c1c1a);
+    color: var(--m-bg, #faf8f4);
+  }
+
+  .galleryHeader[data-mobile-immersive="true"] .mobileThemePill {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--m-line-strong, rgb(28 28 26 / 18%)) 88%, transparent);
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 86%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 4px 14px -6px rgb(28 28 26 / 24%);
+    color: var(--m-ink, #1c1c1a);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .galleryHeader[data-mobile-immersive="true"] .sandboxAnchor {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    pointer-events: auto;
+  }
+
+  .galleryHeader[data-mobile-immersive="true"] .sandboxMicroBtn {
+    height: 30px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 80%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .galleryHeader[data-mobile-immersive="true"] .sandboxPopover {
+    left: 0;
+    right: auto;
+    transform-origin: top left;
+  }
+
+  .galleryHeader[data-mobile-immersive="true"] .ledgerBar {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    margin-left: 0;
+    height: 30px;
+    padding: 0 11px;
+    gap: 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 86%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 4px 14px -6px rgb(28 28 26 / 22%);
+    pointer-events: auto;
+  }
+
+  .galleryHeader[data-mobile-immersive="true"] .ledgerItem {
+    font-size: 12px;
+  }
+
+  /* Hide redundant figure colophon unless actively inspecting an item in arrange mode */
+  .shell[data-hachimi-immersive="true"] .museumColophon[data-inspecting="false"] {
+    display: none;
+  }
+
+  .shell[data-hachimi-immersive="true"] .museumColophon[data-inspecting="true"] {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: calc(min(44dvh, 304px) + 8px);
+    z-index: 30;
+    border-radius: 14px;
+    border: 1px solid var(--m-line-strong, rgb(28 28 26 / 18%));
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 94%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: var(--m-float-shadow);
+  }
+
+  /* Arrange Mode Drawer docked cleanly as bottom sheet */
+  .shell[data-hachimi-immersive="true"] .atelierSheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 28;
+    max-height: min(44dvh, 304px);
+    overflow-y: auto;
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+    border-inline: 0;
+    padding: 12px 12px calc(14px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 95%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 -10px 32px rgb(28 28 26 / 18%);
+  }
+
+  /* Anchored Minimal Bottom Dock + Subtle Status Row with 2 Permanent Micro-Icons */
+  .mobileTouchDock[data-mobile-immersive="true"] {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 24;
+    padding: 24px 12px calc(10px + env(safe-area-inset-bottom));
+    gap: 7px;
+    background: linear-gradient(
+      to top,
+      rgb(56 40 24 / 36%) 0%,
+      rgb(56 40 24 / 12%) 62%,
+      transparent 100%
+    );
+    pointer-events: none;
+  }
+
+  html[data-theme="dark"] .mobileTouchDock[data-mobile-immersive="true"] {
+    background: linear-gradient(
+      to top,
+      rgb(12 13 17 / 78%) 0%,
+      rgb(12 13 17 / 32%) 62%,
+      transparent 100%
+    );
+  }
+
+  .mobileTouchDock[data-mobile-immersive="true"][data-arranging="true"] {
+    display: none;
+  }
+
+  .mobileTouchDock[data-mobile-immersive="true"] .mobileCompanionRow {
+    display: none;
+  }
+
+  .mobileTouchDock[data-mobile-immersive="true"] .mobileStatusStrip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px;
+    pointer-events: auto;
+  }
+
+  .mobileStatusLeft {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 4px 10px 4px 8px;
+    border-radius: 999px;
+    border: 1px solid rgb(255 253 248 / 28%);
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 74%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 2px 10px -4px rgb(28 28 26 / 20%);
+  }
+
+  .mobileStatusText {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--m-ink, #1c1c1a);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 48vw;
+  }
+
+  .mobilePanTrack {
+    position: relative;
+    display: inline-block;
+    width: 32px;
+    height: 3.5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--m-ink, #1c1c1a) 18%, transparent);
+    flex-shrink: 0;
+  }
+
+  .mobilePanThumb {
+    position: absolute;
+    top: 0;
+    width: 12px;
+    height: 100%;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--m-ink, #1c1c1a) 68%, transparent);
+  }
+
+  .mobileMicroActionGroup {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .mobileMicroIconBtn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 28px;
+    min-width: 28px;
+    padding: 0 8px;
+    border-radius: 999px;
+    border: 1px solid rgb(255 253 248 / 32%);
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 70%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--m-ink, #1c1c1a);
+    cursor: pointer;
+    box-shadow: 0 2px 10px -4px rgb(28 28 26 / 20%);
+    transition: transform 110ms ease, opacity 150ms ease, background-color 150ms ease;
+  }
+
+  .mobileMicroIconBtn:active:not(:disabled) {
+    transform: scale(0.93);
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 92%, transparent);
+  }
+
+  .mobileMicroIconBtn:disabled {
+    opacity: 0.44;
+    cursor: not-allowed;
+  }
+
+  .mobileMicroBadge {
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--m-ink-2, #55544f);
+  }
+
+  .mobileMicroOpenPackBtn {
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 0;
+    background: var(--m-mark, #c84b38);
+    color: #fffaf4;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 3px 10px -3px rgb(200 75 56 / 45%);
+  }
+
+  .mobileTouchDock[data-mobile-immersive="true"] .mobilePillarGrid {
+    pointer-events: auto;
+    gap: 8px;
+  }
+
+  .mobileTouchDock[data-mobile-immersive="true"] .mobilePillarBtn {
+    min-height: 48px;
+    padding: 7px 10px;
+    gap: 3px;
+    border-radius: 13px;
+    border: 1px solid color-mix(in srgb, var(--m-line-strong, rgb(28 28 26 / 18%)) 82%, transparent);
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 86%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 6px 18px -8px rgb(28 28 26 / 26%);
+  }
+
+  .mobileTouchDock[data-mobile-immersive="true"] .mobilePillarLabel {
+    font-size: 13px;
+  }
+
+  .shell[data-hachimi-immersive="true"] .stageToast {
+    bottom: calc(114px + env(safe-area-inset-bottom));
+  }
+
+  .shell[data-hachimi-immersive="true"] .emptyStudyBanner {
+    bottom: calc(118px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ============================================================================
+   DESKTOP / TABLET FULL-BLEED STUDY NOOK IMMERSIVE SHELL (D1 >= 760px)
+   Wall & floor fill 100% viewport below EditionToolbar; 3D curios float cleanly
+   on the right with 1-click collapse into pure panoramic cat-watching.
+   ============================================================================ */
+@media (width >= 760px) {
+  .shell[data-hachimi-immersive="true"] {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .shell[data-hachimi-immersive="true"] .atelierDeskWrap,
+  .shell[data-hachimi-immersive="true"] .atelierDeskGrid,
+  .shell[data-hachimi-immersive="true"] .primaryStageCol,
+  .shell[data-hachimi-immersive="true"] .stageCol {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    gap: 0;
+    display: block;
+  }
+
+  .shell[data-hachimi-immersive="true"] .studyPlate {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  .shell[data-hachimi-immersive="true"] .immersiveStage {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    touch-action: none;
+    background: #ecd7b2;
+  }
+
+  html[data-theme="dark"] .shell[data-hachimi-immersive="true"] .immersiveStage {
+    background: #1b1d25;
+  }
+
+  /* Camera hook handles exact viewport scaling; disable legacy desktop 1.22x static zoom */
+  .shell[data-hachimi-immersive="true"] .studyPlate .sceneSvg {
+    transform: none;
+  }
+
+  .shell[data-hachimi-immersive="true"] .checkinWrap {
+    position: absolute;
+    top: 62px;
+    left: 20px;
+    z-index: 24;
+    max-width: 420px;
+    pointer-events: none;
+  }
+
+  /* Floating Top Gallery Eyebrow over Full-Bleed Wall */
+  .shell[data-hachimi-immersive="true"] .galleryHeader[data-mobile-immersive="true"] {
+    position: absolute;
+    top: 14px;
+    left: 20px;
+    right: 20px;
+    z-index: 24;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    pointer-events: none;
+  }
+
+  .shell[data-hachimi-immersive="true"] .galleryHeader[data-mobile-immersive="true"] > * {
+    pointer-events: auto;
+  }
+
+  .shell[data-hachimi-immersive="true"] .sceneRocker {
+    background: color-mix(in srgb, var(--m-inset, #f3f0e9) 82%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 4px 16px -6px rgb(28 28 26 / 22%);
+  }
+
+  .shell[data-hachimi-immersive="true"] .sandboxMicroBtn,
+  .shell[data-hachimi-immersive="true"] .ledgerBar {
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 84%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 4px 16px -6px rgb(28 28 26 / 20%);
+  }
+
+  .shell[data-hachimi-immersive="true"] .museumColophon[data-inspecting="false"] {
+    position: absolute;
+    left: 20px;
+    bottom: 18px;
+    z-index: 18;
+    width: auto;
+    max-width: min(560px, calc(100% - 410px));
+    padding: 8px 15px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--m-line-strong, rgb(28 28 26 / 16%)) 84%, transparent);
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 84%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px -10px rgb(28 28 26 / 22%);
+  }
+
+  .shell[data-hachimi-immersive="true"][data-arranging="true"] .museumColophon[data-inspecting="false"] {
+    display: none;
+  }
+
+  .shell[data-hachimi-immersive="true"] .museumColophon[data-inspecting="true"] {
+    position: absolute;
+    left: 20px;
+    bottom: 242px;
+    z-index: 26;
+    width: auto;
+    max-width: min(680px, calc(100% - 410px));
+    border-radius: 14px;
+    border: 1px solid var(--m-line-strong, rgb(28 28 26 / 18%));
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 94%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: var(--m-float-shadow);
+  }
+
+  html[data-edition="minimal"] .shell[data-hachimi-immersive="true"] .atelierSheet {
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    bottom: 16px;
+    width: auto;
+    z-index: 24;
+    max-height: 218px;
+    overflow-y: auto;
+    border-radius: 18px;
+    border: 1px solid var(--m-line-strong, rgb(28 28 26 / 16%));
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 92%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: var(--m-float-shadow);
+  }
+
+  .shell[data-hachimi-immersive="true"] .stageToast {
+    bottom: 72px;
+  }
+
+  .shell[data-hachimi-immersive="true"][data-arranging="true"] .stageToast {
+    bottom: 248px;
+  }
+
+  /* Tablet (760..959px) centered bottom dock when right 3D curios aren't visible yet */
+  .shell[data-hachimi-immersive="true"] .mobileTouchDock[data-mobile-immersive="true"] {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    z-index: 22;
+    width: min(560px, calc(100% - 36px));
+    padding: 0;
+    background: none;
+  }
+
+  .shell[data-hachimi-immersive="true"] .mobileTouchDock[data-mobile-immersive="true"][data-arranging="true"] {
+    display: none;
+  }
+
+  .shell[data-hachimi-immersive="true"] .mobileTouchDock[data-mobile-immersive="true"] .mobileCompanionRow {
+    display: none;
+  }
+
+  .shell[data-hachimi-immersive="true"] .mobileTouchDock[data-mobile-immersive="true"] .mobileStatusStrip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .shell[data-hachimi-immersive="true"] .mobileTouchDock[data-mobile-immersive="true"] .mobilePillarBtn {
+    min-height: 50px;
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 88%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+}
+
+@media (width >= 960px) {
+  .shell[data-hachimi-immersive="true"] .desktopCuriosToggleBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 34px;
+    padding: 0 11px 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--m-line-strong, rgb(28 28 26 / 16%));
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 84%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 4px 16px -6px rgb(28 28 26 / 20%);
+    color: var(--m-ink, #1c1c1a);
+    font-size: 12px;
+    font-weight: 620;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms ease, transform 120ms ease;
+  }
+
+  .shell[data-hachimi-immersive="true"] .desktopCuriosToggleBtn:hover {
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 96%, transparent);
+  }
+
+  .shell[data-hachimi-immersive="true"] .desktopCuriosToggleBtn:active {
+    transform: scale(0.97);
+  }
+
+  /* Floating Right 3D Desk Curios Column (Translucent Frosted Craft + Smooth Collapse) */
+  .shell[data-hachimi-immersive="true"] .deskCuriosCol[data-immersive="true"] {
+    position: absolute;
+    top: 64px;
+    right: 20px;
+    z-index: 21;
+    width: 346px;
+    max-height: calc(100% - 82px);
+    overflow-y: auto;
+    scrollbar-width: none;
+    padding: 2px 2px 10px;
+    transition:
+      transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms ease;
+  }
+
+  .shell[data-hachimi-immersive="true"] .deskCuriosCol[data-immersive="true"]::-webkit-scrollbar {
+    display: none;
+  }
+
+  .shell[data-hachimi-immersive="true"] .deskCuriosCol[data-immersive="true"][data-collapsed="true"] {
+    transform: translate3d(386px, 0, 0);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .shell[data-hachimi-immersive="true"] .deskCuriosCol[data-immersive="true"] .curioSurface {
+    background: color-mix(in srgb, var(--m-surface, #ffffff) 86%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  /* Keep Arrange Drawer clear of the open right 3D curios column; expand full width when collapsed */
+  html[data-edition="minimal"] .shell[data-hachimi-immersive="true"][data-curios-open="true"] .atelierSheet {
+    right: 382px;
+  }
+
+  .shell[data-hachimi-immersive="true"][data-curios-open="false"] .museumColophon[data-inspecting="false"],
+  .shell[data-hachimi-immersive="true"][data-curios-open="false"] .museumColophon[data-inspecting="true"] {
+    max-width: min(680px, calc(100% - 40px));
+  }
+
+  .shell[data-hachimi-immersive="true"][data-curios-open="true"] .cameraPresetBar {
+    left: calc(50% - 176px);
+  }
+}
+
+/* ============================================================================
+   2.5D PAPER-THEATER 3-WALL PERSPECTIVE STUDY STAGE
+   Layer 1: Convex hollow CSS 3D interior (Left / Back / Right walls + Floor + Ceiling)
+   Layer 2: Analytic 3D-projected upright standees (furniture + 60fps skeletal cats)
+   ============================================================================ */
+.sharedSvgDefs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.stage3dViewport {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  perspective-origin: 50% 50%;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.stage3dWorld {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.plane3dCeiling,
+.plane3dWall,
+.plane3dFloor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform-style: preserve-3d;
+}
+
+.plane3dCeiling {
+  background: radial-gradient(ellipse at 50% 34%, #f4eee1 0%, #e7decb 65%, #ddd2bc 100%);
+  pointer-events: none;
+}
+
+.ceilingOverlaySvg {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  overflow: visible;
+  transition: opacity 220ms ease;
+}
+
+html[data-theme="dark"] .plane3dCeiling {
+  background: radial-gradient(ellipse at 50% 34%, #252b38 0%, #1c212c 70%, #151922 100%);
+}
+
+.wallSurfaceClip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wallBleedLeft {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wallBleedRight {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wallSurfaceImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+  user-select: none;
+  pointer-events: none;
+  transition: filter 320ms ease;
+}
+
+.plane3dWall[data-wall="left"] .wallSurfaceClip,
+.plane3dWall[data-wall="left"] .wallBleedLeft {
+  filter: brightness(0.95);
+}
+
+.plane3dWall[data-wall="right"] .wallSurfaceClip,
+.plane3dWall[data-wall="right"] .wallBleedRight {
+  filter: brightness(0.97);
+}
+
+.wallCrownMolding {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 11px;
+  background: linear-gradient(180deg, #f3ecdd 0%, #e1d6be 74%, #c6b799 100%);
+  box-shadow: 0 2px 6px rgb(54 40 24 / 12%);
+}
+
+html[data-theme="dark"] .wallCrownMolding {
+  background: linear-gradient(180deg, #3c4252 0%, #2d3240 82%, #20242f 100%);
+}
+
+.wallBaseboard {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 13px;
+  background: linear-gradient(180deg, #f3e7ce 0%, #d9caa8 26%, #c6b58f 100%);
+  border-top: 1px solid rgb(138 118 88 / 45%);
+  box-shadow: 0 -1px 4px rgb(54 40 24 / 10%);
+}
+
+html[data-theme="dark"] .wallBaseboard {
+  background: linear-gradient(180deg, #5d564a 0%, #484239 30%, #3a352e 100%);
+  border-top-color: rgb(25 22 18 / 55%);
+}
+
+.wallCornerShade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.wallCornerShade[data-side="back"] {
+  background:
+    linear-gradient(90deg, rgb(48 38 26 / 15%) 0%, transparent 46px, transparent calc(100% - 46px), rgb(48 38 26 / 15%) 100%),
+    linear-gradient(180deg, rgb(48 38 26 / 10%) 0%, transparent 44px);
+}
+
+.wallCornerShade[data-side="left"] {
+  background:
+    linear-gradient(90deg, transparent calc(100% - 54px), rgb(48 38 26 / 18%) 100%),
+    linear-gradient(180deg, rgb(48 38 26 / 10%) 0%, transparent 44px);
+}
+
+.wallCornerShade[data-side="right"] {
+  background:
+    linear-gradient(90deg, rgb(48 38 26 / 18%) 0%, transparent 54px),
+    linear-gradient(180deg, rgb(48 38 26 / 10%) 0%, transparent 44px);
+}
+
+html[data-theme="dark"] .wallCornerShade[data-side="back"] {
+  background:
+    linear-gradient(90deg, rgb(8 10 15 / 32%) 0%, transparent 50px, transparent calc(100% - 50px), rgb(8 10 15 / 32%) 100%),
+    linear-gradient(180deg, rgb(8 10 15 / 22%) 0%, transparent 48px);
+}
+
+.planeGridSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.wallItemAnchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.wallItemSvg {
+  position: absolute;
+  left: -84px;
+  top: -116px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.wallItemSvg .svgItem {
+  pointer-events: auto;
+}
+
+.floorSurfaceClip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.floorSurfaceImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform-origin: center center;
+  user-select: none;
+  pointer-events: none;
+  transition: filter 320ms ease;
+}
+
+.floorAmbientAo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 34px 40px -18px rgb(58 38 18 / 28%),
+    inset 32px 0 36px -18px rgb(58 38 18 / 22%),
+    inset -32px 0 36px -18px rgb(58 38 18 / 22%);
+}
+
+html[data-theme="dark"] .floorAmbientAo {
+  box-shadow:
+    inset 0 38px 46px -16px rgb(8 10 14 / 52%),
+    inset 36px 0 42px -16px rgb(8 10 14 / 44%),
+    inset -36px 0 42px -16px rgb(8 10 14 / 44%);
+}
+
+.floorOverlaySvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.floorRugTile {
+  position: absolute;
+  cursor: pointer;
+  transition: opacity 120ms ease;
+}
+
+.floorRugTile[data-arranging="true"] {
+  cursor: grab;
+  touch-action: none;
+}
+
+.floorRugTile[data-dragging="true"] {
+  opacity: 0.72;
+  cursor: grabbing;
+}
+
+.floorRugImg {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  transform-origin: center center;
+  user-select: none;
+  pointer-events: none;
+  transition: filter 320ms ease;
+}
+
+.floorRugFallback {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  background: #c75b3e;
+  border: 4px solid #f0d7ae;
+}
+
+.floorFootprint {
+  position: absolute;
+  border-radius: 8px;
+  pointer-events: none;
+  border: 2.2px dashed #38594e;
+  background: rgb(56 89 78 / 16%);
+}
+
+.floorFootprint[data-valid="false"] {
+  border-color: #c84b38;
+  background: rgb(200 75 56 / 16%);
+}
+
+.floorFootprint[data-selected="true"] {
+  border-color: #b87d32;
+  background: rgb(184 125 50 / 10%);
+}
+
+/* Layer 2: Analytic Projected Upright Paper-Theater Standees */
+.stageStandeeLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.standeeAnchor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.standeeWorld3dSlot {
+  position: absolute;
+  inset: 0;
+  perspective-origin: 50% 50%;
+  pointer-events: none;
+}
+
+.standeeWorld3dCard {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.standeeFloorShadow {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgb(58 38 18 / 58%) 0%,
+    rgb(58 38 18 / 28%) 48%,
+    rgb(58 38 18 / 8%) 72%,
+    transparent 88%
+  );
+  pointer-events: none;
+  transition: opacity 180ms ease;
+}
+
+html[data-theme="dark"] .standeeFloorShadow {
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgb(6 8 12 / 78%) 0%,
+    rgb(6 8 12 / 42%) 52%,
+    rgb(6 8 12 / 12%) 76%,
+    transparent 88%
+  );
+}
+
+.standeeExtrudeSlice {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.standeeWorld3dCard[data-dragging="true"] .standeeExtrudeSlice {
+  opacity: 0.45;
+}
+
+.standeeExtrudeImg {
+  position: absolute;
+  display: block;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  object-position: center bottom;
+  user-select: none;
+  pointer-events: none;
+}
+
+.standeeSvg,
+.standeeSvgExtruded {
+  position: absolute;
+  left: -84px;
+  top: -128px;
+  transform-origin: 84px 128px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.standeeSvg {
+  filter: drop-shadow(0 4px 5px rgb(48 34 20 / 14%));
+}
+
+.standeeSvg .svgItem,
+.standeeSvgExtruded .svgItem,
+.ceilingStandeeSvg .svgItem {
+  pointer-events: auto;
+}
+
+.ceilingStandeeSvg {
+  position: absolute;
+  left: -84px;
+  top: -12px;
+  transform-origin: 84px 12px;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 8px rgb(48 34 20 / 16%));
+}
+
+@keyframes ceilingGentleSway {
+  0%,
+  100% {
+    transform: rotate(-1.6deg);
+  }
+  50% {
+    transform: rotate(1.6deg);
+  }
+}
+
+.ceilingSway {
+  transform-origin: 0px 0px;
+  animation: ceilingGentleSway 5.4s ease-in-out infinite;
+}
+
+.snapRingSvg {
+  position: absolute;
+  left: -40px;
+  top: -40px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Projected 3D Warm Lamp Halos */
+.lampHalo3dAnchor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 4100;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.lampHalo3dNight {
+  position: absolute;
+  left: -102px;
+  top: -102px;
+  width: 204px;
+  height: 204px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 229 163 / 52%) 0%, rgb(255 207 120 / 18%) 52%, transparent 74%);
+  mix-blend-mode: screen;
+  transition: opacity 320ms ease;
+}
+
+.lampHalo3dDay {
+  position: absolute;
+  left: -54px;
+  top: -54px;
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 236 188 / 46%) 0%, rgb(255 215 138 / 15%) 56%, transparent 75%);
+  transition: opacity 320ms ease;
+}
+
+.lampHalo3dIgnite {
+  position: absolute;
+  left: -76px;
+  top: -76px;
+  width: 152px;
+  height: 152px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 246 214 / 82%) 0%, rgb(255 218 133 / 34%) 48%, transparent 72%);
+  opacity: 0;
+}
+
+/* Projected 3D Floating Pet / Feed Micro-FX */
+.fx3dAnchor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 4300;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.fx3dLabel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--m-surface, #ffffff) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--m-mark, #c84b38) 28%, transparent);
+  color: var(--m-mark, #c84b38);
+  font-size: 12px;
+  font-weight: 650;
+  box-shadow: 0 4px 12px -4px rgb(28 28 26 / 20%);
+}
+
+/* Edge Auto-Pan Tactile Indicators during Arrange Drag */
+.edgeAutoPanLeft,
+.edgeAutoPanRight {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 44px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fffef9;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+.edgeAutoPanLeft {
+  left: 0;
+  background: linear-gradient(90deg, rgb(56 89 78 / 38%) 0%, transparent 100%);
+}
+
+.edgeAutoPanRight {
+  right: 0;
+  background: linear-gradient(270deg, rgb(56 89 78 / 38%) 0%, transparent 100%);
+}
+
+.edgeAutoPanLeft[data-active="true"],
+.edgeAutoPanRight[data-active="true"] {
+  opacity: 1;
+}
+
+/* Hybrid Mode A+B Arrange Mode 3-Camera Preset Capsule (Left / Center / Right) */
+.cameraPresetBar {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 23;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--m-line-strong, rgb(28 28 26 / 18%)) 88%, transparent);
+  background: color-mix(in srgb, var(--m-surface, #ffffff) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 6px 20px -8px rgb(28 28 26 / 26%);
+  transition: left 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cameraPresetBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--m-ink-2, #55544f);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.cameraPresetBtn:hover {
+  color: var(--m-ink, #1c1c1a);
+  background: var(--m-inset, #f3f0e9);
+}
+
+.cameraPresetBtn[aria-pressed="true"] {
+  background: var(--m-ink, #1c1c1a);
+  color: var(--m-bg, #faf8f4);
+}
+
+.cameraPresetSep {
+  width: 1px;
+  height: 14px;
+  margin: 0 2px;
+  background: var(--m-line-strong, rgb(28 28 26 / 16%));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ceilingSway {
+    animation: none;
+  }
+}
+
+@media (width < 760px) {
+  .cameraPresetBar {
+    top: calc(max(10px, env(safe-area-inset-top)) + 78px);
+    left: 50%;
+  }
+
+  .cameraPresetBtn {
+    height: 26px;
+    padding: 0 9px;
+    font-size: 11.5px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .checkinWrap,
   .sceneRockerFace,
@@ -4953,6 +6279,7 @@ html[data-theme="dark"] .deskEnvGift[data-pending="true"] {
   .ledgerDeltaChip,
   .odoStrip,
   .cameraWorld,
+  .deskCuriosCol,
   .breathOrb > span,
   .curioSurface,
   .miniBookCover,

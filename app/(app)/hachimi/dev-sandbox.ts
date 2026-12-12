@@ -48,6 +48,7 @@ export type HachimiSandboxSnapshot = {
 
 export function buildDevSandboxSnapshot(today: string, nowMs: number): HachimiSandboxSnapshot {
   const mianmianTpl = getCatTemplate("journal_mianmian");
+  const zhituanTpl = getCatTemplate("collage_zhituan");
   const nuomiTpl = getCatTemplate("journal_nuomi");
   const mantouTpl = getCatTemplate("pixel_mantou");
   const yunduoTpl = getCatTemplate("collage_yunduo");
@@ -145,6 +146,21 @@ export function buildDevSandboxSnapshot(today: string, nowMs: number): HachimiSa
       affection: 300,
       createdAt: new Date(nowMs).toISOString(),
     },
+    {
+      id: "sandbox-cat-zhituan",
+      templateCode: zhituanTpl.templateCode,
+      name: zhituanTpl.defaultName,
+      artStyle: zhituanTpl.artStyle,
+      rarity: "N",
+      craft: "linen",
+      hasWaxSeal: false,
+      natureLabel: zhituanTpl.natureLabel,
+      favoriteFood: zhituanTpl.favoriteFood,
+      solarTerm: "大雪",
+      copies: 1,
+      affection: 120,
+      createdAt: new Date(nowMs).toISOString(),
+    },
   ];
 
   const letters: CompanionLetter[] = [
@@ -158,7 +174,7 @@ export function buildDevSandboxSnapshot(today: string, nowMs: number): HachimiSa
     fish: 2000,
     unopenedPacks: 3,
     cats,
-    studyCatIds: [cats[0].id, cats[2].id], // 2 cats co-living in Study (room for a 3rd)
+    studyCatIds: ["sandbox-cat-zhituan", cats[2].id], // 2 representative rigged cats in Study (room for Nuomi as 3rd!)
     studyFeedState: { date: today, count: 0, lastFedAtMs: 0 },
     cafeState: {
       barSlots: [cats[1].id, cats[3].id], // 2 cats on Cafe Bar -> unlocks signature + dual-cat combo immediately

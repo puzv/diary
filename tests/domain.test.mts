@@ -27,6 +27,7 @@ import {
   passwordValidationMessage,
   usernameValidationMessage,
 } from "../lib/auth-rules.ts";
+import { isRiggedCatTemplate, RIGGED_CAT_TEMPLATE_CODES } from "../components/companion/cat-rig-types.ts";
 import { composeBodyWithChecklist, splitBodyAndChecklist } from "../lib/checklist-body.ts";
 import { CAT_BINDER_COPY, NOOK_ITEM_COPY } from "../lib/copy/hachimi.ts";
 import {
@@ -52,9 +53,12 @@ import {
   STUDY_FEED_COOLDOWN_MS,
   bankCafeTipJar,
   buildCafeMilestoneLetter,
+  buildCameraWorldCssTransform,
   buildPromotionLetter,
   buildReadCornerPreset,
   buildReunionLetter,
+  buildStandeeWorld3dCardTransform,
+  buildStandeeWorld3dCssTransform,
   buildStudyCornerPreset,
   buildWelcomeLetter,
   calendarDaysBetween,
@@ -65,15 +69,23 @@ import {
   computeCafeHourlyRate,
   computeCafeTipJar,
   computeRegularOrderReward,
+  computeStudyCamera3D,
   findAutoSpot,
   findCatWalkPath,
   floorToSvg,
   getCatCraftDisplayLabel,
   getCatTierIndex,
   getItemRenderTransform,
+  getItemWorldPosition3D,
   getNextPromotionSpec,
+  getStandeeExtrusionSliceOffsets,
+  getStandeeExtrusionSpec,
+  getStandeeProjectionMode,
+  getStandeeWorldYawDeg,
   getStudyFeedAvailability,
   getUnlockedCafeRecipes,
+  gridCeilingToWorld,
+  gridFloorToWorld,
   hasStudyCatSprites,
   isFloorPointBlockedForCat,
   normalizeCafeState,
@@ -83,10 +95,15 @@ import {
   normalizeRoomState,
   normalizeStudyCatIds,
   normalizeStudyFeedState,
+  project3D,
+  raycastStudyCeiling,
+  raycastStudyFloor,
+  raycastStudyWalls,
   rollCatCardTemplate,
   sanitizeCatNickname,
   svgToFloor,
   toRoamingCatSpec,
+  wallToWorld,
   validatePlacementCandidate,
   validateRoomStateStructure,
 } from "../lib/nook-catalog.ts";
@@ -208,7 +225,7 @@ describe("nook oblique geometry & room validation", () => {
     assert.equal(overlapping.ok, false);
   });
 
-  it("migrates legacy 8x5 (version 1) room states into valid 6x4.5 (version 2) layouts", () => {
+  it("migrates legacy or out-of-bounds room states into valid 8x5.5 (version 2) layouts", () => {
     const starter = normalizeInventory({});
     const legacyV1 = {
       version: 1,
@@ -217,10 +234,10 @@ describe("nook oblique geometry & room validation", () => {
       flooringId: "floor_oak",
       placed: [
         { id: "w_win", kind: "win_arch", layer: "wall", flipX: false, col: 3.2, wallY: 168 },
-        { id: "w_note", kind: "wall_note", layer: "wall", flipX: false, col: 6.4, wallY: 158, text: "慢慢写" },
+        { id: "w_note", kind: "wall_note", layer: "wall", flipX: false, col: 9.4, wallY: 158, text: "慢慢写" },
         { id: "r_rug", kind: "rug_kilim", layer: "rug", flipX: false, gx: 2.0, gy: 1.5 },
         { id: "r_chair", kind: "armchair", layer: "floor", flipX: false, gx: 2.0, gy: 1.0 },
-        { id: "r_bowl", kind: "ceramic_bowl", layer: "floor", flipX: false, gx: 6.5, gy: 3.5 },
+        { id: "r_bowl", kind: "ceramic_bowl", layer: "floor", flipX: false, gx: 9.5, gy: 7.0 },
       ],
     };
 
@@ -228,7 +245,7 @@ describe("nook oblique geometry & room validation", () => {
     assert.equal(migrated.version, 2);
     assert.equal(validateRoomStateStructure(migrated, starter).ok, true);
     const bowl = migrated.placed.find((item) => item.id === "r_bowl");
-    assert.ok(bowl && (bowl.gx ?? 0) <= 5.5 && (bowl.gy ?? 0) <= 4.0);
+    assert.ok(bowl && (bowl.gx ?? 0) <= 7.0 && (bowl.gy ?? 0) <= 4.5);
   });
 
   it("layers sleeping/standing cats above cat_cushion while keeping cushion in front of furniture behind it", () => {
@@ -534,7 +551,7 @@ describe("Stage 3 promotion ladder, study feeding caps, isolated cafe & letters"
 
   it("keeps copy dictionary and sprite manifest in sync with NookCatalog and CAT_CARD_POOL", () => {
     const itemKeys = Object.keys(NookCatalog) as Array<keyof typeof NookCatalog>;
-    assert.equal(itemKeys.length, 18);
+    assert.equal(itemKeys.length, 22);
     for (const kind of itemKeys) {
       assert.ok(NOOK_ITEM_COPY[kind]?.name.trim().length > 0, `missing copy name for ${kind}`);
       assert.ok(NOOK_ITEM_COPY[kind]?.tag.trim().length > 0, `missing copy tag for ${kind}`);
@@ -1001,5 +1018,268 @@ describe("cleanCopy emoji stripping & Hachimi pure sandbox simulator", () => {
       assert.equal(giftRes.fish, serveRes.fish + 12);
       assert.equal(giftRes.letters[0]?.giftClaimed, true);
     }
+  });
+
+  it("enables V1 60fps skeletal rigs for the 3 representative cats (1 per art style) while keeping other 7 intact", () => {
+    assert.equal(RIGGED_CAT_TEMPLATE_CODES.size, 3);
+    assert.equal(isRiggedCatTemplate("journal_nuomi"), true);
+    assert.equal(isRiggedCatTemplate("collage_zhituan"), true);
+    assert.equal(isRiggedCatTemplate("pixel_mantou"), true);
+    assert.equal(isRiggedCatTemplate("journal_mianmian"), false);
+    assert.equal(isRiggedCatTemplate("collage_hupo"), false);
+    assert.equal(isRiggedCatTemplate("pixel_meiqiu"), false);
+    assert.equal(isRiggedCatTemplate(undefined), false);
+
+    // Sandbox snapshot should contain all 3 representative cats for immediate local preview
+    const snap = buildDevSandboxSnapshot("2026-12-12", 1_765_500_000_000);
+    const codes = new Set(snap.cats.map((c) => c.templateCode));
+    for (const code of RIGGED_CAT_TEMPLATE_CODES) {
+      assert.equal(codes.has(code), true, `sandbox missing representative rigged cat ${code}`);
+    }
+  });
+
+  it("supports 8x5.5 3-wall room state, backward-compatible wallSide defaults, and exact 2.5D raycast round-trips", () => {
+    const inv = normalizeInventory(null);
+    // Built-in 3-wall presets must both validate cleanly
+    assert.equal(validateRoomStateStructure(buildReadCornerPreset(inv), inv).ok, true);
+    assert.equal(validateRoomStateStructure(buildStudyCornerPreset(inv), inv).ok, true);
+
+    // Three items at identical col=1 on Back / Left / Right walls must not collide
+    const threeWalls = validateRoomStateStructure(
+      {
+        version: 2,
+        activePreset: "custom",
+        wallpaperId: "wall_plaster",
+        flooringId: "floor_oak",
+        placed: [
+          { id: "w_back", kind: "win_arch", layer: "wall", flipX: false, col: 1, wallY: 140 }, // legacy missing wallSide -> "back"
+          { id: "w_left", kind: "lamp_sconce", layer: "wall", wallSide: "left", flipX: false, col: 1, wallY: 140 },
+          { id: "w_right", kind: "wall_note", layer: "wall", wallSide: "right", flipX: false, col: 1, wallY: 72, noteText: "右墙高挂" },
+          { id: "w_shelf", kind: "shelf_wall", layer: "wall", wallSide: "left", flipX: false, col: 3.5, wallY: 150 },
+          { id: "s_plant", kind: "potted_plant", layer: "surface", flipX: false, parentId: "w_shelf", slotIdx: 0 },
+          { id: "f_wide", kind: "ceramic_bowl", layer: "floor", flipX: false, gx: 6.5, gy: 4.5 },
+        ],
+      },
+      inv,
+    );
+    assert.equal(threeWalls.ok, true);
+    if (!threeWalls.ok) throw new Error("expected 3-wall room valid");
+
+    // Stacked surface item on a Left-wall shelf must resolve inside the Left wall plane (x near -roomW/2 + 16)
+    const plantWorld = getItemWorldPosition3D(
+      threeWalls.state.placed.find((p) => p.id === "s_plant")!,
+      threeWalls.state.placed,
+    );
+    assert.ok(plantWorld);
+    assert.ok(plantWorld.world.x < -300, `expected left-wall shelf plant near left wall, got x=${plantWorld.world.x}`);
+
+    // Exact analytic project3D <-> raycastStudyFloor & raycastStudyWalls round-trip (< 0.01 grid error)
+    for (const yawDeg of [-22, 0, 22]) {
+      const cam = computeStudyCamera3D({
+        stageW: 1440,
+        stageH: 840,
+        arranging: true,
+        desktopCuriosOpen: true,
+        isMobile: false,
+        yawDeg,
+      });
+
+      // Floor round-trip
+      const fw = gridFloorToWorld(4.5, 3.0);
+      const fp = project3D(fw.x, fw.y, fw.z, cam);
+      const fHit = raycastStudyFloor(fp.sx, fp.sy, cam);
+      assert.ok(fHit, `floor raycast missed at yaw=${yawDeg}`);
+      assert.ok(Math.abs(fHit.gx - 4.5) < 0.01);
+      assert.ok(Math.abs(fHit.gy - 3.0) < 0.01);
+
+      // Back wall round-trip
+      const bw = wallToWorld("back", 4.0, 140);
+      const bp = project3D(bw.x, bw.y, bw.z, cam);
+      const bHit = raycastStudyWalls(bp.sx, bp.sy, cam);
+      assert.equal(bHit?.side, "back");
+      assert.ok(Math.abs((bHit?.col ?? 0) - 4.0) < 0.01);
+      assert.ok(Math.abs((bHit?.wallY ?? 0) - 140) < 0.5);
+    }
+
+    // Left wall & Right wall raycast accuracy when looking toward each side
+    const leftCam = computeStudyCamera3D({
+      stageW: 1440,
+      stageH: 840,
+      arranging: true,
+      desktopCuriosOpen: false,
+      isMobile: false,
+      yawDeg: -22,
+    });
+    const lw = wallToWorld("left", 3.0, 148);
+    const lp = project3D(lw.x, lw.y, lw.z, leftCam);
+    const lHit = raycastStudyWalls(lp.sx, lp.sy, leftCam);
+    assert.equal(lHit?.side, "left");
+    assert.ok(Math.abs((lHit?.col ?? 0) - 3.0) < 0.01);
+
+    const rightCam = computeStudyCamera3D({
+      stageW: 1440,
+      stageH: 840,
+      arranging: true,
+      desktopCuriosOpen: false,
+      isMobile: false,
+      yawDeg: 22,
+    });
+    const rw = wallToWorld("right", 2.5, 148);
+    const rp = project3D(rw.x, rw.y, rw.z, rightCam);
+    const rHit = raycastStudyWalls(rp.sx, rp.sy, rightCam);
+    assert.equal(rHit?.side, "right");
+    assert.ok(Math.abs((rHit?.col ?? 0) - 2.5) < 0.01);
+
+    // Mobile portrait (390x844) must expose > 50% viewport width of Left & Right walls in both play & arrange modes
+    for (const arranging of [false, true]) {
+      const mobLeftCam = computeStudyCamera3D({
+        stageW: 390,
+        stageH: 844,
+        arranging,
+        desktopCuriosOpen: false,
+        isMobile: true,
+        yawDeg: -46,
+      });
+      const backLeftCorner = project3D(-344, 126, -236.5, mobLeftCam);
+      assert.ok(backLeftCorner.sx > 210, `expected mobile left wall >210px wide (arranging=${arranging}), got ${backLeftCorner.sx}`);
+      const mlw = wallToWorld("left", 3.0, 148);
+      const mlp = project3D(mlw.x, mlw.y, mlw.z, mobLeftCam);
+      assert.equal(raycastStudyWalls(mlp.sx, mlp.sy, mobLeftCam)?.side, "left");
+
+      const mobRightCam = computeStudyCamera3D({
+        stageW: 390,
+        stageH: 844,
+        arranging,
+        desktopCuriosOpen: false,
+        isMobile: true,
+        yawDeg: 46,
+      });
+      const backRightCorner = project3D(344, 126, -236.5, mobRightCam);
+      assert.ok(390 - backRightCorner.sx > 210, `expected mobile right wall >210px wide (arranging=${arranging}), got ${390 - backRightCorner.sx}`);
+      const mrw = wallToWorld("right", 2.5, 148);
+      const mrp = project3D(mrw.x, mrw.y, mrw.z, mobRightCam);
+      assert.equal(raycastStudyWalls(mrp.sx, mrp.sy, mobRightCam)?.side, "right");
+    }
+
+    // Cat BFS pathfinding across the full 8x5.5 floor
+    const pathToFarRight = findCatWalkPath([], 1.5, 2.0, 7.0, 4.5);
+    assert.ok(pathToFarRight.length > 0);
+    assert.equal(pathToFarRight[pathToFarRight.length - 1]?.gx, 7.0);
+    assert.equal(pathToFarRight[pathToFarRight.length - 1]?.gy, 4.5);
+
+    // Ceiling layer validation, overlap guard, auto-spot, upward pitch raycast & partial yaw follow-through
+    const ceilingValid = validateRoomStateStructure(
+      {
+        version: 2,
+        activePreset: "custom",
+        wallpaperId: "wall_plaster",
+        flooringId: "floor_oak",
+        placed: [
+          { id: "c_pend", kind: "ceiling_pendant", layer: "ceiling", flipX: false, gx: 3.0, gy: 1.5, lit: true },
+          { id: "c_ivy", kind: "ceiling_ivy", layer: "ceiling", flipX: false, gx: 1.0, gy: 1.0 },
+        ],
+      },
+      inv,
+    );
+    assert.equal(ceilingValid.ok, true);
+
+    const ceilingOverlap = validateRoomStateStructure(
+      {
+        version: 2,
+        activePreset: "custom",
+        wallpaperId: "wall_plaster",
+        flooringId: "floor_oak",
+        placed: [
+          { id: "c_pend", kind: "ceiling_pendant", layer: "ceiling", flipX: false, gx: 2.0, gy: 1.5 },
+          { id: "c_ivy", kind: "ceiling_ivy", layer: "ceiling", flipX: false, gx: 2.5, gy: 1.5 },
+        ],
+      },
+      inv,
+    );
+    assert.equal(ceilingOverlap.ok, false);
+
+    const autoCeilSpot = findAutoSpot(
+      [{ id: "c_pend", kind: "ceiling_pendant", layer: "ceiling", flipX: false, gx: 1.0, gy: 1.0 }],
+      "ceiling_ivy",
+    );
+    assert.equal(autoCeilSpot?.layer, "ceiling");
+
+    for (const [w, h, isMobile] of [
+      [1440, 840, false],
+      [390, 844, true],
+    ] as const) {
+      const ceilCam = computeStudyCamera3D({
+        stageW: w,
+        stageH: h,
+        arranging: true,
+        desktopCuriosOpen: false,
+        isMobile,
+        yawDeg: 0,
+        pitchOffsetDeg: -21,
+      });
+      const cw = gridCeilingToWorld(4.0, 2.5);
+      const cp = project3D(cw.x, cw.y, cw.z, ceilCam);
+      const cHit = raycastStudyCeiling(cp.sx, cp.sy, ceilCam);
+      assert.ok(cHit, `ceiling raycast missed on ${w}x${h}`);
+      assert.ok(Math.abs(cHit.gx - 4.0) < 0.01);
+      assert.ok(Math.abs(cHit.gy - 2.5) < 0.01);
+    }
+
+    // True 3D world-locked thick diorama standee projection vs small billboard items
+    for (const kind of [
+      "bookcase",
+      "desk_oak",
+      "armchair",
+      "cat_tower",
+      "cardboard_box",
+      "side_table",
+      "cat_cushion",
+      "ceiling_garland",
+    ] as const) {
+      assert.equal(getStandeeProjectionMode(kind), "world3d", `${kind} should use true 3D world-locked projection`);
+    }
+    for (const kind of [
+      "vermilion_diary",
+      "ceramic_bowl",
+      "yarn_ball",
+      "potted_plant",
+      "lamp_desk",
+      "ceiling_pendant",
+      "ceiling_ivy",
+      "ceiling_mobile",
+    ] as const) {
+      assert.equal(getStandeeProjectionMode(kind), "billboard", `${kind} should stay upright billboard`);
+    }
+
+    // Thick silhouette extrusion + flat floor shadow specs for large furniture
+    const armchairExt = getStandeeExtrusionSpec("armchair");
+    assert.ok(armchairExt.depth >= 16 && armchairExt.slices >= 6 && armchairExt.shadow !== null);
+    const { frontZ, backZs } = getStandeeExtrusionSliceOffsets(armchairExt);
+    assert.equal(frontZ, armchairExt.depth / 2);
+    assert.equal(backZs.length, armchairExt.slices);
+    assert.equal(backZs[0], -armchairExt.depth / 2);
+    assert.ok(backZs[backZs.length - 1] < frontZ);
+    assert.equal(getStandeeExtrusionSpec("ceiling_garland").depth, 0);
+    assert.equal(getStandeeExtrusionSpec("ceramic_bowl").shadow, null);
+
+    const leftShelfPlaced = [
+      { id: "ls1", kind: "shelf_wall" as const, layer: "wall" as const, wallSide: "left" as const, col: 2, wallY: 150, flipX: false },
+      { id: "rs1", kind: "shelf_wall" as const, layer: "wall" as const, wallSide: "right" as const, col: 2, wallY: 150, flipX: false },
+      { id: "d1", kind: "vermilion_diary" as const, layer: "surface" as const, parentId: "ls1", slotIdx: 0, flipX: false },
+      { id: "d2", kind: "vermilion_diary" as const, layer: "surface" as const, parentId: "rs1", slotIdx: 0, flipX: false },
+      { id: "bk1", kind: "bookcase" as const, layer: "floor" as const, gx: 0.5, gy: 0, flipX: false },
+    ];
+    assert.equal(getStandeeWorldYawDeg(leftShelfPlaced[2], leftShelfPlaced), 90);
+    assert.equal(getStandeeWorldYawDeg(leftShelfPlaced[3], leftShelfPlaced), -90);
+    assert.equal(getStandeeWorldYawDeg(leftShelfPlaced[4], leftShelfPlaced), 0);
+
+    const sampleWorld = gridFloorToWorld(1.25, 0.62);
+    const card3d = buildStandeeWorld3dCardTransform(rightCam, sampleWorld, 0);
+    assert.ok(card3d.startsWith(`${buildCameraWorldCssTransform(rightCam)} translate3d(`));
+    assert.ok(!card3d.endsWith("deg)"), "0deg worldYaw should omit trailing rotateY");
+    const css3d = buildStandeeWorld3dCssTransform(rightCam, sampleWorld, 0);
+    assert.equal(css3d, `perspective(${rightCam.fov.toFixed(1)}px) ${card3d}`);
+    const css3dSide = buildStandeeWorld3dCssTransform(rightCam, sampleWorld, 90);
+    assert.ok(css3dSide.endsWith(" rotateY(90.00deg)"));
   });
 });
