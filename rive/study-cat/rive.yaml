@@ -1,0 +1,6 @@
+name: study-cat
+output:
+  dir: ../../public/nook/rive
+logs:
+  file: build/rive.log
+  problems: build/problems.log

@@ -6,8 +6,9 @@ export type CatReactionPulse = {
 };
 
 /**
- * Representative cats upgraded to the 60fps procedural 2D skeletal rig in V1
- * (one per art style: watercolor journal, torn-paper collage, crisp pixel).
+ * Representative V2 cats upgraded to the unified 60fps seamless 15-part textured 2D skeletal rig
+ * (one per art style: watercolor `journal_nuomi`, torn-paper `collage_zhituan`, crisp pixel `pixel_mantou`).
+ * Remaining 7 cats keep their crisp WebP sprites until the 3-cat V2 pilot is signed off.
  */
 export const RIGGED_CAT_TEMPLATE_CODES: ReadonlySet<string> = new Set([
   "journal_nuomi",

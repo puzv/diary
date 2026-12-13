@@ -6,8 +6,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import type { CatRigHandle } from "@/components/companion/cat-rig-types";
 import artStyles from "@/components/companion/nook-art.module.css";
 import { NookCatGraphic } from "@/components/companion/nook-cat-art";
+import { StudyRiveCat } from "@/components/companion/study-rive-cat";
 import { isMotionEnabled } from "@/components/moments/spring";
 import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
+import { resolveRiveCatConfig } from "@/lib/nook/rive-manifest";
 import {
   FLOORINGS,
   NOOK_SURFACE_SPRITES,
@@ -872,10 +874,11 @@ export function NookStage({
               />
             ))}
 
-            {/* Co-Living Companion Cats (60fps Imperative DOM Transforms + Skeletal Rigs / WebP Sprites) */}
+            {/* Co-Living Companion Cats (Rive WebGL2 when configured in manifest, clean WebP/SVG fallback otherwise) */}
             {displayCats.map((cat, idx) => {
               const vis = catsVisual.byId[cat.id];
               const tpl = getCatTemplate(cat.templateCode);
+              const riveConfig = resolveRiveCatConfig(cat.templateCode, cat.artStyle);
               return (
                 <div
                   key={`cat:${cat.id}`}
@@ -883,41 +886,57 @@ export function NookStage({
                   className={styles.standeeAnchor}
                   style={{ opacity: arranging ? 0.78 : 1 }}
                 >
-                  <svg
-                    className={styles.standeeSvg}
-                    viewBox="-84 -128 168 164"
-                    width="168"
-                    height="164"
-                  >
-                    <g
-                      className={styles.svgItem}
-                      pointerEvents={arranging ? "none" : "auto"}
-                      onPointerDown={(e) => {
-                        if (arranging) return;
-                        e.stopPropagation();
-                        onPetCat(cat.id);
-                      }}
+                  {riveConfig && cat.templateCode ? (
+                    <StudyRiveCat
+                      catId={cat.id}
+                      templateCode={cat.templateCode}
+                      config={riveConfig}
+                      coat={tpl.coat}
+                      initialPose={vis?.pose ?? "sit"}
+                      initialEyeState={vis?.eyeState ?? "open"}
+                      initialDir={vis?.dir ?? 1}
+                      isDark={isDark}
+                      showTeaser={Boolean(vis?.teaserActive)}
+                      sprites={cat.sprites}
+                      reactionPulse={vis?.reactionPulse ?? null}
+                      arranging={arranging}
+                      onPetCat={onPetCat}
+                      registerRigHandle={registerCatRigHandle}
+                    />
+                  ) : (
+                    <svg
+                      className={styles.standeeSvg}
+                      viewBox="-84 -128 168 164"
+                      width="168"
+                      height="164"
                     >
-                      <NookCatGraphic
-                        pose={vis?.pose ?? "sit"}
-                        eyeState={vis?.eyeState ?? "open"}
-                        dir={vis?.dir ?? 1}
-                        templateCode={cat.templateCode}
-                        artStyle={cat.artStyle}
-                        coat={tpl.coat}
-                        craft={cat.craft ?? tpl.craft}
-                        showTeaser={Boolean(vis?.teaserActive)}
-                        spriteUrl={cat.spriteUrl}
-                        sprites={cat.sprites}
-                        isDark={isDark}
-                        phaseSeed={cat.id}
-                        reactionPulse={vis?.reactionPulse ?? null}
-                        useRig
-                        rigCatId={cat.id}
-                        registerRigHandle={registerCatRigHandle}
-                      />
-                    </g>
-                  </svg>
+                      <g
+                        className={styles.svgItem}
+                        pointerEvents={arranging ? "none" : "auto"}
+                        onPointerDown={(e) => {
+                          if (arranging) return;
+                          e.stopPropagation();
+                          onPetCat(cat.id);
+                        }}
+                      >
+                        <NookCatGraphic
+                          pose={vis?.pose ?? "sit"}
+                          eyeState={vis?.eyeState ?? "open"}
+                          dir={vis?.dir ?? 1}
+                          templateCode={cat.templateCode}
+                          artStyle={cat.artStyle}
+                          coat={tpl.coat}
+                          craft={cat.craft ?? tpl.craft}
+                          showTeaser={Boolean(vis?.teaserActive)}
+                          spriteUrl={cat.spriteUrl}
+                          sprites={cat.sprites}
+                          isDark={isDark}
+                          phaseSeed={cat.id}
+                          reactionPulse={vis?.reactionPulse ?? null}
+                        />
+                      </g>
+                    </svg>
+                  )}
                 </div>
               );
             })}
