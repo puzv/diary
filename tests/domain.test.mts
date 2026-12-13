@@ -1140,17 +1140,15 @@ describe("cleanCopy emoji stripping & Hachimi pure sandbox simulator", () => {
     }
   });
 
-  it("enables V1 60fps skeletal rigs for the 3 representative cats (1 per art style) while keeping other 7 intact", () => {
+  it("enables V2 unified 60fps seamless skeletal rigs for the 3 cross-style pilot cats", () => {
     assert.equal(RIGGED_CAT_TEMPLATE_CODES.size, 3);
     assert.equal(isRiggedCatTemplate("journal_nuomi"), true);
     assert.equal(isRiggedCatTemplate("collage_zhituan"), true);
     assert.equal(isRiggedCatTemplate("pixel_mantou"), true);
-    assert.equal(isRiggedCatTemplate("journal_mianmian"), false);
-    assert.equal(isRiggedCatTemplate("collage_hupo"), false);
-    assert.equal(isRiggedCatTemplate("pixel_meiqiu"), false);
+    assert.equal(isRiggedCatTemplate("unknown_cat"), false);
     assert.equal(isRiggedCatTemplate(undefined), false);
 
-    // Sandbox snapshot should contain all 3 representative cats for immediate local preview
+    // Sandbox snapshot should contain all 3 representative pilot cats across all 3 art styles
     const snap = buildDevSandboxSnapshot("2026-12-12", 1_765_500_000_000);
     const codes = new Set(snap.cats.map((c) => c.templateCode));
     for (const code of RIGGED_CAT_TEMPLATE_CODES) {

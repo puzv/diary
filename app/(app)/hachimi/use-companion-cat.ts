@@ -538,7 +538,7 @@ export function useStudyCats({
       const sim = simsRef.current.get(catId);
       if (!sim) return;
       const now = Date.now();
-      sim.happyUntil = now + 2800;
+      sim.happyUntil = now + 1150;
       sim.lookX = 0.25;
       sim.lookY = -0.35;
       sim.lookUntil = now + 2200;
@@ -633,7 +633,6 @@ export function useStudyCats({
         startHopOffCushion(sim, items, [], "idle");
       }
       sim.teaserUntil = now + 3400 + idx * 240;
-      sim.happyUntil = now + 3400 + idx * 240;
       sim.nextDecisionAt = now + 4200 + idx * 650;
       sim.waypoints = [];
       sim.goalKind = "idle";
