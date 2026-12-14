@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { BrandIcon } from "@/components/brand-icon";
 import { PinBoxes } from "@/components/moments/pin-boxes";
 import { logoutAction } from "@/lib/actions/auth";
+import { clearClientPrefetchCache } from "@/lib/client-prefetch";
 import {
   PRIVACY_LOCK_TIMEOUT_MS,
   type PrivacyLockConfig,
@@ -312,7 +313,7 @@ export function PrivacyLockGate({ userId }: { userId: string }) {
             使用 Face ID / 指纹解锁
           </button>
         )}
-        <form action={logoutAction} style={{ justifySelf: "start" }}>
+        <form action={logoutAction} style={{ justifySelf: "start" }} onSubmit={() => clearClientPrefetchCache()}>
           <button
             type="submit"
             data-moment-control=""

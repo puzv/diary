@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import {
   advanceCafeRegularAction,
@@ -61,6 +61,11 @@ export function useHachimiCafeAndLetters({
   const [upgradingEquipId, setUpgradingEquipId] = useState<CafeEquipId | null>(null);
   const [claimingLetterGift, setClaimingLetterGift] = useState(false);
 
+  const serveReqRef = useRef<{ recipeId: string; id: string } | null>(null);
+  const claimJarReqIdRef = useRef<string | null>(null);
+  const upgradeReqRef = useRef<{ equipId: CafeEquipId; id: string } | null>(null);
+  const claimLetterReqRef = useRef<{ letterId: string; id: string } | null>(null);
+
   const handleServeCafeRecipe = useCallback(
     async (recipeId: string) => {
       if (cafeBusy) return;
@@ -83,9 +88,15 @@ export function useHachimiCafeAndLetters({
         showToast(sim.toast.msg, sim.toast.tone);
         return;
       }
+      const reqId =
+        serveReqRef.current && serveReqRef.current.recipeId === recipeId
+          ? serveReqRef.current.id
+          : newRequestId();
+      serveReqRef.current = { recipeId, id: reqId };
       setCafeBusy(true);
       try {
-        const res = await serveCafeRegularAction(newRequestId(), recipeId);
+        const res = await serveCafeRegularAction(reqId, recipeId);
+        serveReqRef.current = null;
         if (!res.ok) {
           showToast(res.message, "error");
           return;
@@ -102,7 +113,7 @@ export function useHachimiCafeAndLetters({
           "ok",
         );
       } catch {
-        showToast("招待熟客失败，请稍后重试", "error");
+        showToast("招待熟客失败，请重试（不会重复出杯）", "error");
       } finally {
         setCafeBusy(false);
       }
@@ -167,9 +178,12 @@ export function useHachimiCafeAndLetters({
       showToast(sim.toast.msg, sim.toast.tone);
       return;
     }
+    const reqId = claimJarReqIdRef.current ?? newRequestId();
+    claimJarReqIdRef.current = reqId;
     setCafeBusy(true);
     try {
-      const res = await claimCafeTipJarAction(newRequestId());
+      const res = await claimCafeTipJarAction(reqId);
+      claimJarReqIdRef.current = null;
       if (!res.ok) {
         showToast(res.message, "error");
         return;
@@ -180,7 +194,7 @@ export function useHachimiCafeAndLetters({
       setNowMs(res.serverNowMs);
       showToast(`收下猫咖玻璃罐小费 +${res.claimedFish}`, "ok");
     } catch {
-      showToast("收取小费罐失败，请稍后重试", "error");
+      showToast("收取小费罐失败，请重试（不会丢小费）", "error");
     } finally {
       setCafeBusy(false);
     }
@@ -208,10 +222,16 @@ export function useHachimiCafeAndLetters({
         showToast(sim.toast.msg, sim.toast.tone);
         return;
       }
+      const reqId =
+        upgradeReqRef.current && upgradeReqRef.current.equipId === equipId
+          ? upgradeReqRef.current.id
+          : newRequestId();
+      upgradeReqRef.current = { equipId, id: reqId };
       setUpgradingEquipId(equipId);
       setCafeBusy(true);
       try {
-        const res = await upgradeCafeEquipAction(newRequestId(), equipId);
+        const res = await upgradeCafeEquipAction(reqId, equipId);
+        upgradeReqRef.current = null;
         if (!res.ok) {
           showToast(res.message, "error");
           return;
@@ -226,7 +246,7 @@ export function useHachimiCafeAndLetters({
           "ok",
         );
       } catch {
-        showToast("升级吧台器物失败，请重试", "error");
+        showToast("升级吧台器物失败，请重试（不会重复扣鱼干）", "error");
       } finally {
         setUpgradingEquipId(null);
         setCafeBusy(false);
@@ -273,9 +293,15 @@ export function useHachimiCafeAndLetters({
         showToast(sim.toast.msg, sim.toast.tone);
         return;
       }
+      const reqId =
+        claimLetterReqRef.current && claimLetterReqRef.current.letterId === letterId
+          ? claimLetterReqRef.current.id
+          : newRequestId();
+      claimLetterReqRef.current = { letterId, id: reqId };
       setClaimingLetterGift(true);
       try {
-        const res = await claimCompanionLetterGiftAction(newRequestId(), letterId);
+        const res = await claimCompanionLetterGiftAction(reqId, letterId);
+        claimLetterReqRef.current = null;
         if (!res.ok) {
           showToast(res.message, "error");
           return;
@@ -285,7 +311,7 @@ export function useHachimiCafeAndLetters({
         setLetters(res.letters);
         showToast(`已撕下礼券收好小鱼干 +${res.giftFish}`, "ok");
       } catch {
-        showToast("领取随信小鱼干失败，请重试", "error");
+        showToast("领取随信小鱼干失败，请重试（不会重复扣领）", "error");
       } finally {
         setClaimingLetterGift(false);
       }

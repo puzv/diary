@@ -32,7 +32,6 @@ import {
   passwordValidationMessage,
   usernameValidationMessage,
 } from "../lib/auth-rules.ts";
-import { isRiggedCatTemplate, RIGGED_CAT_TEMPLATE_CODES } from "../components/companion/cat-rig-types.ts";
 import { composeBodyWithChecklist, splitBodyAndChecklist } from "../lib/checklist-body.ts";
 import { CAT_BINDER_COPY, NOOK_ITEM_COPY } from "../lib/copy/hachimi.ts";
 import { readEdition, readThemeMode } from "../lib/edition.ts";
@@ -1140,19 +1139,11 @@ describe("cleanCopy emoji stripping & Hachimi pure sandbox simulator", () => {
     }
   });
 
-  it("enables V2 unified 60fps seamless skeletal rigs for the 3 cross-style pilot cats", () => {
-    assert.equal(RIGGED_CAT_TEMPLATE_CODES.size, 3);
-    assert.equal(isRiggedCatTemplate("journal_nuomi"), true);
-    assert.equal(isRiggedCatTemplate("collage_zhituan"), true);
-    assert.equal(isRiggedCatTemplate("pixel_mantou"), true);
-    assert.equal(isRiggedCatTemplate("unknown_cat"), false);
-    assert.equal(isRiggedCatTemplate(undefined), false);
-
-    // Sandbox snapshot should contain all 3 representative pilot cats across all 3 art styles
+  it("includes representative cats across all 3 art styles in the dev sandbox snapshot", () => {
     const snap = buildDevSandboxSnapshot("2026-12-12", 1_765_500_000_000);
     const codes = new Set(snap.cats.map((c) => c.templateCode));
-    for (const code of RIGGED_CAT_TEMPLATE_CODES) {
-      assert.equal(codes.has(code), true, `sandbox missing representative rigged cat ${code}`);
+    for (const code of ["journal_nuomi", "collage_zhituan", "pixel_mantou"]) {
+      assert.equal(codes.has(code), true, `sandbox missing representative cat ${code}`);
     }
   });
 

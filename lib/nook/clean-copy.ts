@@ -8,3 +8,10 @@ export function cleanCopy(raw: string): string {
     .trim();
   return stripped || raw;
 }
+
+export function formatCooldownShort(ms: number): string {
+  const mins = Math.max(1, Math.ceil(ms / 60_000));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h > 0 ? `${h}h${m > 0 ? `${m}m` : ""}` : `${m}m`;
+}

@@ -5,21 +5,6 @@ export type CatReactionPulse = {
   parity: "a" | "b";
 };
 
-/**
- * Representative V2 cats upgraded to the unified 60fps seamless 15-part textured 2D skeletal rig
- * (one per art style: watercolor `journal_nuomi`, torn-paper `collage_zhituan`, crisp pixel `pixel_mantou`).
- * Remaining 7 cats keep their crisp WebP sprites until the 3-cat V2 pilot is signed off.
- */
-export const RIGGED_CAT_TEMPLATE_CODES: ReadonlySet<string> = new Set([
-  "journal_nuomi",
-  "collage_zhituan",
-  "pixel_mantou",
-]);
-
-export function isRiggedCatTemplate(templateCode: string | undefined): boolean {
-  return Boolean(templateCode && RIGGED_CAT_TEMPLATE_CODES.has(templateCode));
-}
-
 export type CatRigFrame = {
   /** Monotonic animation clock in seconds (phase-offset per cat) */
   time: number;

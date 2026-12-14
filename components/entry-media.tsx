@@ -80,7 +80,7 @@ function loadHtmlImage(file: File): Promise<{ source: CanvasImageSource; width: 
   });
 }
 
-export async function compressImageFile(file: File): Promise<{ blob: Blob; width: number; height: number; mimeType: string }> {
+async function compressImageFile(file: File): Promise<{ blob: Blob; width: number; height: number; mimeType: string }> {
   let loaded: { source: CanvasImageSource; width: number; height: number; close: () => void };
   if (typeof createImageBitmap === "function") {
     try {

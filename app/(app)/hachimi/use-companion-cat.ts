@@ -1042,7 +1042,13 @@ export function useStudyCats({
 
         const nextById: Record<string, SingleCatVisual> = {};
         for (const sim of allSims) {
-          const blinkActive = now - sim.blinkStartAt >= 0 && now - sim.blinkStartAt < sim.blinkDuration;
+          // Rigged cats (StudyRiveCat) consume 60fps blink & facing imperatively via registerRigHandle;
+          // skipping transient blink/dir churn here avoids full HachimiShell React tree re-renders.
+          const hasImperativeRig = catRigMapRef.current.has(sim.id);
+          const blinkActive =
+            !hasImperativeRig &&
+            now - sim.blinkStartAt >= 0 &&
+            now - sim.blinkStartAt < sim.blinkDuration;
           const nextEye: CatEyeState =
             sim.happyUntil > now ? "happy" : blinkActive ? "blink" : "open";
           const nextTeaser = sim.teaserUntil > now;
@@ -1051,11 +1057,12 @@ export function useStudyCats({
               ? { kind: sim.reactionKind, parity: sim.reactionParity }
               : null;
           const old = prev.byId[sim.id];
+          const nextDir: 1 | -1 = hasImperativeRig && old ? old.dir : sim.dir;
           if (
             !old ||
             old.pose !== sim.pose ||
             old.eyeState !== nextEye ||
-            old.dir !== sim.dir ||
+            old.dir !== nextDir ||
             old.teaserActive !== nextTeaser ||
             old.reactionPulse?.kind !== nextPulse?.kind ||
             old.reactionPulse?.parity !== nextPulse?.parity
@@ -1066,7 +1073,7 @@ export function useStudyCats({
             id: sim.id,
             pose: sim.pose,
             eyeState: nextEye,
-            dir: sim.dir,
+            dir: nextDir,
             teaserActive: nextTeaser,
             reactionPulse: nextPulse,
           };

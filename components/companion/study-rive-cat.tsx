@@ -423,6 +423,7 @@ export function StudyRiveCat({
     applyFrameRef.current(lastFrameRef.current);
   }, [isDark, showTeaser, riveReady]);
 
+  const allowStaticSleepFallback = config.fallbackSleepToStatic ?? true;
   const sleepUrl = sprites?.poses?.sleep ?? `/nook/cats/${templateCode}/sleep.webp`;
   const fallbackSitUrl = sprites?.poses?.sit ?? sprites?.spriteUrl ?? `/nook/cats/${templateCode}/sit.webp`;
   const isPixel = Boolean(
@@ -547,60 +548,62 @@ export function StudyRiveCat({
         ) : null}
       </div>
 
-      {/* Curled-up sleeping fallback (`sleep.webp` + floating `z Z`) when rig lacks a sleep state */}
-      <div
-        ref={sleepWrapRef}
-        style={{
-          position: "absolute",
-          inset: 0,
-          pointerEvents: "none",
-          display: initialPose === "sleep" && (config.fallbackSleepToStatic ?? true) ? "block" : "none",
-        }}
-      >
-        <svg
-          viewBox="-84 -128 168 164"
-          width={CANVAS_W}
-          height={CANVAS_H}
-          style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "visible" }}
+      {/* Curled-up sleeping fallback (`sleep.webp` + floating `z Z`) only when rig allows static sleep fallback */}
+      {allowStaticSleepFallback ? (
+        <div
+          ref={sleepWrapRef}
+          style={{
+            position: "absolute",
+            inset: 0,
+            pointerEvents: "none",
+            display: initialPose === "sleep" ? "block" : "none",
+          }}
         >
-          <g transform="translate(0 2)">
-            <g className={artStyles.catSleepBreathe}>
-              <image
-                href={sleepUrl}
-                x={-28}
-                y={-36}
-                width={56}
-                height={42}
-                preserveAspectRatio="xMidYMax meet"
-                className={isPixel ? `${artStyles.catSpriteImage} ${artStyles.catSpritePixel}` : artStyles.catSpriteImage}
-                style={nightFilter ? { filter: nightFilter } : undefined}
-              />
+          <svg
+            viewBox="-84 -128 168 164"
+            width={CANVAS_W}
+            height={CANVAS_H}
+            style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "visible" }}
+          >
+            <g transform="translate(0 2)">
+              <g className={artStyles.catSleepBreathe}>
+                <image
+                  href={sleepUrl}
+                  x={-28}
+                  y={-36}
+                  width={56}
+                  height={42}
+                  preserveAspectRatio="xMidYMax meet"
+                  className={isPixel ? `${artStyles.catSpriteImage} ${artStyles.catSpritePixel}` : artStyles.catSpriteImage}
+                  style={nightFilter ? { filter: nightFilter } : undefined}
+                />
+              </g>
+              <text
+                x="14"
+                y="-24"
+                fontSize="8.5"
+                fontStyle="italic"
+                fontWeight="700"
+                fill={isDark ? "#d8cbb8" : "#7c6752"}
+                className={artStyles.catSleepZ1}
+              >
+                z
+              </text>
+              <text
+                x="20"
+                y="-30"
+                fontSize="10"
+                fontStyle="italic"
+                fontWeight="700"
+                fill={isDark ? "#d8cbb8" : "#7c6752"}
+                className={artStyles.catSleepZ2}
+              >
+                Z
+              </text>
             </g>
-            <text
-              x="14"
-              y="-24"
-              fontSize="8.5"
-              fontStyle="italic"
-              fontWeight="700"
-              fill={isDark ? "#d8cbb8" : "#7c6752"}
-              className={artStyles.catSleepZ1}
-            >
-              z
-            </text>
-            <text
-              x="20"
-              y="-30"
-              fontSize="10"
-              fontStyle="italic"
-              fontWeight="700"
-              fill={isDark ? "#d8cbb8" : "#7c6752"}
-              className={artStyles.catSleepZ2}
-            >
-              Z
-            </text>
-          </g>
-        </svg>
-      </div>
+          </svg>
+        </div>
+      ) : null}
     </div>
   );
 }

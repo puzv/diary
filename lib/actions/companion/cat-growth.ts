@@ -73,9 +73,12 @@ export async function runFeedStudyCats(requestId: string): Promise<FeedStudyCats
           p."owner_id",
           p."fish",
           p."study_cat_ids",
+          p."roaming_cat_id",
           p."study_feed_state",
           CASE
-            WHEN jsonb_typeof(p."study_cat_ids") = 'array' THEN jsonb_array_length(p."study_cat_ids")
+            WHEN jsonb_typeof(p."study_cat_ids") = 'array' AND jsonb_array_length(p."study_cat_ids") > 0
+            THEN jsonb_array_length(p."study_cat_ids")
+            WHEN p."roaming_cat_id" IS NOT NULL THEN 1
             ELSE 0
           END AS "study_count",
           CASE
@@ -118,7 +121,7 @@ export async function runFeedStudyCats(requestId: string): Promise<FeedStudyCats
           AND p."fish" >= ${STUDY_FEED_FISH_COST}
           AND bc."used_today" < ${STUDY_DAILY_FEED_LIMIT}
           AND bc."cooldown_ms" = 0
-        RETURNING p."fish", p."study_feed_state", p."study_cat_ids", bc."bond_gain", bc."has_bowl"
+        RETURNING p."fish", p."study_feed_state", p."study_cat_ids", p."roaming_cat_id", bc."bond_gain", bc."has_bowl"
       ), updated_cats AS (
         UPDATE "companion_cats" c
         SET
@@ -126,7 +129,18 @@ export async function runFeedStudyCats(requestId: string): Promise<FeedStudyCats
           "updated_at" = CURRENT_TIMESTAMP
         FROM updated_profile up
         WHERE c."owner_id" = ${user.id}::uuid
-          AND c."id"::text IN (SELECT jsonb_array_elements_text(up."study_cat_ids"))
+          AND (
+            (
+              jsonb_typeof(up."study_cat_ids") = 'array'
+              AND jsonb_array_length(up."study_cat_ids") > 0
+              AND c."id"::text IN (SELECT jsonb_array_elements_text(up."study_cat_ids"))
+            )
+            OR (
+              (jsonb_typeof(up."study_cat_ids") IS DISTINCT FROM 'array' OR jsonb_array_length(up."study_cat_ids") = 0)
+              AND up."roaming_cat_id" IS NOT NULL
+              AND c."id" = up."roaming_cat_id"
+            )
+          )
         RETURNING c."id"
       ), cats_snapshot AS (
         SELECT COALESCE(

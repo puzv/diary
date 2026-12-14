@@ -38,16 +38,28 @@ function readTextField(formData: FormData, name: string): string {
   return typeof value === "string" ? value : "";
 }
 
-function isUsernameDuplicate(
-  error: Prisma.PrismaClientKnownRequestError,
-): boolean {
-  const target = error.meta?.target;
-
-  if (Array.isArray(target)) {
-    return target.includes("username");
+function isUsernameDuplicate(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) {
+    return false;
   }
 
-  return typeof target === "string" && target.includes("username");
+  if (error.code === DUPLICATE_KEY_CODE) {
+    const target = error.meta?.target;
+    if (Array.isArray(target)) {
+      return target.includes("username");
+    }
+    return typeof target === "string" && target.includes("username");
+  }
+
+  if (error.code === "P2010") {
+    const meta = error.meta as { code?: unknown; message?: unknown } | undefined;
+    if (meta?.code !== "23505") {
+      return false;
+    }
+    return typeof meta.message === "string" && meta.message.includes("users_username_key");
+  }
+
+  return false;
 }
 
 async function setSessionCookie(token: string, maxAge = SESSION_COOKIE_MAX_AGE): Promise<void> {
@@ -156,11 +168,7 @@ export async function registerAction(
     const passwordHash = await hashPassword(password);
     token = await createAccountWithSession(username, passwordHash);
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === DUPLICATE_KEY_CODE &&
-      isUsernameDuplicate(error)
-    ) {
+    if (isUsernameDuplicate(error)) {
       return {
         status: "error",
         fieldErrors: { username: USERNAME_TAKEN_MESSAGE },

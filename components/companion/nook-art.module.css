@@ -1,33 +1,5 @@
-@keyframes swayFoliage {
-  0%, 100% { transform: rotate(-1.6deg); }
-  50% { transform: rotate(1.8deg); }
-}
-
 @keyframes beamBreathe {
   0%, 100% { opacity: 0.92; }
-  50% { opacity: 1; }
-}
-
-@keyframes floatDust {
-  0% { transform: translate(0px, 0px); opacity: 0.14; }
-  45% { transform: translate(-7px, -9px); opacity: 0.72; }
-  100% { transform: translate(-15px, -21px); opacity: 0.06; }
-}
-
-@keyframes floatDustAlt {
-  0% { transform: translate(0px, 0px); opacity: 0.12; }
-  50% { transform: translate(-5px, -11px); opacity: 0.64; }
-  100% { transform: translate(-11px, -22px); opacity: 0.05; }
-}
-
-@keyframes floatMoonMote {
-  0% { transform: translate(0px, 0px); opacity: 0.08; }
-  50% { transform: translate(-4px, -7px); opacity: 0.44; }
-  100% { transform: translate(-9px, -15px); opacity: 0.04; }
-}
-
-@keyframes breatheLamp {
-  0%, 100% { opacity: 0.84; }
   50% { opacity: 1; }
 }
 
@@ -259,62 +231,12 @@
 }
 
 /* Ambient Classes */
-.foliage {
-  transform-box: fill-box;
-  transform-origin: bottom center;
-  animation: swayFoliage 5.5s ease-in-out infinite;
-}
-
-.beamLayer {
-  transition: opacity 420ms ease;
-}
-
 .sunBeam {
   animation: beamBreathe 6.8s ease-in-out infinite;
 }
 
 .moonBeam {
   animation: beamBreathe 7.8s ease-in-out infinite;
-}
-
-.dust1 {
-  animation: floatDust 6.4s ease-in-out infinite;
-}
-
-.dust2 {
-  animation: floatDustAlt 7.6s ease-in-out 1.6s infinite;
-}
-
-.dust3 {
-  animation: floatDust 5.8s ease-in-out 3.1s infinite;
-}
-
-.dust4 {
-  animation: floatDustAlt 8.2s ease-in-out 0.9s infinite;
-}
-
-.dust5 {
-  animation: floatDust 6.9s ease-in-out 4.2s infinite;
-}
-
-.moonMote1 {
-  animation: floatMoonMote 7.4s ease-in-out infinite;
-}
-
-.moonMote2 {
-  animation: floatMoonMote 8.6s ease-in-out 2.8s infinite;
-}
-
-.lampHaloWrap {
-  transition: opacity 420ms ease;
-}
-
-.lampHalo {
-  animation: breatheLamp 4.2s ease-in-out infinite;
-}
-
-.lampDayBloom {
-  transition: opacity 360ms ease;
 }
 
 .lampIgnite {
@@ -331,11 +253,7 @@
   animation: lampIgniteB 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Gouache Sprite & Surface Smooth Transitions */
-.surfaceSprite {
-  transition: filter 400ms ease;
-}
-
+/* Gouache Sprite Smooth Transitions */
 .spriteLayer {
   transition: filter 380ms ease, opacity 360ms ease;
 }
@@ -559,17 +477,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .foliage,
   .sunBeam,
   .moonBeam,
-  .dust1,
-  .dust2,
-  .dust3,
-  .dust4,
-  .dust5,
-  .moonMote1,
-  .moonMote2,
-  .lampHalo,
   .lampIgnite,
   .bowlSteam1,
   .bowlSteam2,
@@ -606,10 +515,6 @@
     animation: none !important;
   }
 
-  .beamLayer,
-  .lampHaloWrap,
-  .lampDayBloom,
-  .surfaceSprite,
   .spriteLayer,
   .spriteOverlay,
   .catSpriteImage,
@@ -629,13 +534,6 @@
     transform: none;
   }
 
-  .dust1,
-  .dust2,
-  .dust3,
-  .dust4,
-  .dust5,
-  .moonMote1,
-  .moonMote2,
   .bowlSteam1,
   .bowlSteam2,
   .bowlSteam3,

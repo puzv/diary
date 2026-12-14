@@ -21,6 +21,7 @@ import {
 } from "@/lib/auth-rules";
 import type { AuthAction, AuthFieldErrors, AuthMode, AuthState } from "@/lib/auth-state";
 import { initialAuthState } from "@/lib/auth-state";
+import { clearClientPrefetchCache } from "@/lib/client-prefetch";
 
 type AuthFormProps = {
   mode: AuthMode;
@@ -236,6 +237,7 @@ export function AuthForm({ mode, action, next, enhanced = false, minimal = false
         className="auth-form"
         data-mode={mode}
         aria-busy={pending}
+        onSubmit={() => clearClientPrefetchCache()}
         onKeyDownCapture={enhanced ? trackCapsLock : undefined}
         onKeyUpCapture={enhanced ? trackCapsLock : undefined}
         onPointerDownCapture={enhanced ? trackCapsLock : undefined}
