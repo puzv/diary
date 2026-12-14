@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { cache } from "react";
 
-import type { Prisma } from "@prisma/client";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -112,47 +111,9 @@ export function evictUserCachedSessions(
   }
 }
 
-async function cleanupExpiredSessions(
-  tx: Prisma.TransactionClient,
-  now: Date,
-): Promise<void> {
-  // Bounded so session issuance never performs an unbounded table sweep. The
-  // expires_at index keeps this cheap even as expired rows accumulate.
-  await tx.$executeRaw`
-    DELETE FROM "sessions"
-    WHERE "id" IN (
-      SELECT "id"
-      FROM "sessions"
-      WHERE "expires_at" <= ${now}
-      ORDER BY "expires_at" ASC
-      LIMIT ${EXPIRED_SESSION_CLEANUP_LIMIT}
-    )
-  `;
-}
-
-async function createSessionInTransaction(
-  tx: Prisma.TransactionClient,
-  userId: string,
-  now: Date,
-  maxAge = SESSION_COOKIE_MAX_AGE,
-): Promise<{ token: string; tokenDigest: string; expiresAt: Date }> {
-  const token = randomBytes(SESSION_TOKEN_BYTES).toString("base64url");
-  const tokenDigest = digestSessionToken(token);
-  const expiresAt = new Date(now.getTime() + maxAge * 1000);
-
-  await tx.session.create({
-    data: {
-      userId,
-      tokenDigest,
-      expiresAt,
-    },
-  });
-
-  return { token, tokenDigest, expiresAt };
-}
-
 /**
- * Creates a login session after clearing at most a small batch of expired rows.
+ * Creates a login session after clearing at most a small batch of expired rows
+ * in a single atomic PostgreSQL CTE (1 network RTT).
  * The raw token exists only in this process and in the browser cookie; the
  * database receives its SHA-256 digest.
  */
@@ -161,47 +122,80 @@ export async function issueSession(
   maxAge: number,
   user?: AuthUser,
 ): Promise<string> {
-  const session = await getPrisma().$transaction(async (tx) => {
-    const now = new Date();
-    await cleanupExpiredSessions(tx, now);
+  const now = new Date();
+  const token = randomBytes(SESSION_TOKEN_BYTES).toString("base64url");
+  const tokenDigest = digestSessionToken(token);
+  const expiresAt = new Date(now.getTime() + maxAge * 1000);
 
-    return createSessionInTransaction(tx, userId, now, maxAge);
-  });
+  await getPrisma().$executeRaw`
+    WITH cleaned AS (
+      DELETE FROM "sessions"
+      WHERE "id" IN (
+        SELECT "id"
+        FROM "sessions"
+        WHERE "expires_at" <= ${now}
+        ORDER BY "expires_at" ASC
+        LIMIT ${EXPIRED_SESSION_CLEANUP_LIMIT}
+      )
+    )
+    INSERT INTO "sessions" ("user_id", "token_digest", "expires_at")
+    VALUES (${userId}::uuid, ${tokenDigest}, ${expiresAt})
+  `;
 
   if (user) {
-    writeCachedSession(session.tokenDigest, user, session.expiresAt);
+    writeCachedSession(tokenDigest, user, expiresAt);
   }
 
-  return session.token;
+  return token;
 }
 
 /**
- * Registration creates the user and its first session in one transaction, so a
- * session or constraint failure cannot leave a half-registered account behind.
+ * Registration creates the user and its first session in one atomic PostgreSQL CTE
+ * (1 network RTT), so a session or constraint failure cannot leave a half-registered
+ * account behind.
  */
 export async function createAccountWithSession(
   username: string,
   passwordHash: string,
 ): Promise<string> {
-  const { session, user } = await getPrisma().$transaction(async (tx) => {
-    const now = new Date();
-    await cleanupExpiredSessions(tx, now);
+  const now = new Date();
+  const token = randomBytes(SESSION_TOKEN_BYTES).toString("base64url");
+  const tokenDigest = digestSessionToken(token);
+  const expiresAt = new Date(now.getTime() + SESSION_COOKIE_MAX_AGE * 1000);
 
-    const user = await tx.user.create({
-      data: {
-        username,
-        passwordHash,
-        displayName: username,
-      },
-      select: { id: true, displayName: true, username: true },
-    });
+  const [created] = await getPrisma().$queryRaw<AuthUser[]>`
+    WITH cleaned AS (
+      DELETE FROM "sessions"
+      WHERE "id" IN (
+        SELECT "id"
+        FROM "sessions"
+        WHERE "expires_at" <= ${now}
+        ORDER BY "expires_at" ASC
+        LIMIT ${EXPIRED_SESSION_CLEANUP_LIMIT}
+      )
+    ),
+    created_user AS (
+      INSERT INTO "users" ("username", "password_hash", "display_name", "updated_at")
+      VALUES (${username}, ${passwordHash}, ${username}, ${now})
+      RETURNING "id", "display_name" AS "displayName", "username"
+    ),
+    created_session AS (
+      INSERT INTO "sessions" ("user_id", "token_digest", "expires_at")
+      SELECT "id", ${tokenDigest}, ${expiresAt}
+      FROM created_user
+      RETURNING "id"
+    )
+    SELECT u."id"::text AS "id", u."displayName", u."username"
+    FROM created_user u
+    CROSS JOIN created_session s
+  `;
 
-    const session = await createSessionInTransaction(tx, user.id, now, SESSION_COOKIE_MAX_AGE);
-    return { session, user };
-  });
+  if (!created) {
+    throw new Error("Account registration did not return created user");
+  }
 
-  writeCachedSession(session.tokenDigest, user, session.expiresAt);
-  return session.token;
+  writeCachedSession(tokenDigest, created, expiresAt);
+  return token;
 }
 
 async function findSessionUser(token: string): Promise<AuthUser | null> {

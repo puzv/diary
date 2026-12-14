@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { requireUser } from "@/lib/auth";
-import { getRevisitBootstrap } from "./actions";
+import { getRevisitBootstrap } from "@/lib/revisit-data";
 import { RevisitBackLink, RevisitDesk } from "./revisit-desk";
 import styles from "./revisit.module.css";
 

@@ -11,15 +11,13 @@ import {
   DEFAULT_CAT_POSE_BOXES,
   getCatTemplate,
 } from "@/lib/nook-catalog";
-import {
-  type CatEyeState,
-  type CatPose,
-  type CatReactionPulse,
-  type CatRigHandle,
-  isRiggedCatTemplate,
+import type {
+  CatEyeState,
+  CatPose,
+  CatReactionPulse,
+  CatRigHandle,
 } from "./cat-rig-types";
 import artStyles from "./nook-art.module.css";
-import { NookCatRigGraphic } from "./nook-cat-rig";
 
 export type { CatEyeState, CatPose, CatReactionPulse, CatRigHandle };
 
@@ -325,7 +323,6 @@ export function NookCatGraphic({
   pose,
   eyeState,
   dir,
-  templateCode,
   artStyle = "journal",
   coat = DEFAULT_COAT,
   craft = "paper",
@@ -335,14 +332,10 @@ export function NookCatGraphic({
   isDark = false,
   phaseSeed,
   reactionPulse = null,
-  useRig = false,
-  rigCatId,
-  registerRigHandle,
 }: {
   pose: CatPose;
   eyeState: CatEyeState;
   dir: 1 | -1;
-  templateCode?: string;
   artStyle?: CatArtStyle;
   coat?: CatCoatPalette;
   craft?: CatCraft;
@@ -352,16 +345,12 @@ export function NookCatGraphic({
   isDark?: boolean;
   phaseSeed?: string;
   reactionPulse?: CatReactionPulse | null;
-  useRig?: boolean;
-  rigCatId?: string;
-  registerRigHandle?: (catId: string, handle: CatRigHandle | null) => void;
 }) {
   const motionStyle = getCatMotionStyle(phaseSeed);
   const reactionAttr = reactionPulse ? `${reactionPulse.kind}-${reactionPulse.parity}` : undefined;
-  const shouldUseRig = Boolean(useRig && templateCode && isRiggedCatTemplate(templateCode));
 
   useEffect(() => {
-    if (shouldUseRig || (!sprites && !spriteUrl)) return;
+    if (!sprites && !spriteUrl) return;
     const p = sprites?.poses;
     preloadCatSpriteUrls([
       spriteUrl,
@@ -374,22 +363,7 @@ export function NookCatGraphic({
       p?.eat,
       p?.play,
     ]);
-  }, [shouldUseRig, sprites, spriteUrl]);
-
-  if (shouldUseRig && templateCode) {
-    return (
-      <NookCatRigGraphic
-        catId={rigCatId}
-        templateCode={templateCode}
-        pose={pose}
-        eyeState={eyeState}
-        dir={dir}
-        isDark={isDark}
-        showTeaser={showTeaser}
-        registerRigHandle={registerRigHandle}
-      />
-    );
-  }
+  }, [sprites, spriteUrl]);
 
   const resolvedSprite = resolveCatSpritePose(pose, eyeState, sprites, spriteUrl);
 

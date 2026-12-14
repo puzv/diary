@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandIcon } from "@/components/brand-icon";
 import { logoutAction } from "@/lib/actions/auth";
-import { useIntentPrefetch } from "@/lib/client-prefetch";
+import { clearClientPrefetchCache, useIntentPrefetch } from "@/lib/client-prefetch";
 import { EditionPicker, ThemeInkSwitch } from "./edition";
 import styles from "./controls.module.css";
 
@@ -27,7 +27,7 @@ export function EditionToolbar() {
             <EditionPicker routeNavigation />
             <ThemeInkSwitch />
           </div>
-          <form action={logoutAction} className="logout-form">
+          <form action={logoutAction} className="logout-form" onSubmit={() => clearClientPrefetchCache()}>
             <button type="submit">
               <span data-minimal-desktop-only="">退出登录</span>
               <span data-minimal-mobile-only="">退出</span>

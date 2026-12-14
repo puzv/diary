@@ -90,6 +90,8 @@ export function useHachimiCompanion({
   const [tearModal, setTearModal] = useState<TearModalState | null>(null);
 
   const pullReqIdRef = useRef<{ payMode: "pack" | "stamps"; id: string } | null>(null);
+  const feedReqIdRef = useRef<string | null>(null);
+  const promoteReqRef = useRef<{ catId: string; id: string } | null>(null);
   const modalSeqRef = useRef(0);
 
   const { nowMs, setNowMs } = useHachimiClock({
@@ -200,9 +202,12 @@ export function useHachimiCompanion({
         return;
       }
 
+      const reqId = feedReqIdRef.current ?? newRequestId();
+      feedReqIdRef.current = reqId;
       setFeedBusy(true);
       try {
-        const res = await feedStudyCatsAction(newRequestId());
+        const res = await feedStudyCatsAction(reqId);
+        feedReqIdRef.current = null;
         if (!res.ok) {
           showToast(res.message, "error");
           return;
@@ -220,7 +225,7 @@ export function useHachimiCompanion({
           "ok",
         );
       } catch {
-        showToast("投喂请求超时，请稍后重试", "error");
+        showToast("投喂请求超时，请重试（不会重复扣鱼干）", "error");
       } finally {
         setFeedBusy(false);
       }
@@ -421,9 +426,15 @@ export function useHachimiCompanion({
         showToast(sim.toast.msg, sim.toast.tone);
         return sim.promoted;
       }
+      const reqId =
+        promoteReqRef.current && promoteReqRef.current.catId === catId
+          ? promoteReqRef.current.id
+          : newRequestId();
+      promoteReqRef.current = { catId, id: reqId };
       setPromoteBusy(true);
       try {
-        const res = await promoteCatCardAction(newRequestId(), catId);
+        const res = await promoteCatCardAction(reqId, catId);
+        promoteReqRef.current = null;
         if (!res.ok) {
           showToast(res.message, "error");
           return null;
@@ -435,7 +446,7 @@ export function useHachimiCompanion({
         showToast(`恭喜！「${res.cat.name}」已装裱晋升为 ${res.nextLabel}`, "ok");
         return res.cat;
       } catch {
-        showToast("装裱晋升超时，请重试", "error");
+        showToast("装裱晋升超时，请重试（不会重复扣费）", "error");
         return null;
       } finally {
         setPromoteBusy(false);

@@ -14,8 +14,9 @@ import {
   type StudyFeedState,
 } from "@/lib/nook-catalog";
 
-export const REQUEST_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
-export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { REQUEST_ID_RE, UUID_RE, isPgUniqueViolation } from "./idempotency-guard";
+
+export { REQUEST_ID_RE, UUID_RE, isPgUniqueViolation };
 
 export type DailyCheckinResult =
   | { ok: false }
@@ -251,26 +252,6 @@ export function totalTipJarFishExprSql(nowMs: number): Prisma.Sql {
       END
     )
   `;
-}
-
-/**
- * Detects PostgreSQL `23505` unique violation (e.g., two concurrent requests with
- * the exact same `(owner_id, request_id)` colliding on `companion_op_keys_pkey`).
- * Dropping `ON CONFLICT DO NOTHING` on `saved_op` ensures PostgreSQL rolls back
- * the duplicate mutation atomically before we read the winner's committed payload.
- */
-export function isPgUniqueViolation(error: unknown): boolean {
-  if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    if (error.code === "P2002") return true;
-    if (error.code === "P2010") {
-      const meta = error.meta as { code?: unknown } | undefined;
-      return meta?.code === "23505";
-    }
-  }
-  if (error && typeof error === "object" && "code" in error) {
-    return (error as { code?: unknown }).code === "23505";
-  }
-  return false;
 }
 
 /**

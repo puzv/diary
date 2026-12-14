@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
-import { NativeRigCore, type NativeRigBundleData } from "../lib/nook/native-rig-engine.ts";
+import { NativeRigCore, type NativeRigBundleData, evalCubicBezierY } from "../lib/nook/native-rig-engine.ts";
 
 const BUNDLE_PATH = path.resolve(process.cwd(), "public/nook/rig/study-cat-rig.json");
 const BUNDLE_DATA = JSON.parse(fs.readFileSync(BUNDLE_PATH, "utf-8")) as NativeRigBundleData;
@@ -273,4 +273,96 @@ test("All 3 shipped rig bundles (study, collage, pixel) preserve bind-pose ident
     assert.ok(fs.existsSync(atlasPath), `Missing WebP atlas for ${code}`);
     assert.ok(fs.statSync(atlasPath).size > 4096, `Unexpectedly small WebP atlas for ${code}`);
   }
+});
+
+test("evalCubicBezierY satisfies endpoints, linear identity, steep curves, and overshoot", () => {
+  assert.equal(evalCubicBezierY(-0.5, 0.25, 0.1, 0.25, 1), 0);
+  assert.equal(evalCubicBezierY(0, 0.25, 0.1, 0.25, 1), 0);
+  assert.equal(evalCubicBezierY(1, 0.25, 0.1, 0.25, 1), 1);
+  assert.equal(evalCubicBezierY(1.5, 0.25, 0.1, 0.25, 1), 1);
+
+  for (const u of [0.1, 0.25, 0.5, 0.75, 0.9]) {
+    assert.ok(Math.abs(evalCubicBezierY(u, 0.25, 0.25, 0.75, 0.75) - u) < 1e-4);
+  }
+
+  // Steep ease-out curve stays monotonically increasing
+  let prev = 0;
+  for (let i = 1; i <= 10; i++) {
+    const cur = evalCubicBezierY(i / 10, 0.16, 1, 0.3, 1);
+    assert.ok(cur >= prev - 1e-6);
+    prev = cur;
+  }
+
+  // Overshoot control point exceeds 1 mid-curve
+  assert.ok(evalCubicBezierY(0.7, 0.34, 1.56, 0.64, 1) > 1);
+});
+
+test("NativeRigCore transitions through extended poses, wakes from Sleep to Walk, and survives rapid thrashing", () => {
+  const core = new NativeRigCore(BUNDLE_DATA);
+
+  // Extended pose transitions from Sit (0:510)
+  const extended: Array<{ boolName: string; poseCode: number; expectedState: string }> = [
+    { boolName: "isEating", poseCode: 4, expectedState: "0:514" },
+    { boolName: "isPlaying", poseCode: 5, expectedState: "0:515" },
+    { boolName: "isGrooming", poseCode: 6, expectedState: "0:522" },
+    { boolName: "isStretching", poseCode: 7, expectedState: "0:516" },
+  ];
+
+  for (const { boolName, poseCode, expectedState } of extended) {
+    core.setBoolean(boolName, true);
+    core.setNumber("pose", poseCode);
+    stepMs(core, 700);
+    assert.equal(core.getLayerStateIds().Posture, expectedState, `expected ${expectedState} for ${boolName}`);
+
+    core.setBoolean(boolName, false);
+    core.setNumber("pose", 0);
+    stepMs(core, 900);
+    assert.equal(core.getLayerStateIds().Posture, "0:510", `expected return to Sit after ${boolName}`);
+  }
+
+  // Sleep -> WakeUp -> Walk interruption
+  core.setBoolean("isSleeping", true);
+  core.setNumber("pose", 2);
+  stepMs(core, 450);
+  assert.equal(core.getLayerStateIds().Posture, "0:512");
+
+  core.setBoolean("isSleeping", false);
+  core.setBoolean("isWalking", true);
+  core.setNumber("pose", 1);
+  core.setNumber("speed", 0.8);
+  stepMs(core, 600);
+  assert.equal(core.getLayerStateIds().Posture, "0:511");
+
+  // Rapid mid-blend pose thrashing with extreme gaze values must never produce NaN vertices
+  for (let i = 0; i < 20; i++) {
+    const code = i % 8;
+    core.setNumber("pose", code);
+    core.setBoolean("isWalking", code === 1);
+    core.setBoolean("isSleeping", code === 2);
+    core.setBoolean("isEating", code === 4);
+    core.setBoolean("isPlaying", code === 5);
+    core.setBoolean("isGrooming", code === 6);
+    core.setBoolean("isStretching", code === 7);
+    core.setNumber("lookX", i % 2 === 0 ? 5 : -5);
+    core.setNumber("lookY", i % 2 === 0 ? -5 : 5);
+    core.advance(0.03);
+    const meshes = core.evaluateDrawablesArtboard(false);
+    for (const m of meshes) {
+      for (let j = 0; j < m.points.length; j++) {
+        assert.ok(Number.isFinite(m.points[j]), `Non-finite vertex coord in ${m.name} at step ${i}`);
+      }
+    }
+  }
+});
+
+test("NativeRigCore settleInitialPose fast-forwards directly into Sleep without firing stale triggers", () => {
+  const core = new NativeRigCore(BUNDLE_DATA);
+  core.setBoolean("isSleeping", true);
+  core.setNumber("pose", 2);
+  core.fireTrigger("pet");
+  core.settleInitialPose(true);
+
+  const states = core.getLayerStateIds();
+  assert.equal(states.Posture, "0:512");
+  assert.equal(states.PetReaction, "0:530");
 });

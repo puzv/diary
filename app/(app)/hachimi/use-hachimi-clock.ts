@@ -9,13 +9,9 @@ import {
   computeCafeTipJar,
   getStudyFeedAvailability,
 } from "@/lib/nook-catalog";
+import { formatCooldownShort } from "@/lib/nook/clean-copy";
 
-export function formatCooldownShort(ms: number): string {
-  const mins = Math.max(1, Math.ceil(ms / 60_000));
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return h > 0 ? `${h}h${m > 0 ? `${m}m` : ""}` : `${m}m`;
-}
+export { formatCooldownShort };
 
 /**
  * Shared 30-second visibility-aware background ticker for Study feeding cooldowns
