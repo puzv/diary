@@ -1,5 +1,5 @@
 import type { NativeRigCore } from "./native-rig-core.ts";
-import type { LoadedNativeRigBundle, NativeRigBundleData } from "./native-rig-types.ts";
+import type { LoadedNativeRigBundle, NativeRigBundleData, NativeRigStageTransform } from "./native-rig-types.ts";
 import type { RigRenderStyle } from "./rive-manifest.ts";
 
 const rigDataPromiseCache = new Map<string, Promise<NativeRigBundleData>>();
@@ -129,51 +129,6 @@ void main() {
 }
 `;
 
-// Pass-2 shader for collage cats: dynamic warm-white die-cut paper sticker border + down-right craft shadow
-const COLLAGE_STICKER_FRAG_SRC = `#version 300 es
-precision highp float;
-uniform sampler2D u_scene;
-uniform vec2 u_texelSize;
-uniform float u_pxPerCss;
-in vec2 v_uv;
-out vec4 outColor;
-
-void main() {
-  vec4 cat = texture(u_scene, v_uv);
-  float borderR = 1.12 * u_pxPerCss;
-  float maxA = cat.a;
-
-  // 16-angle x 2-ring circular dilation for delicate thin die-cut paper edge (~1.1 CSS px)
-  for (int i = 0; i < 16; i++) {
-    float ang = float(i) * 0.3926990817;
-    vec2 dir = vec2(cos(ang), sin(ang)) * u_texelSize;
-    maxA = max(maxA, texture(u_scene, v_uv + dir * borderR).a);
-    maxA = max(maxA, texture(u_scene, v_uv + dir * (borderR * 0.52)).a);
-  }
-  float borderMask = smoothstep(0.14, 0.56, maxA);
-
-  // Subtle down-right craft paper shadow: look up-left (-X, +V) in FBO UV space
-  vec2 shCenter = v_uv + vec2(-0.85 * u_pxPerCss, 1.45 * u_pxPerCss) * u_texelSize;
-  float shR = borderR + 0.85 * u_pxPerCss;
-  float shAcc = texture(u_scene, shCenter).a;
-  for (int i = 0; i < 8; i++) {
-    float ang = float(i) * 0.7853981634;
-    vec2 dir = vec2(cos(ang), sin(ang)) * u_texelSize;
-    shAcc += texture(u_scene, shCenter + dir * shR).a;
-    shAcc += texture(u_scene, shCenter + dir * (shR * 0.55)).a;
-  }
-  float shMask = clamp(shAcc / 11.0, 0.0, 1.0);
-  vec4 shadow = vec4(0.16, 0.12, 0.08, 1.0) * (0.26 * shMask);
-
-  // Warm paper-white die-cut backing (#FBF7EF)
-  vec4 paper = vec4(0.984, 0.969, 0.937, 1.0) * borderMask;
-
-  // Premultiplied over compositing: cat OVER paper OVER shadow
-  vec4 under = paper + shadow * (1.0 - paper.a);
-  outColor = cat + under * (1.0 - cat.a);
-}
-`;
-
 // Pass-2 shader for pixel cats: exact integer 1px outer silhouette outline + crisp 2-row flat pixel shadow bar
 const PIXEL_OUTLINE_FRAG_SRC = `#version 300 es
 precision highp float;
@@ -258,7 +213,6 @@ class SharedRigWebGL2Renderer {
   private readonly gl: WebGL2RenderingContext;
   private readonly program: WebGLProgram;
   private readonly pixelInteriorProgram: WebGLProgram;
-  private readonly collagePostProgram: WebGLProgram;
   private readonly pixelPostProgram: WebGLProgram;
   private readonly vao: WebGLVertexArrayObject;
   private readonly postVao: WebGLVertexArrayObject;
@@ -272,8 +226,6 @@ class SharedRigWebGL2Renderer {
   private readonly texByUrl = new Map<string, WebGLTexture>();
   private contextLost = false;
 
-  private readonly uCollageTexelSize: WebGLUniformLocation | null;
-  private readonly uCollagePxPerCss: WebGLUniformLocation | null;
   private readonly uPixelSize: WebGLUniformLocation | null;
   private readonly uPixelOutlineRgb: WebGLUniformLocation | null;
   private readonly uPixelShadowBar: WebGLUniformLocation | null;
@@ -283,7 +235,6 @@ class SharedRigWebGL2Renderer {
     gl: WebGL2RenderingContext,
     program: WebGLProgram,
     pixelInteriorProgram: WebGLProgram,
-    collagePostProgram: WebGLProgram,
     pixelPostProgram: WebGLProgram,
     vao: WebGLVertexArrayObject,
     postVao: WebGLVertexArrayObject,
@@ -296,7 +247,6 @@ class SharedRigWebGL2Renderer {
     this.gl = gl;
     this.program = program;
     this.pixelInteriorProgram = pixelInteriorProgram;
-    this.collagePostProgram = collagePostProgram;
     this.pixelPostProgram = pixelPostProgram;
     this.vao = vao;
     this.postVao = postVao;
@@ -305,8 +255,6 @@ class SharedRigWebGL2Renderer {
     this.fbo = fbo;
     this.fboTex = fboTex;
 
-    this.uCollageTexelSize = gl.getUniformLocation(collagePostProgram, "u_texelSize");
-    this.uCollagePxPerCss = gl.getUniformLocation(collagePostProgram, "u_pxPerCss");
     this.uPixelSize = gl.getUniformLocation(pixelPostProgram, "u_size");
     this.uPixelOutlineRgb = gl.getUniformLocation(pixelPostProgram, "u_outlineRgb");
     this.uPixelShadowBar = gl.getUniformLocation(pixelPostProgram, "u_shadowBar");
@@ -336,9 +284,8 @@ class SharedRigWebGL2Renderer {
 
       const program = compileProgram(gl, VERT_SRC, FRAG_SRC);
       const pixelInteriorProgram = compileProgram(gl, VERT_SRC, PIXEL_INTERIOR_FRAG_SRC);
-      const collagePostProgram = compileProgram(gl, POST_VERT_SRC, COLLAGE_STICKER_FRAG_SRC);
       const pixelPostProgram = compileProgram(gl, POST_VERT_SRC, PIXEL_OUTLINE_FRAG_SRC);
-      if (!program || !pixelInteriorProgram || !collagePostProgram || !pixelPostProgram) return null;
+      if (!program || !pixelInteriorProgram || !pixelPostProgram) return null;
 
       const vao = gl.createVertexArray();
       const postVao = gl.createVertexArray();
@@ -365,18 +312,15 @@ class SharedRigWebGL2Renderer {
         const uAtlas = gl.getUniformLocation(prog, "u_atlas");
         if (uAtlas) gl.uniform1i(uAtlas, 0);
       }
-      for (const prog of [collagePostProgram, pixelPostProgram]) {
-        gl.useProgram(prog);
-        const uScene = gl.getUniformLocation(prog, "u_scene");
-        if (uScene) gl.uniform1i(uScene, 0);
-      }
+      gl.useProgram(pixelPostProgram);
+      const uScene = gl.getUniformLocation(pixelPostProgram, "u_scene");
+      if (uScene) gl.uniform1i(uScene, 0);
 
       return new SharedRigWebGL2Renderer(
         offscreen,
         gl,
         program,
         pixelInteriorProgram,
-        collagePostProgram,
         pixelPostProgram,
         vao,
         postVao,
@@ -445,7 +389,7 @@ class SharedRigWebGL2Renderer {
     renderStyle: RigRenderStyle,
     pixelated: boolean,
     outlineRgb: [number, number, number],
-    stageTransform: { tx: number; ty: number; scaleX: number; scaleY: number },
+    stageTransform: NativeRigStageTransform,
   ): boolean {
     if (!this.isAvailable()) return false;
     const targetW = targetCanvas.width;
@@ -467,14 +411,13 @@ class SharedRigWebGL2Renderer {
 
     const vpY = this.offscreen.height - targetH;
 
-    if (renderStyle === "collage" || renderStyle === "pixel") {
-      // Pass 1: Render assembled cat into offscreen FBO texture.
-      // For `pixel`, lock Pass 1 to the binder-matched 112x109 logical pixel grid (~47px tall cat),
-      // then let Pass 2 hard-edge texelFetch-upsample 6x onto the 672x656 HiDPI canvas so
-      // Chromium's `.standeeAnchor` GPU layer scaling NEVER blurs pixel edges!
-      const fboW = renderStyle === "pixel" ? 112 : targetW;
-      const fboH = renderStyle === "pixel" ? 109 : targetH;
-      this.ensureFbo(fboW, fboH, renderStyle === "pixel");
+    if (renderStyle === "pixel") {
+      // Pass 1: Render assembled cat into offscreen FBO locked to the binder-matched 112x109
+      // logical pixel grid (~47px tall cat), then let Pass 2 hard-edge texelFetch-upsample 6x
+      // onto the 672x656 HiDPI canvas so Chromium's `.standeeAnchor` GPU layer scaling NEVER blurs pixel edges!
+      const fboW = 112;
+      const fboH = 109;
+      this.ensureFbo(fboW, fboH, true);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
       gl.disable(gl.SCISSOR_TEST);
       gl.viewport(0, 0, fboW, fboH);
@@ -484,14 +427,8 @@ class SharedRigWebGL2Renderer {
       if (indexCount > 0 && vertexCount > 0) {
         gl.disable(gl.CULL_FACE);
         gl.disable(gl.DEPTH_TEST);
-        if (renderStyle === "pixel") {
-          gl.disable(gl.BLEND);
-          gl.useProgram(this.pixelInteriorProgram);
-        } else {
-          gl.enable(gl.BLEND);
-          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-          gl.useProgram(this.program);
-        }
+        gl.disable(gl.BLEND);
+        gl.useProgram(this.pixelInteriorProgram);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.bindVertexArray(this.vao);
@@ -503,7 +440,7 @@ class SharedRigWebGL2Renderer {
         gl.bindVertexArray(null);
       }
 
-      // Pass 2: Style post-process to default framebuffer top-left region at full HiDPI targetW x targetH
+      // Pass 2: Pixel outline + shadow post-process to default framebuffer at full HiDPI targetW x targetH
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, vpY, targetW, targetH);
       gl.enable(gl.SCISSOR_TEST);
@@ -512,24 +449,18 @@ class SharedRigWebGL2Renderer {
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.disable(gl.BLEND);
 
-      if (renderStyle === "collage") {
-        gl.useProgram(this.collagePostProgram);
-        if (this.uCollageTexelSize) gl.uniform2f(this.uCollageTexelSize, 1 / targetW, 1 / targetH);
-        if (this.uCollagePxPerCss) gl.uniform1f(this.uCollagePxPerCss, targetW / 168);
-      } else {
-        gl.useProgram(this.pixelPostProgram);
-        if (this.uPixelSize) gl.uniform2i(this.uPixelSize, fboW, fboH);
-        if (this.uPixelOutlineRgb) gl.uniform3f(this.uPixelOutlineRgb, outlineRgb[0], outlineRgb[1], outlineRgb[2]);
-        // Foot anchor in logical FBO coordinates (y=0 at bottom)
-        const pxPerCss = fboW / 168;
-        const centerX = (84 + stageTransform.tx) * pxPerCss;
-        const floorFromTop = (128 + stageTransform.ty) * pxPerCss;
-        const floorRowGl = fboH - 1 - floorFromTop - 0.5;
-        const absScale = Math.abs(stageTransform.scaleX);
-        const halfW1 = 22 * absScale * pxPerCss;
-        const halfW2 = 16 * absScale * pxPerCss;
-        if (this.uPixelShadowBar) gl.uniform4f(this.uPixelShadowBar, centerX, floorRowGl, halfW1, halfW2);
-      }
+      gl.useProgram(this.pixelPostProgram);
+      if (this.uPixelSize) gl.uniform2i(this.uPixelSize, fboW, fboH);
+      if (this.uPixelOutlineRgb) gl.uniform3f(this.uPixelOutlineRgb, outlineRgb[0], outlineRgb[1], outlineRgb[2]);
+      // Foot anchor in logical FBO coordinates (y=0 at bottom)
+      const pxPerCss = fboW / 168;
+      const centerX = (84 + stageTransform.tx) * pxPerCss;
+      const floorFromTop = (128 + stageTransform.ty) * pxPerCss;
+      const floorRowGl = fboH - 1 - floorFromTop - 0.5;
+      const absScale = Math.abs(stageTransform.scaleX);
+      const halfW1 = 22 * absScale * pxPerCss;
+      const halfW2 = 16 * absScale * pxPerCss;
+      if (this.uPixelShadowBar) gl.uniform4f(this.uPixelShadowBar, centerX, floorRowGl, halfW1, halfW2);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.fboTex);
       gl.bindVertexArray(this.postVao);
@@ -592,7 +523,7 @@ export function renderCanvas2DFallback(
   bundle: LoadedNativeRigBundle,
   core: NativeRigCore,
   pixelated: boolean,
-  stageTransform: { tx: number; ty: number; scaleX: number; scaleY: number },
+  stageTransform: NativeRigStageTransform,
 ): void {
   const ctx = targetCanvas.getContext("2d");
   if (!ctx) return;
@@ -606,12 +537,14 @@ export function renderCanvas2DFallback(
   const fitScale = Math.min(cw / abW, ch / abH);
   const offX = (cw - abW * fitScale) * 0.5;
   const offY = ch - abH * fitScale;
+  const hopOffsetPx = Math.max(0, stageTransform.hopOffsetPx ?? 0);
+
   const aw = bundle.data.atlas.width;
   const ah = bundle.data.atlas.height;
   const pivotX = abW * 0.5;
   const pivotY = 256;
   const stx = stageTransform.tx * 2;
-  const sty = stageTransform.ty * 2;
+  const sty = (stageTransform.ty - hopOffsetPx) * 2;
   const ssx = stageTransform.scaleX;
   const ssy = stageTransform.scaleY;
 

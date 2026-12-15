@@ -309,7 +309,7 @@ describe("cat pool boundaries, timeline links, entry formatting & WebGL sheet ma
       { id: "c1", templateCode: "journal_nuomi", name: "糯米", artStyle: "journal", rarity: "N", craft: "linen", hasWaxSeal: false, natureLabel: "", favoriteFood: "", solarTerm: "", copies: 1, affection: 0, createdAt: "" },
       { id: "c2", templateCode: "journal_mianmian", name: "绵绵", artStyle: "journal", rarity: "R", craft: "paper", hasWaxSeal: false, natureLabel: "", favoriteFood: "", solarTerm: "", copies: 1, affection: 0, createdAt: "" },
       { id: "c3", templateCode: "pixel_mantou", name: "馒头", artStyle: "pixel", rarity: "SR", craft: "silver", hasWaxSeal: false, natureLabel: "", favoriteFood: "", solarTerm: "", copies: 1, affection: 0, createdAt: "" },
-      { id: "c4", templateCode: "collage_zhituan", name: "纸团", artStyle: "collage", rarity: "SSR", craft: "holo", hasWaxSeal: false, natureLabel: "", favoriteFood: "", solarTerm: "", copies: 1, affection: 0, createdAt: "" },
+      { id: "c4", templateCode: "pixel_meiqiu", name: "煤球", artStyle: "pixel", rarity: "SSR", craft: "holo", hasWaxSeal: false, natureLabel: "", favoriteFood: "", solarTerm: "", copies: 1, affection: 0, createdAt: "" },
     ] as const;
 
     const studyIds = normalizeStudyCatIds(["c1", "c2", "c2", "c3", "c4"], null, owned, new Set(["c2"]));

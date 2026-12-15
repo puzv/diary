@@ -163,7 +163,6 @@ export type OwnedCompanionCat = {
 export const CAT_STYLE_META: Record<CatArtStyle, { label: string; glyph: string }> = {
   journal: { label: CAT_BINDER_COPY.styleLabels.journal, glyph: "✒️" },
   pixel: { label: CAT_BINDER_COPY.styleLabels.pixel, glyph: "👾" },
-  collage: { label: CAT_BINDER_COPY.styleLabels.collage, glyph: "✂️" },
 };
 
 export const CAT_CRAFT_LABELS: Record<CatCraft, string> = {
@@ -175,8 +174,7 @@ export const CAT_CRAFT_LABELS: Record<CatCraft, string> = {
 };
 
 /**
- * Series 01 collectible cat roster (10 templates across 3 art styles & 5 rarities:
- * 3 N + 2 R + 2 SR + 2 SSR + 1 UR). Both `weight` and `stampWeight` sum to 100.
+ * Series 01 collectible cat roster (7 templates across 2 art styles: journal & pixel).
  */
 export const CAT_CARD_POOL: readonly CatCardTemplate[] = [
   {
@@ -200,17 +198,6 @@ export const CAT_CARD_POOL: readonly CatCardTemplate[] = [
     weight: 15,
     stampWeight: 11,
     coat: { body: "#fbf6ec", ear: "#cbb08d", patch: "#efe2cc", tail: "#d5bc9b", eye: "#3d332a" },
-  },
-  {
-    templateCode: "collage_zhituan",
-    ...CAT_BINDER_COPY.templates.collage_zhituan,
-    artStyle: "collage",
-    rarity: "N",
-    craft: "linen",
-    craftLabel: CAT_BINDER_COPY.craftLabels.linen,
-    weight: 14,
-    stampWeight: 11,
-    coat: { body: "#f7f1e3", ear: "#8f7356", patch: "#c4ab89", tail: "#8f7356", eye: "#3b3026" },
   },
   {
     templateCode: "journal_nuomi",
@@ -267,29 +254,6 @@ export const CAT_CARD_POOL: readonly CatCardTemplate[] = [
     stampWeight: 7,
     coat: { body: "#2c2b33", ear: "#1c1b22", patch: "#434152", tail: "#24232c", eye: "#fbbf24" },
   },
-  {
-    templateCode: "collage_yunduo",
-    ...CAT_BINDER_COPY.templates.collage_yunduo,
-    artStyle: "collage",
-    rarity: "SSR",
-    craft: "holo",
-    craftLabel: CAT_BINDER_COPY.craftLabels.holo,
-    weight: 4,
-    stampWeight: 6,
-    coat: { body: "#fffcf5", ear: "#343230", patch: "#3b3836", tail: "#343230", eye: "#2a2725" },
-  },
-  {
-    templateCode: "collage_hupo",
-    ...CAT_BINDER_COPY.templates.collage_hupo,
-    artStyle: "collage",
-    rarity: "UR",
-    craft: "gold",
-    craftLabel: CAT_BINDER_COPY.craftLabels.gold,
-    weight: 3,
-    stampWeight: 5,
-    coat: { body: "#fffaf0", ear: "#d99b43", patch: "#f1c76e", tail: "#d99b43", eye: "#92400e", crown: true },
-    isCustomizable: true,
-  },
 ] as const;
 
 export const CAT_TEMPLATE_MAP: Readonly<Record<string, CatCardTemplate>> = Object.fromEntries(
@@ -304,14 +268,21 @@ export function getCatTemplate(templateCode: string | undefined): CatCardTemplat
 }
 
 /**
- * Deterministically maps an integer roll in `[0, 99]` to a Series 01 cat card template.
+ * Deterministically maps an integer roll in `[0, 99]` to a Series 01 cat card template,
+ * scaled proportionally against the active pool's total weight so roster size changes
+ * never skew tail rolls.
  */
 export function rollCatCardTemplate(payMode: "pack" | "stamps", roll0to99: number): CatCardTemplate {
   const clamped = Math.max(0, Math.min(99, Math.floor(Number.isFinite(roll0to99) ? roll0to99 : 0)));
+  const totalWeight = CAT_CARD_POOL.reduce(
+    (sum, tpl) => sum + (payMode === "stamps" ? tpl.stampWeight : tpl.weight),
+    0,
+  );
+  const target = (clamped * totalWeight) / 100;
   let acc = 0;
   for (const tpl of CAT_CARD_POOL) {
     acc += payMode === "stamps" ? tpl.stampWeight : tpl.weight;
-    if (clamped < acc) {
+    if (target < acc) {
       return tpl;
     }
   }
@@ -319,7 +290,7 @@ export function rollCatCardTemplate(payMode: "pack" | "stamps", roll0to99: numbe
 }
 
 function isValidArtStyle(val: unknown): val is CatArtStyle {
-  return val === "journal" || val === "pixel" || val === "collage";
+  return val === "journal" || val === "pixel";
 }
 
 function isValidCraft(val: unknown): val is CatCraft {

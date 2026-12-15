@@ -116,6 +116,15 @@ export type RigGazeBindingDef = {
   durationSec: number;
 };
 
+export type NativeRigStageTransform = {
+  tx: number;
+  ty: number;
+  scaleX: number;
+  scaleY: number;
+  /** Vertical hop height in CSS px (`>= 0`). Shifts the cat upward while keeping ground shadows pinned to the floor. */
+  hopOffsetPx?: number;
+};
+
 export type NativeRigBundleData = {
   version: 1;
   artboard: {

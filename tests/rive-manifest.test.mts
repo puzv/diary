@@ -16,7 +16,7 @@ import {
   serializeRiveConfigSnippet,
 } from "../lib/nook/rive-manifest.ts";
 
-test("isNativeRigSrc identifies compiled JSON rig bundles and all 10 Series 01 cats ship with native WebGL2 atlases", () => {
+test("isNativeRigSrc identifies compiled JSON rig bundles and all active Series 01 cats ship with native WebGL2 atlases", () => {
   assert.equal(isNativeRigSrc("/nook/rig/study-cat-rig.json"), true);
   assert.equal(isNativeRigSrc("/nook/rig/study-cat-rig.json?v=2"), true);
   assert.equal(isNativeRigSrc("/nook/rive/study-cat.riv"), false);
@@ -26,12 +26,10 @@ test("isNativeRigSrc identifies compiled JSON rig bundles and all 10 Series 01 c
     const cfg = resolveRiveCatConfig(tpl.templateCode, tpl.artStyle);
     assert.ok(cfg, `Missing rig config for ${tpl.templateCode}`);
     const expectedSrc =
-      tpl.artStyle === "collage"
-        ? "/nook/rig/collage-cat-rig.json"
-        : tpl.artStyle === "pixel"
-          ? "/nook/rig/pixel-cat-rig.json"
-          : "/nook/rig/study-cat-rig.json";
-    assert.equal(cfg.src, expectedSrc);
+      tpl.artStyle === "pixel"
+        ? "/nook/rig/pixel-cat-rig.json"
+        : "/nook/rig/study-cat-rig.json";
+    assert.equal(cfg.src, expectedSrc, `Unexpected rig src for ${tpl.templateCode}: ${cfg.src}`);
     assert.equal(cfg.renderStyle, tpl.artStyle);
     assert.equal(cfg.atlasUrl, `/nook/rig/atlases/${tpl.templateCode}.webp`);
     assert.equal(cfg.fallbackSleepToStatic, false);
@@ -41,7 +39,7 @@ test("isNativeRigSrc identifies compiled JSON rig bundles and all 10 Series 01 c
     }
     const absRig = path.resolve(process.cwd(), "public", cfg.src.replace(/^\//, ""));
     assert.ok(fs.existsSync(absRig), `Missing compiled rig JSON on disk: ${absRig}`);
-    const absAtlas = path.resolve(process.cwd(), "public", cfg.atlasUrl.replace(/^\//, ""));
+    const absAtlas = path.resolve(process.cwd(), "public", (cfg.atlasUrl ?? "").replace(/^\//, ""));
     assert.ok(fs.existsSync(absAtlas), `Missing compiled atlas on disk: ${absAtlas}`);
   }
 });

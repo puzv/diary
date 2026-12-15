@@ -4,7 +4,7 @@ import React from "react";
 
 import { PackTearCanvas } from "@/components/companion/pack-tear-canvas";
 import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
-import { STAMP_PACK_COST } from "@/lib/nook-catalog";
+import { CAT_CARD_POOL, STAMP_PACK_COST } from "@/lib/nook-catalog";
 import styles from "./nook-compendium.module.css";
 import { NookIcon, StepTrackBar, cleanCopy } from "./nook-moments";
 
@@ -69,7 +69,7 @@ export function NookCompendiumAltar({
         </div>
 
         <div className={styles.altarSeriesStrip} aria-label="伴读卡池辑数">
-          <span className={styles.altarSeriesActive}>第 01 辑 · 书房初遇（10 只）</span>
+          <span className={styles.altarSeriesActive}>第 01 辑 · 书房初遇（{CAT_CARD_POOL.length} 只）</span>
           <span className={styles.altarSeriesUpcoming}>第 02 辑 · 敬请期待</span>
         </div>
 

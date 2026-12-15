@@ -178,32 +178,34 @@ test("NativeRigCore delivers single pet trigger to BOTH Eyes and PetReaction sim
   assert.equal(core.getLayerStateIds().Eyes, "0:520");
 });
 
-test("All 3 shipped rig bundles (study, collage, pixel) preserve bind-pose identity, zero triangle inversions, and all 10 WebP atlases exist", () => {
+test("Shipped skeletal rig bundles (study, pixel) preserve bind-pose identity, zero triangle inversions, and all 7 WebP atlases exist", () => {
   const bundles = [
-    { file: "study-cat-rig.json", checkCollageOrder: false },
-    { file: "collage-cat-rig.json", checkCollageOrder: true },
-    { file: "pixel-cat-rig.json", checkCollageOrder: false },
+    { file: "study-cat-rig.json", earsBehindHead: false },
+    { file: "pixel-cat-rig.json", earsBehindHead: true },
   ];
 
-  for (const { file, checkCollageOrder } of bundles) {
+  for (const { file, earsBehindHead } of bundles) {
     const bundlePath = path.resolve(process.cwd(), "public/nook/rig", file);
     const bundle = JSON.parse(fs.readFileSync(bundlePath, "utf-8")) as NativeRigBundleData;
 
-    if (checkCollageOrder) {
-      const drawableNames = bundle.drawables.map((d) => d.name);
-      const earRIdx = drawableNames.indexOf("EarRImg");
-      const earLIdx = drawableNames.indexOf("EarLImg");
-      const headHappyIdx = drawableNames.indexOf("HeadHappyImg");
-      const headOpenIdx = drawableNames.indexOf("HeadOpenImg");
-      const neckAccIdx = drawableNames.indexOf("NeckAccessoryImg");
-      const headAccIdx = drawableNames.indexOf("HeadAccessoryImg");
-      assert.ok(
-        earRIdx >= 0 && earLIdx >= 0 && headOpenIdx >= 0 && headHappyIdx >= 0 && neckAccIdx >= 0 && headAccIdx >= 0,
-      );
-      assert.ok(earRIdx < headHappyIdx && earLIdx < headHappyIdx, "Both ears must draw behind head temple paper");
-      assert.ok(neckAccIdx > headOpenIdx, "Collar accessory must draw in front of lower chin/neck junction");
-      assert.ok(headAccIdx > neckAccIdx, "Head accessory must draw last over forehead bangs");
+    const drawableNames = bundle.drawables.map((d) => d.name);
+    const earRIdx = drawableNames.indexOf("EarRImg");
+    const earLIdx = drawableNames.indexOf("EarLImg");
+    const headHappyIdx = drawableNames.indexOf("HeadHappyImg");
+    const headOpenIdx = drawableNames.indexOf("HeadOpenImg");
+    const neckAccIdx = drawableNames.indexOf("NeckAccessoryImg");
+    const headAccIdx = drawableNames.indexOf("HeadAccessoryImg");
+    assert.ok(
+      earRIdx >= 0 && earLIdx >= 0 && headOpenIdx >= 0 && headHappyIdx >= 0 && neckAccIdx >= 0 && headAccIdx >= 0,
+    );
+    assert.ok(earRIdx < headHappyIdx, `${file}: far ear must draw behind head`);
+    if (earsBehindHead) {
+      assert.ok(earLIdx < headHappyIdx, `${file}: near ear must draw behind round head dome`);
+    } else {
+      assert.ok(earLIdx > headOpenIdx, `${file}: watercolor near ear draws over head to preserve Nuomi's feathered ear`);
     }
+    assert.ok(neckAccIdx > headOpenIdx, `${file}: collar accessory must draw in front of lower chin/neck junction`);
+    assert.ok(headAccIdx > neckAccIdx, `${file}: head accessory must draw last over forehead bangs`);
 
     const core = new NativeRigCore(bundle);
     core.evaluateRestPose();
@@ -256,19 +258,16 @@ test("All 3 shipped rig bundles (study, collage, pixel) preserve bind-pose ident
     }
   }
 
-  const allTenCats = [
+  const allActiveCats = [
     "journal_nuomi",
     "journal_mianmian",
     "journal_guihua",
-    "collage_zhituan",
-    "collage_yunduo",
-    "collage_hupo",
     "pixel_mantou",
     "pixel_youtiao",
     "pixel_zhishi",
     "pixel_meiqiu",
   ];
-  for (const code of allTenCats) {
+  for (const code of allActiveCats) {
     const atlasPath = path.resolve(process.cwd(), "public/nook/rig/atlases", `${code}.webp`);
     assert.ok(fs.existsSync(atlasPath), `Missing WebP atlas for ${code}`);
     assert.ok(fs.statSync(atlasPath).size > 4096, `Unexpectedly small WebP atlas for ${code}`);
@@ -365,4 +364,80 @@ test("NativeRigCore settleInitialPose fast-forwards directly into Sleep without 
   const states = core.getLayerStateIds();
   assert.equal(states.Posture, "0:512");
   assert.equal(states.PetReaction, "0:530");
+});
+
+test("V7 60fps rigs keep WalkGroundShadow floor-pinned during hops and lock pixel head/ear snap with zero shear", () => {
+  // 1. Floor-pinned ground shadow check on study-cat-rig.json
+  const studyCore = new NativeRigCore(BUNDLE_DATA);
+  studyCore.playLinearAnimation("Stand");
+  const verts0 = new Float32Array(studyCore.maxVertexCount * 5);
+  const inds0 = new Uint16Array(studyCore.maxIndexCount);
+  const vertsHop = new Float32Array(studyCore.maxVertexCount * 5);
+  const indsHop = new Uint16Array(studyCore.maxIndexCount);
+  studyCore.buildWebGL2Buffers(672, 656, verts0, inds0, { tx: 0, ty: 0, scaleX: 0.72, scaleY: 0.72, hopOffsetPx: 0 }, false, false);
+  studyCore.buildWebGL2Buffers(672, 656, vertsHop, indsHop, { tx: 0, ty: 0, scaleX: 0.72, scaleY: 0.72, hopOffsetPx: 14 }, false, false);
+  // Vertex 0..3 belong to WalkGroundShadow (drawable 0): its clip Y must remain identical on floor!
+  assert.ok(Math.abs(verts0[1] - vertsHop[1]) < 1e-5, "WalkGroundShadow must stay pinned on floor during hop");
+  // Subsequent cat mesh vertex must lift upward (+clipY) during hop!
+  assert.ok(vertsHop[4 * 5 + 1] > verts0[4 * 5 + 1] + 0.05, "Cat body mesh must lift upward during hop");
+
+  // 2. Rigid head-assembly pixel snap check on pixel-cat-rig.json:
+  // EarLImg & EarRImg must preserve exact Euclidean distance to HeadOpenImg center under pixelSnapHead=true!
+  const pixelPath = path.resolve(process.cwd(), "public/nook/rig/pixel-cat-rig.json");
+  const pixelBundle = JSON.parse(fs.readFileSync(pixelPath, "utf-8")) as NativeRigBundleData;
+  const pixelCore = new NativeRigCore(pixelBundle);
+
+  const getQuadCenterPx = (verts: Float32Array, startVert: number): [number, number] => {
+    let sx = 0;
+    let sy = 0;
+    for (let k = 0; k < 4; k++) {
+      sx += verts[(startVert + k) * 5] * 112 * 0.5;
+      sy += verts[(startVert + k) * 5 + 1] * 109 * 0.5;
+    }
+    return [sx * 0.25, sy * 0.25];
+  };
+
+  for (const [animName, tSec] of [
+    ["Walk", 0.15],
+    ["Walk", 0.45],
+    ["Play", 0.3],
+    ["PurrNuzzle", 0.4],
+  ] as const) {
+    pixelCore.playLinearAnimation(animName);
+    pixelCore.advance(tSec);
+
+    const vUnsnap = new Float32Array(pixelCore.maxVertexCount * 5);
+    const iUnsnap = new Uint16Array(pixelCore.maxIndexCount);
+    const vSnap = new Float32Array(pixelCore.maxVertexCount * 5);
+    const iSnap = new Uint16Array(pixelCore.maxIndexCount);
+    pixelCore.buildWebGL2Buffers(112, 109, vUnsnap, iUnsnap, { tx: 0, ty: 0, scaleX: 0.74, scaleY: 0.74 }, true, false);
+    pixelCore.buildWebGL2Buffers(112, 109, vSnap, iSnap, { tx: 0, ty: 0, scaleX: 0.74, scaleY: 0.74 }, true, true);
+
+    // Find vertex offsets of EarRImg, EarLImg, HeadOpenImg among visible drawables
+    const visible = pixelCore.evaluateDrawablesArtboard(false).filter((d) => d.name !== "WalkGroundShadow");
+    const offsets = new Map<string, number>();
+    let cursor = 0;
+    for (const d of visible) {
+      offsets.set(d.name, cursor);
+      cursor += d.points.length / 2;
+    }
+    const headOff = offsets.get("HeadOpenImg");
+    const earLOff = offsets.get("EarLImg");
+    const earROff = offsets.get("EarRImg");
+    assert.ok(headOff !== undefined && earLOff !== undefined && earROff !== undefined);
+
+    const [hx0, hy0] = getQuadCenterPx(vUnsnap, headOff);
+    const [lx0, ly0] = getQuadCenterPx(vUnsnap, earLOff);
+    const [rx0, ry0] = getQuadCenterPx(vUnsnap, earROff);
+    const [hx1, hy1] = getQuadCenterPx(vSnap, headOff);
+    const [lx1, ly1] = getQuadCenterPx(vSnap, earLOff);
+    const [rx1, ry1] = getQuadCenterPx(vSnap, earROff);
+
+    const distL0 = Math.hypot(lx0 - hx0, ly0 - hy0);
+    const distL1 = Math.hypot(lx1 - hx1, ly1 - hy1);
+    const distR0 = Math.hypot(rx0 - hx0, ry0 - hy0);
+    const distR1 = Math.hypot(rx1 - hx1, ry1 - hy1);
+    assert.ok(Math.abs(distL1 - distL0) < 1e-4, `${animName}: EarL sheared relative to HeadOpen under pixelSnapHead`);
+    assert.ok(Math.abs(distR1 - distR0) < 1e-4, `${animName}: EarR sheared relative to HeadOpen under pixelSnapHead`);
+  }
 });
