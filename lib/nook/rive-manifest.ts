@@ -50,7 +50,7 @@ export type RiveInputMap = {
 
 /**
  * Optional Rive ViewModel / Data Binding property names for sharing one `.riv` skeleton
- * across all 10 collectible cat coats.
+ * across all collectible cat coats.
  */
 export type RiveCoatBindingMap = {
   bodyColor?: string;
@@ -62,14 +62,14 @@ export type RiveCoatBindingMap = {
   hasStripes?: string;
 };
 
-export type RigRenderStyle = "journal" | "collage" | "pixel";
+export type RigRenderStyle = "journal" | "pixel";
 
 export type RiveCatConfig = {
   /** Public URL to the compiled rig JSON (`"/nook/rig/study-cat-rig.json"`) or `.riv` file. */
   src: string;
   /** Optional per-cat lossless WebP atlas override sharing the base rig JSON topology. */
   atlasUrl?: string;
-  /** Style-specific WebGL2 render pipeline: soft watercolor (`journal`), die-cut paper sticker (`collage`), or crisp logical-grid pixel art with 1px outer outline (`pixel`). */
+  /** Style-specific WebGL2 render pipeline: soft watercolor (`journal`) or crisp logical-grid pixel art with 1px outer outline (`pixel`). */
   renderStyle?: RigRenderStyle;
   /** Hex outer silhouette outline color for `renderStyle: "pixel"` (default `"#2B201A"`). */
   outlineColor?: string;
@@ -104,7 +104,7 @@ export type RiveCatConfig = {
 export type RiveCatManifest = {
   /** Optional global fallback `.riv` shared across all cats unless overridden below. */
   defaultCat: RiveCatConfig | null;
-  /** Optional per-art-style overrides (`journal` / `collage` / `pixel`). */
+  /** Optional per-art-style overrides (`journal` / `pixel`). */
   byStyle: Partial<Record<CatArtStyle, RiveCatConfig>>;
   /** Optional per-cat template overrides (highest priority, e.g. `journal_nuomi`). */
   byTemplate: Partial<Record<string, RiveCatConfig>>;
@@ -124,16 +124,7 @@ const SHARED_STUDY_RIG_BASE = {
   scale: 0.72,
   defaultFacing: 1 as const,
   fallbackSleepToStatic: false,
-};
-
-const SHARED_COLLAGE_RIG_BASE = {
-  src: "/nook/rig/collage-cat-rig.json",
-  artboard: "StudyCat",
-  stateMachine: "StudyCatSM",
-  scale: 0.72,
-  defaultFacing: 1 as const,
-  fallbackSleepToStatic: false,
-  renderStyle: "collage" as const,
+  renderStyle: "journal" as const,
 };
 
 const SHARED_PIXEL_RIG_BASE = {
@@ -150,11 +141,9 @@ const SHARED_PIXEL_RIG_BASE = {
 /**
  * Active Study Nook cat rig manifest.
  *
- * All 10 Series 01 collectible cats run on our zero-splash 60fps native WebGL2 rig engine
- * with style-authentic pipelines:
- * - `journal` (3 cats): soft storybook watercolor (`study-cat-rig.json`)
- * - `collage` (3 cats): cute cozy `1.16:1` torn-paper rig (`collage-cat-rig.json`, ears behind head) + delicate ~1.1px white die-cut sticker border & craft shadow
- * - `pixel` (4 cats): round-head `1.12:1` pixel rig (`pixel-cat-rig.json`) + binder-matched `112×109` logical FBO hard-edge `6×` supersampled onto `672×656`
+ * All collectible Series 01 cats run at silky 60fps across two craft-faithful rigs:
+ * - `journal` (`study-cat-rig.json`): warm hand-painted watercolor/gouache storybook skeletal rig
+ * - `pixel` (`pixel-cat-rig.json`): 60fps skeletal pixel rig rendered to 112x109 NEAREST FBO + 6x hard-edge Pass-2 1px outline
  */
 export const STUDY_RIVE_CAT_MANIFEST: RiveCatManifest = {
   defaultCat: null,
@@ -162,30 +151,15 @@ export const STUDY_RIVE_CAT_MANIFEST: RiveCatManifest = {
   byTemplate: {
     journal_nuomi: {
       ...SHARED_STUDY_RIG_BASE,
-      renderStyle: "journal",
       atlasUrl: "/nook/rig/atlases/journal_nuomi.webp",
     },
     journal_mianmian: {
       ...SHARED_STUDY_RIG_BASE,
-      renderStyle: "journal",
       atlasUrl: "/nook/rig/atlases/journal_mianmian.webp",
     },
     journal_guihua: {
       ...SHARED_STUDY_RIG_BASE,
-      renderStyle: "journal",
       atlasUrl: "/nook/rig/atlases/journal_guihua.webp",
-    },
-    collage_zhituan: {
-      ...SHARED_COLLAGE_RIG_BASE,
-      atlasUrl: "/nook/rig/atlases/collage_zhituan.webp",
-    },
-    collage_yunduo: {
-      ...SHARED_COLLAGE_RIG_BASE,
-      atlasUrl: "/nook/rig/atlases/collage_yunduo.webp",
-    },
-    collage_hupo: {
-      ...SHARED_COLLAGE_RIG_BASE,
-      atlasUrl: "/nook/rig/atlases/collage_hupo.webp",
     },
     pixel_mantou: {
       ...SHARED_PIXEL_RIG_BASE,
@@ -205,7 +179,7 @@ export const STUDY_RIVE_CAT_MANIFEST: RiveCatManifest = {
     pixel_meiqiu: {
       ...SHARED_PIXEL_RIG_BASE,
       atlasUrl: "/nook/rig/atlases/pixel_meiqiu.webp",
-      outlineColor: "#111017",
+      outlineColor: "#14131A",
     },
   },
 };

@@ -26,6 +26,73 @@ ITEMS_DIR = REPO / "public" / "nook" / "items"
 PREVIEW_V4_OUT = BRAIN_DIR / "prototype_v4_hachimi_preview.png"
 
 
+def _rasterize_mesh_into_canvas(
+    canvas: np.ndarray,
+    atlas_f: np.ndarray,
+    pts_stage: np.ndarray,
+    uvs: np.ndarray,
+    tris: list[tuple[int, int, int]],
+    op: float,
+    pixelated: bool,
+) -> None:
+    out_h, out_w = canvas.shape[:2]
+    ah, aw = atlas_f.shape[:2]
+    for ia, ib, ic in tris:
+        p0, p1, p2 = pts_stage[ia], pts_stage[ib], pts_stage[ic]
+        area = 0.5 * ((p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]))
+        if abs(area) < 1e-6:
+            continue
+        x0 = max(0, int(math.floor(min(p0[0], p1[0], p2[0]))))
+        x1 = min(out_w - 1, int(math.ceil(max(p0[0], p1[0], p2[0]))))
+        y0 = max(0, int(math.floor(min(p0[1], p1[1], p2[1]))))
+        y1 = min(out_h - 1, int(math.ceil(max(p0[1], p1[1], p2[1]))))
+        if x1 < x0 or y1 < y0:
+            continue
+        ys, xs = np.mgrid[y0 : y1 + 1, x0 : x1 + 1]
+        px, py = xs + 0.5, ys + 0.5
+        inv2a = 1.0 / (2.0 * area)
+        w0 = ((p1[0] - px) * (p2[1] - py) - (p1[1] - py) * (p2[0] - px)) * inv2a
+        w1 = ((p2[0] - px) * (p0[1] - py) - (p2[1] - py) * (p0[0] - px)) * inv2a
+        w2 = 1.0 - w0 - w1
+        inside = (w0 >= -1e-4) & (w1 >= -1e-4) & (w2 >= -1e-4)
+        if not np.any(inside):
+            continue
+
+        uu = (w0[inside] * uvs[ia, 0] + w1[inside] * uvs[ib, 0] + w2[inside] * uvs[ic, 0]) * aw - 0.5
+        vv = (w0[inside] * uvs[ia, 1] + w1[inside] * uvs[ib, 1] + w2[inside] * uvs[ic, 1]) * ah - 0.5
+        sy_i, sx_i = ys[inside], xs[inside]
+
+        if pixelated:
+            ix = np.clip(np.round(uu).astype(np.int32), 0, aw - 1)
+            iy = np.clip(np.round(vv).astype(np.int32), 0, ah - 1)
+            samp = atlas_f[iy, ix]
+            keep = (samp[:, 3] / 255.0) * op >= 0.5
+            if np.any(keep):
+                canvas[sy_i[keep], sx_i[keep], :3] = samp[keep, :3]
+                canvas[sy_i[keep], sx_i[keep], 3] = 1.0
+        else:
+            ix = np.clip(np.floor(uu).astype(np.int32), 0, aw - 2)
+            iy = np.clip(np.floor(vv).astype(np.int32), 0, ah - 2)
+            fx = np.clip(uu - ix, 0.0, 1.0)[:, None]
+            fy = np.clip(vv - iy, 0.0, 1.0)[:, None]
+            c00, c10 = atlas_f[iy, ix], atlas_f[iy, ix + 1]
+            c01, c11 = atlas_f[iy + 1, ix], atlas_f[iy + 1, ix + 1]
+            p00 = np.concatenate([c00[:, :3] * (c00[:, 3:4] / 255.0), c00[:, 3:4]], axis=1)
+            p10 = np.concatenate([c10[:, :3] * (c10[:, 3:4] / 255.0), c10[:, 3:4]], axis=1)
+            p01 = np.concatenate([c01[:, :3] * (c01[:, 3:4] / 255.0), c01[:, 3:4]], axis=1)
+            p11 = np.concatenate([c11[:, :3] * (c11[:, 3:4] / 255.0), c11[:, 3:4]], axis=1)
+            pm_s = (p00 * (1.0 - fx) + p10 * fx) * (1.0 - fy) + (p01 * (1.0 - fx) + p11 * fx) * fy
+            sa_raw = np.maximum(pm_s[:, 3:4] / 255.0, 1e-6)
+            samp = np.concatenate([pm_s[:, :3] / sa_raw, pm_s[:, 3:4]], axis=1)
+            sa = (samp[:, 3] / 255.0) * op
+            dst = canvas[sy_i, sx_i]
+            out_a = sa + dst[:, 3] * (1.0 - sa)
+            safe_a = np.maximum(out_a, 1e-6)
+            out_rgb = (samp[:, :3] * sa[:, None] + dst[:, :3] * (dst[:, 3] * (1.0 - sa))[:, None]) / safe_a[:, None]
+            canvas[sy_i, sx_i, :3] = out_rgb
+            canvas[sy_i, sx_i, 3] = out_a
+
+
 def rasterize_rig_exact(
     rig_data: dict,
     atlas_arr: np.ndarray,
@@ -38,7 +105,17 @@ def rasterize_rig_exact(
     pet_frame: float | None = None,
     happy: bool = False,
     flip_x: float = 1.0,
+    look_x: float = 0.0,
+    look_y: float = 0.0,
 ) -> np.ndarray:
+    atlas_f = atlas_arr.astype(np.float32)
+    art_w = float(rig_data["artboard"]["width"])
+    art_h = float(rig_data["artboard"]["height"])
+    pivot_x, pivot_y = 168.0, 256.0
+    sx_canvas = out_w / art_w
+    sy_canvas = out_h / art_h
+    canvas = np.zeros((out_h, out_w, 4), dtype=np.float32)
+
     anims = {a["name"]: a for a in rig_data["animations"]}
     overrides: dict[tuple[str, str], float] = {}
     for tr in anims[anim_name]["tracks"]:
@@ -73,17 +150,28 @@ def rasterize_rig_exact(
 
     op_defs = rig_data["opacityDefaults"]
     bind_inv = rig_data["bindWorldInv"]
-    ah, aw = atlas_arr.shape[:2]
-    atlas_f = atlas_arr.astype(np.float32)
-
-    art_w = float(rig_data["artboard"]["width"])
-    art_h = float(rig_data["artboard"]["height"])
-    pivot_x, pivot_y = 168.0, 256.0
-    sx_canvas = out_w / art_w
-    sy_canvas = out_h / art_h
-
-    canvas = np.zeros((out_h, out_w, 4), dtype=np.float32)
     pixelated = style == "pixel"
+
+    head_snap_delta: np.ndarray | None = None
+    if pixelated and "0:200" in world:
+        raw_h = world["0:200"]
+        det = float(raw_h[0, 0] * raw_h[1, 1] - raw_h[0, 1] * raw_h[1, 0])
+        if abs(det) > 1e-6:
+            rot = math.atan2(raw_h[1, 0], raw_h[0, 0])
+            abs_rot = abs(rot)
+            snapped_rot = 0.0 if abs_rot < 0.09 else math.copysign(abs_rot - 0.09, rot)
+            sx_l = math.hypot(raw_h[0, 0], raw_h[1, 0]) or 1.0
+            sy_l = math.hypot(raw_h[0, 1], raw_h[1, 1]) or 1.0
+            cr, sr = math.cos(snapped_rot), math.sin(snapped_rot)
+            snap_h = np.array(
+                [
+                    [cr * sx_l, -sr * sy_l, round(raw_h[0, 2] * 0.5) * 2.0],
+                    [sr * sx_l, cr * sy_l, round(raw_h[1, 2] * 0.5) * 2.0],
+                    [0.0, 0.0, 1.0],
+                ],
+                dtype=np.float64,
+            )
+            head_snap_delta = snap_h @ np.linalg.inv(raw_h)
 
     for d in rig_data["drawables"]:
         if d["assetId"] == "__shadow_0:250" and style in ("pixel", "collage"):
@@ -121,17 +209,15 @@ def rasterize_rig_exact(
             tris = [(inds[k], inds[k + 1], inds[k + 2]) for k in range(0, len(inds), 3)]
         else:
             pm = world[d["parentNodeId"]].copy()
-            if pixelated and d["name"] in ("HeadOpenImg", "HeadHappyImg", "NeckAccessoryImg"):
-                rot = math.atan2(pm[1, 0], pm[0, 0])
-                abs_rot = abs(rot)
-                snapped_rot = 0.0 if abs_rot < 0.09 else math.copysign(abs_rot - 0.09, rot)
-                sx_l = math.hypot(pm[0, 0], pm[1, 0]) or 1.0
-                sy_l = math.hypot(pm[0, 1], pm[1, 1]) or 1.0
-                cr, sr = math.cos(snapped_rot), math.sin(snapped_rot)
-                pm[0, 0], pm[1, 0] = cr * sx_l, sr * sx_l
-                pm[0, 1], pm[1, 1] = -sr * sy_l, cr * sy_l
-                pm[0, 2] = round(pm[0, 2] * 0.5) * 2.0
-                pm[1, 2] = round(pm[1, 2] * 0.5) * 2.0
+            if head_snap_delta is not None and d["name"] in (
+                "HeadOpenImg",
+                "HeadHappyImg",
+                "EarLImg",
+                "EarRImg",
+                "NeckAccessoryImg",
+                "HeadAccessoryImg",
+            ):
+                pm = head_snap_delta @ pm
 
             lm = np.array(
                 [[d["scaleX"], 0.0, d["localX"]], [0.0, d["scaleY"], d["localY"]], [0.0, 0.0, 1.0]],
@@ -148,61 +234,7 @@ def rasterize_rig_exact(
         pts_stage = np.empty_like(pts)
         pts_stage[:, 0] = ((pts[:, 0] - pivot_x) * stage_scale * flip_x + pivot_x) * sx_canvas
         pts_stage[:, 1] = ((pts[:, 1] - pivot_y) * stage_scale + pivot_y) * sy_canvas
-
-        for ia, ib, ic in tris:
-            p0, p1, p2 = pts_stage[ia], pts_stage[ib], pts_stage[ic]
-            area = 0.5 * ((p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]))
-            if abs(area) < 1e-6:
-                continue
-            x0 = max(0, int(math.floor(min(p0[0], p1[0], p2[0]))))
-            x1 = min(out_w - 1, int(math.ceil(max(p0[0], p1[0], p2[0]))))
-            y0 = max(0, int(math.floor(min(p0[1], p1[1], p2[1]))))
-            y1 = min(out_h - 1, int(math.ceil(max(p0[1], p1[1], p2[1]))))
-            if x1 < x0 or y1 < y0:
-                continue
-            ys, xs = np.mgrid[y0 : y1 + 1, x0 : x1 + 1]
-            px, py = xs + 0.5, ys + 0.5
-            inv2a = 1.0 / (2.0 * area)
-            w0 = ((p1[0] - px) * (p2[1] - py) - (p1[1] - py) * (p2[0] - px)) * inv2a
-            w1 = ((p2[0] - px) * (p0[1] - py) - (p2[1] - py) * (p0[0] - px)) * inv2a
-            w2 = 1.0 - w0 - w1
-            inside = (w0 >= -1e-4) & (w1 >= -1e-4) & (w2 >= -1e-4)
-            if not np.any(inside):
-                continue
-
-            uu = (w0[inside] * uvs[ia, 0] + w1[inside] * uvs[ib, 0] + w2[inside] * uvs[ic, 0]) * aw - 0.5
-            vv = (w0[inside] * uvs[ia, 1] + w1[inside] * uvs[ib, 1] + w2[inside] * uvs[ic, 1]) * ah - 0.5
-            sy_i, sx_i = ys[inside], xs[inside]
-
-            if pixelated:
-                ix = np.clip(np.round(uu).astype(np.int32), 0, aw - 1)
-                iy = np.clip(np.round(vv).astype(np.int32), 0, ah - 1)
-                samp = atlas_f[iy, ix]
-                keep = (samp[:, 3] / 255.0) * op >= 0.5
-                if np.any(keep):
-                    canvas[sy_i[keep], sx_i[keep], :3] = samp[keep, :3]
-                    canvas[sy_i[keep], sx_i[keep], 3] = 1.0
-            else:
-                ix = np.clip(np.floor(uu).astype(np.int32), 0, aw - 2)
-                iy = np.clip(np.floor(vv).astype(np.int32), 0, ah - 2)
-                fx = np.clip(uu - ix, 0.0, 1.0)[:, None]
-                fy = np.clip(vv - iy, 0.0, 1.0)[:, None]
-                c00, c10 = atlas_f[iy, ix], atlas_f[iy, ix + 1]
-                c01, c11 = atlas_f[iy + 1, ix], atlas_f[iy + 1, ix + 1]
-                p00 = np.concatenate([c00[:, :3] * (c00[:, 3:4] / 255.0), c00[:, 3:4]], axis=1)
-                p10 = np.concatenate([c10[:, :3] * (c10[:, 3:4] / 255.0), c10[:, 3:4]], axis=1)
-                p01 = np.concatenate([c01[:, :3] * (c01[:, 3:4] / 255.0), c01[:, 3:4]], axis=1)
-                p11 = np.concatenate([c11[:, :3] * (c11[:, 3:4] / 255.0), c11[:, 3:4]], axis=1)
-                pm_s = (p00 * (1.0 - fx) + p10 * fx) * (1.0 - fy) + (p01 * (1.0 - fx) + p11 * fx) * fy
-                sa_raw = np.maximum(pm_s[:, 3:4] / 255.0, 1e-6)
-                samp = np.concatenate([pm_s[:, :3] / sa_raw, pm_s[:, 3:4]], axis=1)
-                sa = (samp[:, 3] / 255.0) * op
-                dst = canvas[sy_i, sx_i]
-                out_a = sa + dst[:, 3] * (1.0 - sa)
-                safe_a = np.maximum(out_a, 1e-6)
-                out_rgb = (samp[:, :3] * sa[:, None] + dst[:, :3] * (dst[:, 3] * (1.0 - sa))[:, None]) / safe_a[:, None]
-                canvas[sy_i, sx_i, :3] = out_rgb
-                canvas[sy_i, sx_i, 3] = out_a
+        _rasterize_mesh_into_canvas(canvas, atlas_f, pts_stage, uvs, tris, op, pixelated)
 
     return canvas
 
@@ -210,8 +242,8 @@ def rasterize_rig_exact(
 def collage_postpass_thin(pass1: np.ndarray, px_per_css: float) -> Image.Image:
     h, w = pass1.shape[:2]
     a = pass1[..., 3]
-    r_px = 1.12 * px_per_css
-    dist_out = ndimage.distance_transform_edt(a < 0.45)
+    r_px = 0.90 * px_per_css
+    dist_out = ndimage.distance_transform_edt(a < 0.50)
     sticker_a = np.clip((r_px + 0.45 - dist_out) / 0.95, 0.0, 1.0)
     sticker_a = np.maximum(a, sticker_a)
 
@@ -219,11 +251,11 @@ def collage_postpass_thin(pass1: np.ndarray, px_per_css: float) -> Image.Image:
     fg_rgb = pass1[..., :3] * a[..., None] + paper[None, None, :] * (1.0 - a[..., None])
     fg_a = sticker_a
 
-    dx = max(1, int(round(0.85 * px_per_css)))
-    dy = max(1, int(round(1.45 * px_per_css)))
+    dx = max(1, int(round(0.75 * px_per_css)))
+    dy = max(1, int(round(1.30 * px_per_css)))
     shifted = np.zeros_like(sticker_a)
     shifted[dy:, dx:] = sticker_a[: h - dy, : w - dx]
-    shadow_a = ndimage.gaussian_filter(shifted, sigma=0.75 * px_per_css) * 0.26
+    shadow_a = ndimage.gaussian_filter(shifted, sigma=0.65 * px_per_css) * 0.24
     shadow_rgb = np.array([40.0, 30.0, 20.0], dtype=np.float32)
 
     out_a = fg_a + shadow_a * (1.0 - fg_a)
@@ -399,7 +431,7 @@ def main() -> None:
     rows = [
         ("pixel_mantou\n(Round 1.12:1\n6x Supersampled)", pix_rig, mantou_atl, "pixel", 0.74, (43, 32, 26)),
         ("pixel_meiqiu\n(Round 1.12:1\nBinder Benchmark)", pix_rig, meiqiu_atl, "pixel", 0.74, (17, 16, 23)),
-        ("collage_zhituan\n(Round 1.12:1\n4x HiDPI Thin Edge)", col_rig, zhituan_atl, "collage", 0.72, (43, 32, 26)),
+        ("collage_zhituan\n(V10 60fps Skeletal\n4x HiDPI Thin Edge)", col_rig, zhituan_atl, "collage", 0.72, (43, 32, 26)),
     ]
     poses = [
         ("Walk", 18.0, None, False, True, False),

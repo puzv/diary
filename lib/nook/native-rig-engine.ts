@@ -1,5 +1,5 @@
 import { NativeRigCore } from "./native-rig-core.ts";
-import type { LoadedNativeRigBundle } from "./native-rig-types.ts";
+import type { LoadedNativeRigBundle, NativeRigStageTransform } from "./native-rig-types.ts";
 import {
   getSharedWebGL2Renderer,
   parseHexRgb01,
@@ -13,6 +13,7 @@ export type {
   EvaluatedDrawableMesh,
   LoadedNativeRigBundle,
   NativeRigBundleData,
+  NativeRigStageTransform,
   RigAnimationDef,
   RigDrawableDef,
   RigGazeBindingDef,
@@ -71,7 +72,7 @@ export class NativeRigPlayer {
   private renderStyle: RigRenderStyle;
   private pixelated: boolean;
   private outlineRgb: [number, number, number];
-  private stageTransform = { tx: 0, ty: 0, scaleX: 1, scaleY: 1 };
+  private stageTransform: NativeRigStageTransform = { tx: 0, ty: 0, scaleX: 1, scaleY: 1, hopOffsetPx: 0 };
   private disposed = false;
 
   constructor(
@@ -89,12 +90,13 @@ export class NativeRigPlayer {
     this.indexBuf = new Uint16Array(this.core.maxIndexCount);
   }
 
-  /** Apply scale/flip/offset directly in WebGL2 projection around `(168, 256)` 鈥?zero CSS downscale blur! */
-  setStageTransform(tx: number, ty: number, scaleX: number, scaleY: number): void {
+  /** Apply scale/flip/offset directly in WebGL2 projection around `(168, 256)` — zero CSS downscale blur! */
+  setStageTransform(tx: number, ty: number, scaleX: number, scaleY: number, hopOffsetPx = 0): void {
     this.stageTransform.tx = tx;
     this.stageTransform.ty = ty;
     this.stageTransform.scaleX = scaleX;
     this.stageTransform.scaleY = scaleY;
+    this.stageTransform.hopOffsetPx = Math.max(0, hopOffsetPx);
   }
 
   /** Hot-swap the cat's WebP atlas & style options without resetting state machine progress. */
@@ -102,6 +104,8 @@ export class NativeRigPlayer {
     bundle: LoadedNativeRigBundle,
     options?: { renderStyle?: RigRenderStyle; pixelated?: boolean; outlineColor?: string },
   ): void {
+    // Only hot-swap atlases that share the exact same rig topology (cross-rig switches remount NativeRigPlayer).
+    if (bundle.data !== this.core.data) return;
     this.bundle = bundle;
     this.pixelated = Boolean(options?.pixelated);
     this.renderStyle = options?.renderStyle ?? (this.pixelated ? "pixel" : "journal");
@@ -142,10 +146,10 @@ export class NativeRigPlayer {
     if (this.disposed) return;
     const renderer = getSharedWebGL2Renderer();
     if (renderer) {
-      const skipShadow = this.renderStyle === "collage" || this.renderStyle === "pixel";
-      const pixelSnapHead = this.renderStyle === "pixel";
-      const bufW = this.renderStyle === "pixel" ? 112 : this.canvas.width;
-      const bufH = this.renderStyle === "pixel" ? 109 : this.canvas.height;
+      const isPixelFbo = this.renderStyle === "pixel";
+      const skipShadow = isPixelFbo;
+      const bufW = isPixelFbo ? 112 : this.canvas.width;
+      const bufH = isPixelFbo ? 109 : this.canvas.height;
       const { vertexCount, indexCount } = this.core.buildWebGL2Buffers(
         bufW,
         bufH,
@@ -153,7 +157,7 @@ export class NativeRigPlayer {
         this.indexBuf,
         this.stageTransform,
         skipShadow,
-        pixelSnapHead,
+        isPixelFbo,
       );
       if (
         renderer.render(

@@ -14,7 +14,7 @@ import {
 import styles from "./nook-compendium.module.css";
 import { NookIcon, cleanCopy } from "./nook-moments";
 
-export type BinderFilterKey = "all" | "owned" | "promotable" | "journal" | "pixel" | "collage";
+export type BinderFilterKey = "all" | "owned" | "promotable" | "journal" | "pixel";
 
 const FILTER_OPTIONS: ReadonlyArray<{ id: BinderFilterKey; label: string }> = [
   { id: "all", label: "全部" },
@@ -22,7 +22,6 @@ const FILTER_OPTIONS: ReadonlyArray<{ id: BinderFilterKey; label: string }> = [
   { id: "promotable", label: "可装裱" },
   { id: "journal", label: "手账淡彩" },
   { id: "pixel", label: "复古像素" },
-  { id: "collage", label: "手作剪纸" },
 ];
 
 export type NookCompendiumBinderProps = {

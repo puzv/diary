@@ -165,15 +165,18 @@ export function StudyRiveCat({
     const sx = clamp(1 + f.squash * 0.18, 0.9, 1.14) * scale * flipX;
     const sy = clamp(1 - f.squash * 0.16, 0.88, 1.12) * scale;
     const tx = cfg.offsetX ?? 0;
-    const ty = (cfg.offsetY ?? 0) - Math.max(0, f.hopZ);
+    const baseTy = cfg.offsetY ?? 0;
+    const hopOffset = Math.max(0, f.hopZ);
+    const ty = baseTy - hopOffset;
 
     const controller = controllerRef.current;
     if (controller?.kind === "native" && controller.nativePlayer) {
-      // Apply scale/flip/offset directly in WebGL2 projection -> zero Chromium CSS scale(0.72) layer blur!
+      // Apply scale/flip/offset directly in WebGL2 projection -> zero Chromium CSS scale(0.72) layer blur,
+      // and keep ground shadows pinned to the floor while the cat body lifts by `hopOffset`!
       if (motionStageRef.current) {
         motionStageRef.current.style.transform = "none";
       }
-      controller.nativePlayer.setStageTransform(tx, ty, sx, sy);
+      controller.nativePlayer.setStageTransform(tx, baseTy, sx, sy, hopOffset);
     } else if (motionStageRef.current) {
       motionStageRef.current.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
     }
@@ -246,12 +249,12 @@ export function StudyRiveCat({
       );
       const resolvedStyle =
         config.renderStyle ??
-        (usePixelFilter ? "pixel" : templateCode.startsWith("collage_") ? "collage" : "journal");
+        (usePixelFilter ? "pixel" : "journal");
 
       // Full 4x HiDPI backing store (`672x656`) for ALL native rig styles:
       // - `pixel`: Pass 1 renders 112x109 logical pixels, Pass 2 upsamples 6x hard-edge into 672x656
       //   so `.standeeAnchor` GPU layer `scale(~1.8)` in `/hachimi` NEVER blurs pixel blocks!
-      // - `collage` & `journal`: retina-crisp torn paper fibers and watercolor under room camera zoom.
+      // - `journal`: retina-crisp watercolor under room camera zoom.
       canvas.width = CANVAS_W * 4;
       canvas.height = CANVAS_H * 4;
 
@@ -429,7 +432,6 @@ export function StudyRiveCat({
   const isPixel = Boolean(
     config.renderStyle === "pixel" || config.pixelated || sprites?.pixelated || templateCode.startsWith("pixel_"),
   );
-  const isCollage = Boolean(config.renderStyle === "collage" || templateCode.startsWith("collage_"));
   const nightFilter = isDark
     ? (sprites?.nightFilter ?? "brightness(0.84) saturate(0.92)")
     : undefined;
@@ -503,7 +505,7 @@ export function StudyRiveCat({
               imageRendering: isPixel ? "pixelated" : "auto",
               filter: [
                 nightFilter,
-                isPixel || isCollage ? undefined : "drop-shadow(0 4px 5px rgb(48 34 20 / 14%))",
+                isPixel ? undefined : "drop-shadow(0 4px 5px rgb(48 34 20 / 14%))",
               ]
                 .filter(Boolean)
                 .join(" ") || undefined,

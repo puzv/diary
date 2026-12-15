@@ -2,6 +2,7 @@ import type { InspectedRiveFile, UnifiedRiveInputHandle } from "./rive-runtime.t
 import type {
   EvaluatedDrawableMesh,
   NativeRigBundleData,
+  NativeRigStageTransform,
   RigAnimationDef,
   RigKeyframeTuple,
   RigLayerDef,
@@ -121,6 +122,7 @@ export class NativeRigCore {
   readonly data: NativeRigBundleData;
 
   private readonly nodeIndexById = new Map<string, number>();
+  private readonly headVisualNodeIndex: number;
   private readonly parentIndexByNode: Int32Array;
   private readonly constraintIndexByNode: Int32Array;
   private readonly animById = new Map<string, RigAnimationDef>();
@@ -171,6 +173,7 @@ export class NativeRigCore {
       this.constraintIndexByNode[i] =
         n.constraintTargetId !== null ? (this.nodeIndexById.get(n.constraintTargetId) ?? -1) : -1;
     }
+    this.headVisualNodeIndex = this.nodeIndexById.get("0:200") ?? -1;
 
     for (const anim of data.animations) {
       this.animById.set(anim.id, anim);
@@ -532,7 +535,7 @@ export class NativeRigCore {
       }
     }
 
-    // 2. Advance each layer clock + blend timer
+    // 2. Advance each layer clock + blend timer strictly 1:1
     for (let li = 0; li < this.layers.length; li++) {
       const layer = this.layers[li];
       layer.stateElapsedMs += dtMs;
@@ -683,7 +686,7 @@ export class NativeRigCore {
     targetH: number,
     outVerts: Float32Array,
     outIndices: Uint16Array,
-    stageTransform?: { tx: number; ty: number; scaleX: number; scaleY: number },
+    stageTransform?: NativeRigStageTransform,
     skipGroundShadow = false,
     pixelSnapHead = false,
   ): { vertexCount: number; indexCount: number } {
@@ -700,28 +703,96 @@ export class NativeRigCore {
     const baseBiasY = 1 - offY * invH2;
 
     const stx = stageTransform ? stageTransform.tx * 2 : 0;
-    const sty = stageTransform ? stageTransform.ty * 2 : 0;
+    const baseSty = stageTransform ? stageTransform.ty * 2 : 0;
+    const hopOffsetPx = Math.max(0, stageTransform?.hopOffsetPx ?? 0);
+    const styCat = baseSty - hopOffsetPx * 2;
     const ssx = stageTransform ? stageTransform.scaleX : 1;
     const ssy = stageTransform ? stageTransform.scaleY : 1;
     const pivotX = abW * 0.5; // 168
     const pivotY = 256;
 
-    // Combined affine map: px -> clipX = px * scaleXClip + biasXClip
+    // Combined affine map for cat body (includes vertical hop lift)
     const scaleXClip = ssx * baseScaleX;
     const biasXClip = (pivotX * (1 - ssx) + stx) * baseScaleX + baseBiasX;
     const scaleYClip = ssy * baseScaleY;
-    const biasYClip = (pivotY * (1 - ssy) + sty) * baseScaleY + baseBiasY;
+    const biasYClip = (pivotY * (1 - ssy) + styCat) * baseScaleY + baseBiasY;
+
+    // Floor-pinned affine map for WalkGroundShadow (never floats up when cat hops!)
+    const shadowScaleShrink = 1 - clamp(hopOffsetPx / 60, 0, 0.28);
+    const shadowAlphaFade = 1 - clamp(hopOffsetPx / 48, 0, 0.35);
+    const shScaleXClip = ssx * shadowScaleShrink * baseScaleX;
+    const shBiasXClip = (pivotX * (1 - ssx * shadowScaleShrink) + stx) * baseScaleX + baseBiasX;
+    const shScaleYClip = ssy * baseScaleY;
+    const shBiasYClip = (pivotY * (1 - ssy) + baseSty) * baseScaleY + baseBiasY;
 
     const wm = this.worldMats;
     const deltas = this.scratchDeltas;
     let vCursor = 0;
     let iCursor = 0;
 
+    // On pixel cats, compute one rigid head-snap delta `M_snap * inv(M_raw)` from HeadVisual (0:200)
+    // and apply it across ALL 6 head-assembly quads so eyes stay sharp AND ears never shear off!
+    let hasHeadSnapDelta = false;
+    let hda = 1;
+    let hdc = 0;
+    let hdtx = 0;
+    let hdb = 0;
+    let hdd = 1;
+    let hdty = 0;
+    if (pixelSnapHead && this.headVisualNodeIndex >= 0) {
+      const hOff = this.headVisualNodeIndex * 6;
+      const ra = wm[hOff];
+      const rc = wm[hOff + 1];
+      const rtx = wm[hOff + 2];
+      const rb = wm[hOff + 3];
+      const rd = wm[hOff + 4];
+      const rty = wm[hOff + 5];
+      const det = ra * rd - rc * rb;
+      if (Math.abs(det) > 1e-6) {
+        const rot = Math.atan2(rb, ra);
+        const absRot = Math.abs(rot);
+        const snappedRot = absRot < 0.09 ? 0 : Math.sign(rot) * (absRot - 0.09);
+        const scaleLenX = Math.hypot(ra, rb) || 1;
+        const scaleLenY = Math.hypot(rc, rd) || 1;
+        const cosR = Math.cos(snappedRot);
+        const sinR = Math.sin(snappedRot);
+        const sa = cosR * scaleLenX;
+        const sb = sinR * scaleLenX;
+        const sc = -sinR * scaleLenY;
+        const sd = cosR * scaleLenY;
+        const stx = Math.round(rtx * 0.5) * 2;
+        const sty = Math.round(rty * 0.5) * 2;
+
+        const invDet = 1 / det;
+        const ia = rd * invDet;
+        const ic = -rc * invDet;
+        const ib = -rb * invDet;
+        const id = ra * invDet;
+        const itx = -(ia * rtx + ic * rty);
+        const ity = -(ib * rtx + id * rty);
+
+        hda = sa * ia + sc * ib;
+        hdc = sa * ic + sc * id;
+        hdtx = sa * itx + sc * ity + stx;
+        hdb = sb * ia + sd * ib;
+        hdd = sb * ic + sd * id;
+        hdty = sb * itx + sd * ity + sty;
+        hasHeadSnapDelta = true;
+      }
+    }
+
     for (let di = 0; di < this.compiledDrawables.length; di++) {
       const d = this.compiledDrawables[di];
-      if (skipGroundShadow && d.name === "WalkGroundShadow") continue;
-      const op = this.computeDrawableOpacity(d.opacityKeys);
+      const isGroundShadow = d.name === "WalkGroundShadow";
+      if (skipGroundShadow && isGroundShadow) continue;
+      const rawOp = this.computeDrawableOpacity(d.opacityKeys);
+      const op = isGroundShadow ? rawOp * shadowAlphaFade : rawOp;
       if (op <= 0.004) continue;
+
+      const curScaleXClip = isGroundShadow ? shScaleXClip : scaleXClip;
+      const curBiasXClip = isGroundShadow ? shBiasXClip : biasXClip;
+      const curScaleYClip = isGroundShadow ? shScaleYClip : scaleYClip;
+      const curBiasYClip = isGroundShadow ? shBiasYClip : biasYClip;
 
       const baseVertex = vCursor;
 
@@ -771,8 +842,8 @@ export class NativeRigCore {
           }
 
           const o = vCursor * 5;
-          outVerts[o] = px * scaleXClip + biasXClip;
-          outVerts[o + 1] = py * scaleYClip + biasYClip;
+          outVerts[o] = px * curScaleXClip + curBiasXClip;
+          outVerts[o + 1] = py * curScaleYClip + curBiasYClip;
           outVerts[o + 2] = u;
           outVerts[o + 3] = v;
           outVerts[o + 4] = op;
@@ -795,22 +866,26 @@ export class NativeRigCore {
         // On pixel cats, suppress sub-5掳 walk micro-rotations on the head/collar quads and snap
         // head translation to integer logical pixels so multi-pixel eyes & mouth never shatter!
         if (
-          pixelSnapHead &&
-          (d.name === "HeadOpenImg" || d.name === "HeadHappyImg" || d.name === "NeckAccessoryImg")
+          hasHeadSnapDelta &&
+          (d.name === "HeadOpenImg" ||
+            d.name === "HeadHappyImg" ||
+            d.name === "EarLImg" ||
+            d.name === "EarRImg" ||
+            d.name === "NeckAccessoryImg" ||
+            d.name === "HeadAccessoryImg")
         ) {
-          const rot = Math.atan2(pb, pa);
-          const absRot = Math.abs(rot);
-          const snappedRot = absRot < 0.09 ? 0 : Math.sign(rot) * (absRot - 0.09);
-          const scaleLenX = Math.hypot(pa, pb) || 1;
-          const scaleLenY = Math.hypot(pc, pd) || 1;
-          const cosR = Math.cos(snappedRot);
-          const sinR = Math.sin(snappedRot);
-          pa = cosR * scaleLenX;
-          pb = sinR * scaleLenX;
-          pc = -sinR * scaleLenY;
-          pd = cosR * scaleLenY;
-          ptx = Math.round(ptx * 0.5) * 2;
-          pty = Math.round(pty * 0.5) * 2;
+          const na = hda * pa + hdc * pb;
+          const nc = hda * pc + hdc * pd;
+          const ntx = hda * ptx + hdc * pty + hdtx;
+          const nb = hdb * pa + hdd * pb;
+          const nd = hdb * pc + hdd * pd;
+          const nty = hdb * ptx + hdd * pty + hdty;
+          pa = na;
+          pc = nc;
+          ptx = ntx;
+          pb = nb;
+          pd = nd;
+          pty = nty;
         }
 
         // World * Local(localX, localY, scaleX, scaleY)
@@ -834,8 +909,8 @@ export class NativeRigCore {
           const px = ma * lx + mc * ly + mtx;
           const py = mb * lx + md * ly + mty;
           const o = vCursor * 5;
-          outVerts[o] = px * scaleXClip + biasXClip;
-          outVerts[o + 1] = py * scaleYClip + biasYClip;
+          outVerts[o] = px * curScaleXClip + curBiasXClip;
+          outVerts[o + 1] = py * curScaleYClip + curBiasYClip;
           outVerts[o + 2] = u;
           outVerts[o + 3] = v;
           outVerts[o + 4] = op;

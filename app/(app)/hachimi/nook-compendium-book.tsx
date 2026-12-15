@@ -166,7 +166,7 @@ export function NookCompendiumBook({
       const owned = ownedByTemplate.get(tpl.templateCode);
       if (filter === "owned") return Boolean(owned);
       if (filter === "promotable") return Boolean(owned && canPromoteCat(owned, fish));
-      if (filter === "journal" || filter === "pixel" || filter === "collage") {
+      if (filter === "journal" || filter === "pixel") {
         return tpl.artStyle === filter;
       }
       return true;

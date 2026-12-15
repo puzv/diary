@@ -86,15 +86,6 @@ export const CAFE_SIGNATURE_RECIPES: readonly CafeRecipe[] = [
     combo: false,
   },
   {
-    id: "sig_zhituan",
-    icon: "🍵",
-    name: "牛皮纸烘青乌龙",
-    tags: ["清茶", "暖胃"],
-    reqTemplates: ["collage_zhituan"],
-    baseTip: 13,
-    combo: false,
-  },
-  {
     id: "sig_nuomi",
     icon: "☕",
     name: "猫爪焦糖拿铁",
@@ -139,24 +130,6 @@ export const CAFE_SIGNATURE_RECIPES: readonly CafeRecipe[] = [
     baseTip: 16,
     combo: false,
   },
-  {
-    id: "sig_yunduo",
-    icon: "🍵",
-    name: "和纸桂花冷萃",
-    tags: ["清茶", "治愈"],
-    reqTemplates: ["collage_yunduo"],
-    baseTip: 16,
-    combo: false,
-  },
-  {
-    id: "sig_hupo",
-    icon: "🍯",
-    name: "琥珀金箔蜂蜜拿铁",
-    tags: ["热饮", "香甜"],
-    reqTemplates: ["collage_hupo"],
-    baseTip: 18,
-    combo: false,
-  },
 ] as const;
 
 export const CAFE_COMBO_RECIPES: readonly CafeRecipe[] = [
@@ -179,30 +152,12 @@ export const CAFE_COMBO_RECIPES: readonly CafeRecipe[] = [
     combo: true,
   },
   {
-    id: "combo_letter_tea",
-    icon: "🍂",
-    name: "桂花信笺冷萃",
-    tags: ["清茶", "治愈"],
-    reqTemplates: ["journal_guihua", "collage_zhituan"],
-    baseTip: 24,
-    combo: true,
-  },
-  {
     id: "combo_midnight_cheese",
     icon: "🌙",
     name: "午夜星芒芝士可可",
     tags: ["热饮", "点心"],
     reqTemplates: ["pixel_zhishi", "pixel_meiqiu"],
     baseTip: 25,
-    combo: true,
-  },
-  {
-    id: "combo_gilded_souffle",
-    icon: "👑",
-    name: "鎏金云朵舒芙蕾",
-    tags: ["点心", "治愈"],
-    reqTemplates: ["collage_yunduo", "collage_hupo"],
-    baseTip: 26,
     combo: true,
   },
 ] as const;

@@ -42,7 +42,7 @@ export const DEFAULT_NOTE_TEXT = NOOK_DEFAULTS_COPY.defaultWallNoteText;
 export const MAX_NOTE_LENGTH = 28;
 export const DEFAULT_CAT_NAME = NOOK_DEFAULTS_COPY.previewCatName;
 
-export type CatArtStyle = "journal" | "pixel" | "collage";
+export type CatArtStyle = "journal" | "pixel";
 export type CatRarity = "N" | "R" | "SR" | "SSR" | "UR";
 export type CatCraft = "linen" | "paper" | "silver" | "holo" | "gold";
 

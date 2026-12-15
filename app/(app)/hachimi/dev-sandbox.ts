@@ -48,12 +48,10 @@ export type HachimiSandboxSnapshot = {
 
 export function buildDevSandboxSnapshot(today: string, nowMs: number): HachimiSandboxSnapshot {
   const mianmianTpl = getCatTemplate("journal_mianmian");
-  const zhituanTpl = getCatTemplate("collage_zhituan");
   const nuomiTpl = getCatTemplate("journal_nuomi");
   const mantouTpl = getCatTemplate("pixel_mantou");
-  const yunduoTpl = getCatTemplate("collage_yunduo");
+  const guihuaTpl = getCatTemplate("journal_guihua");
   const meiqiuTpl = getCatTemplate("pixel_meiqiu");
-  const hupoTpl = getCatTemplate("collage_hupo");
 
   const cats: OwnedCompanionCat[] = [
     {
@@ -102,15 +100,15 @@ export function buildDevSandboxSnapshot(today: string, nowMs: number): HachimiSa
       createdAt: new Date(nowMs).toISOString(),
     },
     {
-      id: "sandbox-cat-yunduo",
-      templateCode: yunduoTpl.templateCode,
-      name: yunduoTpl.defaultName,
-      artStyle: yunduoTpl.artStyle,
+      id: "sandbox-cat-guihua",
+      templateCode: guihuaTpl.templateCode,
+      name: guihuaTpl.defaultName,
+      artStyle: guihuaTpl.artStyle,
       rarity: "SSR",
       craft: "holo",
       hasWaxSeal: false,
-      natureLabel: yunduoTpl.natureLabel,
-      favoriteFood: yunduoTpl.favoriteFood,
+      natureLabel: guihuaTpl.natureLabel,
+      favoriteFood: guihuaTpl.favoriteFood,
       solarTerm: "立冬",
       copies: 1,
       affection: 300,
@@ -121,44 +119,14 @@ export function buildDevSandboxSnapshot(today: string, nowMs: number): HachimiSa
       templateCode: meiqiuTpl.templateCode,
       name: meiqiuTpl.defaultName,
       artStyle: meiqiuTpl.artStyle,
-      rarity: "SSR",
-      craft: "holo",
-      hasWaxSeal: false,
+      rarity: "UR",
+      craft: "gold",
+      hasWaxSeal: true,
       natureLabel: meiqiuTpl.natureLabel,
       favoriteFood: meiqiuTpl.favoriteFood,
       solarTerm: "霜降",
       copies: 1,
       affection: 300,
-      createdAt: new Date(nowMs).toISOString(),
-    },
-    {
-      id: "sandbox-cat-hupo",
-      templateCode: hupoTpl.templateCode,
-      name: hupoTpl.defaultName,
-      artStyle: hupoTpl.artStyle,
-      rarity: "UR",
-      craft: "gold",
-      hasWaxSeal: true,
-      natureLabel: hupoTpl.natureLabel,
-      favoriteFood: hupoTpl.favoriteFood,
-      solarTerm: "秋分",
-      copies: 1,
-      affection: 300,
-      createdAt: new Date(nowMs).toISOString(),
-    },
-    {
-      id: "sandbox-cat-zhituan",
-      templateCode: zhituanTpl.templateCode,
-      name: zhituanTpl.defaultName,
-      artStyle: zhituanTpl.artStyle,
-      rarity: "N",
-      craft: "linen",
-      hasWaxSeal: false,
-      natureLabel: zhituanTpl.natureLabel,
-      favoriteFood: zhituanTpl.favoriteFood,
-      solarTerm: "大雪",
-      copies: 1,
-      affection: 120,
       createdAt: new Date(nowMs).toISOString(),
     },
   ];
@@ -174,10 +142,10 @@ export function buildDevSandboxSnapshot(today: string, nowMs: number): HachimiSa
     fish: 2000,
     unopenedPacks: 3,
     cats,
-    studyCatIds: ["sandbox-cat-zhituan", cats[2].id], // 2 representative rigged cats in Study (room for Nuomi as 3rd!)
+    studyCatIds: ["sandbox-cat-guihua", cats[2].id], // 2 representative rigged cats in Study (room for Nuomi as 3rd!)
     studyFeedState: { date: today, count: 0, lastFedAtMs: 0 },
     cafeState: {
-      barSlots: [cats[1].id, cats[3].id], // 2 cats on Cafe Bar -> unlocks signature + dual-cat combo immediately
+      barSlots: [cats[1].id, cats[4].id], // 2 cats on Cafe Bar -> unlocks signature + dual-cat combo immediately
       equipLevels: { espresso: 1, dome: 1, vinyl: 1 },
       jarUpdatedAtMs: nowMs,
       bankedFish: 48,

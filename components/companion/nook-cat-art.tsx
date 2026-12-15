@@ -315,7 +315,7 @@ function resolveCatSpritePose(
 }
 
 /**
- * Multi-style cross-dimensional roaming cat renderer. Supports `journal | pixel | collage`,
+ * Multi-style cross-dimensional roaming cat renderer. Supports `journal | pixel`,
  * custom coat palettes, UR golden crown, and multi-pose WebP sprites (`sit`, `happy`, `sleep`,
  * `walk1`/`walk2`, `eat`, `play`) with graceful SVG fallback.
  */
@@ -325,7 +325,6 @@ export function NookCatGraphic({
   dir,
   artStyle = "journal",
   coat = DEFAULT_COAT,
-  craft = "paper",
   showTeaser = false,
   spriteUrl,
   sprites,
@@ -486,50 +485,16 @@ export function NookCatGraphic({
     );
   }
 
-  const isCollage = artStyle === "collage";
-  const rimStroke = isCollage
-    ? craft === "gold"
-      ? "#fde047"
-      : craft === "linen"
-        ? "#f5efe2"
-        : "#ffffff"
-    : undefined;
-  const rimWidth = isCollage ? 4.2 : undefined;
-  const collageStyle = isCollage
-    ? { filter: "drop-shadow(1.4px 2.2px 1.4px rgba(59, 47, 35, 0.34))" }
-    : undefined;
-
   if (pose === "sleep") {
     return (
-      <g style={collageStyle} transform="translate(0 2)">
+      <g transform="translate(0 2)">
         <g className={artStyles.catMotion} data-reaction={reactionAttr} style={motionStyle}>
           <ellipse cx="0" cy="-2" rx="22" ry="6" fill="#6f5841" opacity=".14" stroke="none" />
           <g className={artStyles.catSleepBreathe}>
-            <path
-              d="M-17-6c9 5 24 4 29-2 3-3 1-7-3-6-5 1-14 4-23 0Z"
-              fill={coat.tail}
-              stroke={rimStroke}
-              strokeWidth={rimWidth}
-              paintOrder={isCollage ? "stroke" : undefined}
-            />
-            <path
-              d="M-19-8c-2-15 14-18 22-14 7 3 11 11 7 16-3 4-10 4-21 4-5 0-8-2-8-6Z"
-              fill={coat.body}
-              stroke={rimStroke}
-              strokeWidth={rimWidth}
-              paintOrder={isCollage ? "stroke" : undefined}
-            />
+            <path d="M-17-6c9 5 24 4 29-2 3-3 1-7-3-6-5 1-14 4-23 0Z" fill={coat.tail} />
+            <path d="M-19-8c-2-15 14-18 22-14 7 3 11 11 7 16-3 4-10 4-21 4-5 0-8-2-8-6Z" fill={coat.body} />
             <path d="M-8-22c7-3 14 0 16 4-4 5-12 5-17 0Z" fill={coat.patch} stroke="none" opacity=".62" />
-            <ellipse
-              cx="-11"
-              cy="-16"
-              rx="11.5"
-              ry="10"
-              fill={coat.body}
-              stroke={rimStroke}
-              strokeWidth={rimWidth}
-              paintOrder={isCollage ? "stroke" : undefined}
-            />
+            <ellipse cx="-11" cy="-16" rx="11.5" ry="10" fill={coat.body} />
             <path d="M-20-22l-2-9 8 4Z" fill={coat.ear} />
             <path d="M-4-23l5-8 2 9Z" fill={coat.ear} />
             {coat.crown ? (
@@ -579,38 +544,20 @@ export function NookCatGraphic({
 
   if (pose === "sit" || pose === "play" || pose === "groom" || pose === "stretch") {
     return (
-      <g style={collageStyle} transform={`scale(${facing} 1)`}>
+      <g transform={`scale(${facing} 1)`}>
         <g className={artStyles.catMotion} data-reaction={reactionAttr} style={motionStyle}>
           <ellipse cx="0" cy="1" rx="18" ry="4.5" fill="#6f5841" opacity=".16" stroke="none" />
           <g className={animClass}>
             <path
               d="M-12-8c-11-3-16-14-12-23 1-3 6-2 5 3-2 6 0 12 8 15Z"
               fill={coat.tail}
-              stroke={rimStroke}
-              strokeWidth={rimWidth}
-              paintOrder={isCollage ? "stroke" : undefined}
               className={pose === "play" ? artStyles.catTailPlay : artStyles.catTail}
             />
-            <path
-              d="M-13-22c-4 11-1 22 4 23h18c5-1 8-12 4-23Z"
-              fill={coat.body}
-              stroke={rimStroke}
-              strokeWidth={rimWidth}
-              paintOrder={isCollage ? "stroke" : undefined}
-            />
+            <path d="M-13-22c-4 11-1 22 4 23h18c5-1 8-12 4-23Z" fill={coat.body} />
             <ellipse cx="0" cy="-11" rx="6" ry="5" fill={coat.patch} stroke="none" opacity=".62" />
             <ellipse cx="-8" cy="1" rx="3.8" ry="2.1" fill="#fff" />
             <ellipse cx="7" cy="1" rx="3.8" ry="2.1" fill="#fff" />
-            <ellipse
-              cx="0"
-              cy="-34"
-              rx="14.5"
-              ry="12"
-              fill={coat.body}
-              stroke={rimStroke}
-              strokeWidth={rimWidth}
-              paintOrder={isCollage ? "stroke" : undefined}
-            />
+            <ellipse cx="0" cy="-34" rx="14.5" ry="12" fill={coat.body} />
             <path d="M-12-42l-4-11 10 4.5Z" fill={coat.ear} className={artStyles.catEarLeft} />
             <path d="M12-42l4-11-10 4.5Z" fill={coat.ear} className={artStyles.catEarRight} />
             {coat.stripes ? (
@@ -653,40 +600,25 @@ export function NookCatGraphic({
   }
 
   return (
-    <g style={collageStyle} transform={`scale(${facing} 1)`}>
+    <g transform={`scale(${facing} 1)`}>
       <g className={artStyles.catMotion} data-reaction={reactionAttr} style={motionStyle}>
         <ellipse cx="0" cy="0" rx="18" ry="4.5" fill="#6f5841" opacity=".16" stroke="none" />
         <g className={animClass}>
           <path
             d="M-13-16c-11-3-12-13-8-18 2-2 6 0 4 4-2 4-1 9 6 11Z"
             fill={coat.tail}
-            stroke={rimStroke}
-            strokeWidth={rimWidth}
-            paintOrder={isCollage ? "stroke" : undefined}
             className={artStyles.catTail}
           />
           <path
             d="M-14-14c-1-10 8-12 18-11 9 1 13 6 12 13v12h-4.5v-7h-4.5v7h-4v-6h-6.5v6h-4.5v-7h-3.5v7H-14Z"
             fill={coat.body}
-            stroke={rimStroke}
-            strokeWidth={rimWidth}
-            paintOrder={isCollage ? "stroke" : undefined}
           />
           <ellipse cx="-1" cy="-21" rx="8.5" ry="4.5" fill={coat.patch} stroke="none" opacity=".62" />
           <g
             transform={pose === "eat" ? "translate(4 9) rotate(16)" : undefined}
             className={pose === "eat" ? artStyles.catEatHead : undefined}
           >
-            <ellipse
-              cx="11"
-              cy="-28"
-              rx="12.5"
-              ry="10.5"
-              fill={coat.body}
-              stroke={rimStroke}
-              strokeWidth={rimWidth}
-              paintOrder={isCollage ? "stroke" : undefined}
-            />
+            <ellipse cx="11" cy="-28" rx="12.5" ry="10.5" fill={coat.body} />
             <path d="M2-36l-3-10 9 4.5Z" fill={coat.ear} className={artStyles.catEarLeft} />
             <path d="M19-36l4-10-9 4.5Z" fill={coat.ear} className={artStyles.catEarRight} />
             {coat.crown ? (

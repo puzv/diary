@@ -142,7 +142,6 @@ export const CAT_BINDER_COPY = {
   styleLabels: {
     journal: "手账淡彩",
     pixel: "复古像素",
-    collage: "手作剪纸",
   },
   craftLabels: {
     linen: "N · 素笺",
@@ -173,12 +172,6 @@ export const CAT_BINDER_COPY = {
       favoriteFood: "流心奶黄包",
       quote: "“揣着爪子团在微热的桌角，像一枚方方正正的白面团，陪你把碎事写完。”",
     },
-    collage_zhituan: {
-      defaultName: "纸团",
-      natureLabel: "安静善听",
-      favoriteFood: "炭烤小银鱼",
-      quote: "“由旧信封与手撕便签拼贴而成，折起的耳朵里，总藏着纸页翻动的回音。”",
-    },
     journal_nuomi: {
       defaultName: "糯米",
       natureLabel: "粘人爱蹭",
@@ -208,18 +201,6 @@ export const CAT_BINDER_COPY = {
       natureLabel: "沉静守夜",
       favoriteFood: "木鱼花罐头",
       quote: "“深夜拧暗房灯后，它便端坐在墨色阴影里，一双金瞳像两盏不灭的小星灯。”",
-    },
-    collage_yunduo: {
-      defaultName: "云朵",
-      natureLabel: "自在爱藏",
-      favoriteFood: "酥脆小鱼干",
-      quote: "“黑白斑纹边缘留着和纸手撕的毛边，钻进旧纸箱时，自带一阵轻柔的沙沙声。”",
-    },
-    collage_hupo: {
-      defaultName: "琥珀",
-      natureLabel: "从容笃定",
-      favoriteFood: "炙烤三文鱼",
-      quote: "“金箔纸冠与朱砂领结拼就的小小身影，静卧案头时，仿佛替整本手账镇住了浮躁。”",
     },
   },
 } as const;

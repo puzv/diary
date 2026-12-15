@@ -418,30 +418,29 @@ describe("nook 2.5D geometry, room validation & cat pathfinding", () => {
 });
 
 describe("cat gacha pool and collection helpers", () => {
-  it("keeps starter and stamp weights summed to 100 across all 10 Series 01 templates (N to UR)", () => {
-    assert.equal(CAT_CARD_POOL.length, 10);
+  it("maps pack and stamp rolls proportionally across all 7 active Series 01 templates", () => {
+    assert.equal(CAT_CARD_POOL.length, 7);
     const starterSum = CAT_CARD_POOL.reduce((acc, tpl) => acc + tpl.weight, 0);
     const stampSum = CAT_CARD_POOL.reduce((acc, tpl) => acc + tpl.stampWeight, 0);
-    assert.equal(starterSum, 100);
-    assert.equal(stampSum, 100);
+    assert.ok(starterSum > 0);
+    assert.ok(stampSum > 0);
 
-    // Check deterministic boundaries across N (linen) -> R -> UR for both pay modes
+    // Check deterministic proportional boundaries across N (linen) -> R -> SSR for both pay modes
     assert.equal(rollCatCardTemplate("pack", 0).templateCode, "journal_mianmian");
     assert.equal(rollCatCardTemplate("pack", 0).rarity, "N");
     assert.equal(rollCatCardTemplate("pack", 0).craft, "linen");
-    assert.equal(rollCatCardTemplate("pack", 16).templateCode, "pixel_mantou");
-    assert.equal(rollCatCardTemplate("pack", 31).templateCode, "collage_zhituan");
-    assert.equal(rollCatCardTemplate("pack", 45).templateCode, "journal_nuomi");
-    assert.equal(rollCatCardTemplate("pack", 97).templateCode, "collage_hupo");
-    assert.equal(rollCatCardTemplate("pack", 99).templateCode, "collage_hupo");
+    assert.equal(rollCatCardTemplate("pack", 21).templateCode, "pixel_mantou");
+    assert.equal(rollCatCardTemplate("pack", 40).templateCode, "journal_nuomi");
+    assert.equal(rollCatCardTemplate("pack", 95).templateCode, "pixel_meiqiu");
+    assert.equal(rollCatCardTemplate("pack", 99).templateCode, "pixel_meiqiu");
 
     assert.equal(rollCatCardTemplate("stamps", 0).templateCode, "journal_mianmian");
-    assert.equal(rollCatCardTemplate("stamps", 34).templateCode, "journal_nuomi");
-    assert.equal(rollCatCardTemplate("stamps", 95).templateCode, "collage_hupo");
-    assert.equal(rollCatCardTemplate("stamps", 99).templateCode, "collage_hupo");
+    assert.equal(rollCatCardTemplate("stamps", 30).templateCode, "journal_nuomi");
+    assert.equal(rollCatCardTemplate("stamps", 92).templateCode, "pixel_meiqiu");
+    assert.equal(rollCatCardTemplate("stamps", 99).templateCode, "pixel_meiqiu");
     // Out-of-bounds rolls clamp safely
     assert.equal(rollCatCardTemplate("pack", -10).templateCode, "journal_mianmian");
-    assert.equal(rollCatCardTemplate("stamps", 999).templateCode, "collage_hupo");
+    assert.equal(rollCatCardTemplate("stamps", 999).templateCode, "pixel_meiqiu");
   });
 
   it("normalizes owned cats including N linen cards, deduplicates templates, and maps to roaming specs", () => {
@@ -462,13 +461,13 @@ describe("cat gacha pool and collection helpers", () => {
       },
       {
         id: "11111111-1111-4111-8111-111111111111",
-        templateCode: "collage_hupo",
-        name: "金箔琥珀",
-        artStyle: "collage",
+        templateCode: "pixel_meiqiu",
+        name: "金瞳煤球",
+        artStyle: "pixel",
         rarity: "UR",
         craft: "gold",
-        natureLabel: "镇宅灵感猫仙",
-        favoriteFood: "特选三文鱼",
+        natureLabel: "沉静守夜",
+        favoriteFood: "木鱼花罐头",
         solarTerm: "立冬",
         copies: 2,
         affection: 15,
@@ -476,10 +475,11 @@ describe("cat gacha pool and collection helpers", () => {
       },
       {
         id: "22222222-2222-4222-8222-222222222222",
-        templateCode: "collage_hupo",
+        templateCode: "pixel_meiqiu",
         name: "重复模板应忽略",
       },
       { id: "bad", templateCode: "unknown_cat" },
+      { id: "removed", templateCode: "collage_hupo" },
       null,
     ]);
 
@@ -487,15 +487,15 @@ describe("cat gacha pool and collection helpers", () => {
     assert.equal(cats[0].templateCode, "pixel_mantou");
     assert.equal(cats[0].rarity, "N");
     assert.equal(cats[0].craft, "linen");
-    assert.equal(cats[1].templateCode, "collage_hupo");
+    assert.equal(cats[1].templateCode, "pixel_meiqiu");
     assert.equal(cats[1].copies, 2);
     assert.equal(cats[1].craft, "gold");
 
     const roaming = toRoamingCatSpec(cats[1]);
     assert.equal(roaming.id, "11111111-1111-4111-8111-111111111111");
-    assert.equal(roaming.artStyle, "collage");
+    assert.equal(roaming.artStyle, "pixel");
     assert.equal(roaming.craft, "gold");
-    assert.equal(roaming.templateCode, "collage_hupo");
+    assert.equal(roaming.templateCode, "pixel_meiqiu");
     assert.equal(roaming.hasWaxSeal, false);
   });
 });
@@ -1089,7 +1089,7 @@ describe("cleanCopy emoji stripping & Hachimi pure sandbox simulator", () => {
 
     // 4th study cat must be rejected when Study already holds 3 cats
     const overflow = simulateSandboxDispatchCat({
-      catId: "sandbox-cat-yunduo",
+      catId: "sandbox-cat-meiqiu",
       target: "study",
       cats,
       studyCatIds: disp.studyCatIds,
@@ -1139,10 +1139,10 @@ describe("cleanCopy emoji stripping & Hachimi pure sandbox simulator", () => {
     }
   });
 
-  it("includes representative cats across all 3 art styles in the dev sandbox snapshot", () => {
+  it("includes representative cats across all active art styles in the dev sandbox snapshot", () => {
     const snap = buildDevSandboxSnapshot("2026-12-12", 1_765_500_000_000);
     const codes = new Set(snap.cats.map((c) => c.templateCode));
-    for (const code of ["journal_nuomi", "collage_zhituan", "pixel_mantou"]) {
+    for (const code of ["journal_nuomi", "journal_guihua", "pixel_mantou"]) {
       assert.equal(codes.has(code), true, `sandbox missing representative cat ${code}`);
     }
   });

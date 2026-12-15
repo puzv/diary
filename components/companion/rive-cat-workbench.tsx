@@ -99,15 +99,17 @@ export function RiveCatWorkbench() {
   const [stageZoom, setStageZoom] = useState<1 | 2 | 3>(2);
   const [showGuides, setShowGuides] = useState(true);
 
-  // Alignment & manifest export config
+  // Alignment & manifest export config (default to manifest scale so /rig-lab matches /hachimi 1:1)
   const [previewTemplateCode, setPreviewTemplateCode] = useState<string>("journal_nuomi");
   const [exportSlot, setExportSlot] = useState<string>("defaultCat");
-  const [scale, setScale] = useState<number>(1);
+  const [scale, setScale] = useState<number>(
+    () => STUDY_RIVE_CAT_MANIFEST.byTemplate.journal_nuomi?.scale ?? 0.72,
+  );
   const [offsetX, setOffsetX] = useState<number>(0);
   const [offsetY, setOffsetY] = useState<number>(0);
   const [defaultFacing, setDefaultFacing] = useState<1 | -1>(1);
   const [pixelated, setPixelated] = useState<boolean>(false);
-  const [fallbackSleepToStatic, setFallbackSleepToStatic] = useState<boolean>(true);
+  const [fallbackSleepToStatic, setFallbackSleepToStatic] = useState<boolean>(false);
   const [inputMap, setInputMap] = useState<RiveInputMap>({});
   const [copied, setCopied] = useState(false);
 
@@ -184,13 +186,16 @@ export function RiveCatWorkbench() {
     [previewTemplateCode],
   );
 
-  // Keep native rig URL in sync when switching between journal/pixel (`study-cat-rig.json`) and collage (`collage-cat-rig.json`)
+  // Keep native rig URL, scale, and pixel mode in sync when switching preview templates
   const handleSelectPreviewTemplate = useCallback(
     (nextCode: string) => {
       setPreviewTemplateCode(nextCode);
       const nextCfg = STUDY_RIVE_CAT_MANIFEST.byTemplate[nextCode];
       if (!nextCfg || source.kind !== "url" || !isNativeRigSrc(source.url)) return;
       setPixelated(Boolean(nextCfg.pixelated || nextCfg.renderStyle === "pixel"));
+      setScale(nextCfg.scale ?? 1);
+      setOffsetX(nextCfg.offsetX ?? 0);
+      setOffsetY(nextCfg.offsetY ?? 0);
       if (nextCfg.src !== source.url) {
         setUrlDraft(nextCfg.src);
         setSource({ kind: "url", url: nextCfg.src });
@@ -952,7 +957,7 @@ export function RiveCatWorkbench() {
             <h2 className={styles.cardTitle}>3. 书房对齐、换皮与输入别名</h2>
 
             <label className={styles.fieldRow}>
-              <span>切换预览猫咪（全 10 只原生图集 / ViewModel）</span>
+              <span>切换预览猫咪（全 {CAT_CARD_POOL.length} 只原生图集 / ViewModel）</span>
               <select
                 className={styles.selectInput}
                 value={previewTemplateCode}
@@ -1089,9 +1094,8 @@ export function RiveCatWorkbench() {
                 value={exportSlot}
                 onChange={(e) => setExportSlot(e.target.value)}
               >
-                <option value="defaultCat">defaultCat（全部 10 只猫通用）</option>
+                <option value="defaultCat">defaultCat（全部 {CAT_CARD_POOL.length} 只猫通用）</option>
                 <option value="journal">byStyle.journal（水彩绘本猫）</option>
-                <option value="collage">byStyle.collage（剪纸拼贴猫）</option>
                 <option value="pixel">byStyle.pixel（像素猫）</option>
                 {CAT_CARD_POOL.map((c) => (
                   <option key={c.templateCode} value={c.templateCode}>
