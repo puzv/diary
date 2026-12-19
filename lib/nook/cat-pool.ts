@@ -1,6 +1,17 @@
 import { CAT_BINDER_COPY } from "../copy/hachimi.ts";
 import type { CatArtStyle, CatCraft, CatRarity, RoamingCatSpec } from "./catalog-data.ts";
+import {
+  ACTIVE_CAT_TEMPLATE_CODES,
+  type CatCardSceneTheme,
+  type CatSeriesId,
+  RARITY_DEFAULT_CRAFT,
+  SERIES_01_CATS,
+  SERIES_CATALOG_META,
+} from "./series/series-01.ts";
 import { CAT_TEMPLATE_SPRITES } from "./sprite-manifest.ts";
+
+export { ACTIVE_CAT_TEMPLATE_CODES, SERIES_CATALOG_META };
+export type { CatCardSceneTheme, CatSeriesId };
 
 export const STAMP_PACK_COST = 7;
 export const DUPLICATE_CAT_FISH_BONUS = 25;
@@ -11,7 +22,7 @@ export const DAILY_CHECKIN_STUDY_BOND = 8;
 export const DAILY_DIARY_STUDY_BOND = 15;
 export const STUDY_FEED_FISH_COST = 5;
 export const STUDY_DAILY_FEED_LIMIT = 3;
-export const STUDY_FEED_COOLDOWN_HOURS = 4;
+const STUDY_FEED_COOLDOWN_HOURS = 4;
 export const STUDY_FEED_COOLDOWN_MS = STUDY_FEED_COOLDOWN_HOURS * 60 * 60 * 1000;
 export const STUDY_FEED_BASE_BOND = 15;
 export const STUDY_FEED_BOWL_BONUS = 3;
@@ -130,6 +141,7 @@ export type CatCoatPalette = {
 
 export type CatCardTemplate = {
   templateCode: string;
+  seriesId: CatSeriesId;
   defaultName: string;
   artStyle: CatArtStyle;
   rarity: CatRarity;
@@ -141,6 +153,7 @@ export type CatCardTemplate = {
   weight: number;
   stampWeight: number;
   coat: CatCoatPalette;
+  cardSceneTheme?: CatCardSceneTheme;
   isCustomizable?: boolean;
 };
 
@@ -165,7 +178,7 @@ export const CAT_STYLE_META: Record<CatArtStyle, { label: string; glyph: string 
   pixel: { label: CAT_BINDER_COPY.styleLabels.pixel, glyph: "👾" },
 };
 
-export const CAT_CRAFT_LABELS: Record<CatCraft, string> = {
+const CAT_CRAFT_LABELS: Record<CatCraft, string> = {
   linen: CAT_BINDER_COPY.craftLabels.linen,
   paper: CAT_BINDER_COPY.craftLabels.paper,
   silver: CAT_BINDER_COPY.craftLabels.silver,
@@ -173,90 +186,60 @@ export const CAT_CRAFT_LABELS: Record<CatCraft, string> = {
   gold: CAT_BINDER_COPY.craftLabels.gold,
 };
 
-/**
- * Series 01 collectible cat roster (7 templates across 2 art styles: journal & pixel).
- */
-export const CAT_CARD_POOL: readonly CatCardTemplate[] = [
-  {
-    templateCode: "journal_mianmian",
-    ...CAT_BINDER_COPY.templates.journal_mianmian,
-    artStyle: "journal",
-    rarity: "N",
-    craft: "linen",
-    craftLabel: CAT_BINDER_COPY.craftLabels.linen,
-    weight: 16,
-    stampWeight: 12,
-    coat: { body: "#fffdf8", ear: "#d9b796", patch: "#f2e6d3", tail: "#ede0cb", eye: "#46392e" },
-  },
-  {
-    templateCode: "pixel_mantou",
-    ...CAT_BINDER_COPY.templates.pixel_mantou,
-    artStyle: "pixel",
-    rarity: "N",
-    craft: "linen",
-    craftLabel: CAT_BINDER_COPY.craftLabels.linen,
-    weight: 15,
-    stampWeight: 11,
-    coat: { body: "#fbf6ec", ear: "#cbb08d", patch: "#efe2cc", tail: "#d5bc9b", eye: "#3d332a" },
-  },
-  {
-    templateCode: "journal_nuomi",
-    ...CAT_BINDER_COPY.templates.journal_nuomi,
-    artStyle: "journal",
-    rarity: "R",
-    craft: "paper",
-    craftLabel: CAT_BINDER_COPY.craftLabels.paper,
-    weight: 15,
-    stampWeight: 14,
-    coat: { body: "#faf3e6", ear: "#b68158", patch: "#d3a67b", tail: "#c8996e", eye: "#46392e" },
-  },
-  {
-    templateCode: "pixel_youtiao",
-    ...CAT_BINDER_COPY.templates.pixel_youtiao,
-    artStyle: "pixel",
-    rarity: "R",
-    craft: "paper",
-    craftLabel: CAT_BINDER_COPY.craftLabels.paper,
-    weight: 13,
-    stampWeight: 12,
-    coat: { body: "#f4c687", ear: "#c87634", patch: "#df9448", tail: "#d5843d", eye: "#3a2b1d", stripes: true },
-  },
-  {
-    templateCode: "journal_guihua",
-    ...CAT_BINDER_COPY.templates.journal_guihua,
-    artStyle: "journal",
-    rarity: "SR",
-    craft: "silver",
-    craftLabel: CAT_BINDER_COPY.craftLabels.silver,
-    weight: 8,
-    stampWeight: 11,
-    coat: { body: "#f5cfa0", ear: "#c97a3e", patch: "#d98c4a", tail: "#cf8342", eye: "#3f2e1f", stripes: true },
-  },
-  {
-    templateCode: "pixel_zhishi",
-    ...CAT_BINDER_COPY.templates.pixel_zhishi,
-    artStyle: "pixel",
-    rarity: "SR",
-    craft: "silver",
-    craftLabel: CAT_BINDER_COPY.craftLabels.silver,
-    weight: 8,
-    stampWeight: 11,
-    coat: { body: "#fff7e2", ear: "#e0873b", patch: "#3c3632", tail: "#e0873b", eye: "#2d2926" },
-  },
-  {
-    templateCode: "pixel_meiqiu",
-    ...CAT_BINDER_COPY.templates.pixel_meiqiu,
-    artStyle: "pixel",
-    rarity: "SSR",
-    craft: "holo",
-    craftLabel: CAT_BINDER_COPY.craftLabels.holo,
-    weight: 4,
-    stampWeight: 7,
-    coat: { body: "#2c2b33", ear: "#1c1b22", patch: "#434152", tail: "#24232c", eye: "#fbbf24" },
-  },
-] as const;
+export const CAT_RARITY_ORDER: readonly CatRarity[] = ["N", "R", "SR", "SSR", "UR"] as const;
 
-export const CAT_TEMPLATE_MAP: Readonly<Record<string, CatCardTemplate>> = Object.fromEntries(
+/**
+ * Single source of truth for per-tier drop odds in basis points (10,000 = 100.00%).
+ * Used by both the two-stage gacha sampler and the Pack Altar UI odds disclosure.
+ */
+export const CAT_TIER_ODDS_BPS: Readonly<Record<"pack" | "stamps", Readonly<Record<CatRarity, number>>>> = {
+  pack: { N: 4500, R: 2800, SR: 1600, SSR: 800, UR: 300 },
+  stamps: { N: 2800, R: 3000, SR: 2400, SSR: 1300, UR: 500 },
+};
+
+export type ActiveTierOddEntry = {
+  rarity: CatRarity;
+  craft: CatCraft;
+  craftLabel: string;
+  count: number;
+  bps: number;
+  pct: number;
+};
+
+/**
+ * Series 01 collectible cat roster (40 templates: 20 `journal` watercolor + 20 `pixel` 16-bit).
+ * Per-cat `weight` / `stampWeight` are derived from `CAT_TIER_ODDS_BPS` so display metadata stays synced.
+ */
+const SERIES_01_TIER_COUNTS: Record<CatRarity, number> = {
+  N: SERIES_01_CATS.filter((c) => c.rarity === "N").length,
+  R: SERIES_01_CATS.filter((c) => c.rarity === "R").length,
+  SR: SERIES_01_CATS.filter((c) => c.rarity === "SR").length,
+  SSR: SERIES_01_CATS.filter((c) => c.rarity === "SSR").length,
+  UR: SERIES_01_CATS.filter((c) => c.rarity === "UR").length,
+};
+
+export const CAT_CARD_POOL: readonly CatCardTemplate[] = SERIES_01_CATS.map((entry) => {
+  const craft = RARITY_DEFAULT_CRAFT[entry.rarity];
+  const tierCount = Math.max(1, SERIES_01_TIER_COUNTS[entry.rarity]);
+  return {
+    templateCode: entry.templateCode,
+    seriesId: entry.seriesId,
+    defaultName: entry.defaultName,
+    artStyle: entry.artStyle,
+    rarity: entry.rarity,
+    craft,
+    craftLabel: CAT_CRAFT_LABELS[craft],
+    natureLabel: entry.natureLabel,
+    favoriteFood: entry.favoriteFood,
+    quote: entry.quote,
+    weight: CAT_TIER_ODDS_BPS.pack[entry.rarity] / tierCount,
+    stampWeight: CAT_TIER_ODDS_BPS.stamps[entry.rarity] / tierCount,
+    coat: entry.coat,
+    cardSceneTheme: entry.cardSceneTheme,
+  };
+});
+
+const CAT_TEMPLATE_MAP: Readonly<Record<string, CatCardTemplate>> = Object.fromEntries(
   CAT_CARD_POOL.map((tpl) => [tpl.templateCode, tpl]),
 );
 
@@ -268,25 +251,94 @@ export function getCatTemplate(templateCode: string | undefined): CatCardTemplat
 }
 
 /**
- * Deterministically maps an integer roll in `[0, 99]` to a Series 01 cat card template,
- * scaled proportionally against the active pool's total weight so roster size changes
- * never skew tail rolls.
+ * Computes exact active rarity-tier probabilities for UI disclosure and sampling,
+ * re-normalizing cleanly if a custom pool omits any tier.
  */
-export function rollCatCardTemplate(payMode: "pack" | "stamps", roll0to99: number): CatCardTemplate {
-  const clamped = Math.max(0, Math.min(99, Math.floor(Number.isFinite(roll0to99) ? roll0to99 : 0)));
-  const totalWeight = CAT_CARD_POOL.reduce(
-    (sum, tpl) => sum + (payMode === "stamps" ? tpl.stampWeight : tpl.weight),
+export function getActiveTierOdds(
+  payMode: "pack" | "stamps",
+  pool: readonly CatCardTemplate[] = CAT_CARD_POOL,
+): ActiveTierOddEntry[] {
+  const counts: Record<CatRarity, number> = { N: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
+  for (const tpl of pool) {
+    counts[tpl.rarity] += 1;
+  }
+  const rawOdds = CAT_TIER_ODDS_BPS[payMode];
+  const activeWeightSum = CAT_RARITY_ORDER.reduce(
+    (sum, rarity) => sum + (counts[rarity] > 0 ? rawOdds[rarity] : 0),
     0,
   );
-  const target = (clamped * totalWeight) / 100;
-  let acc = 0;
-  for (const tpl of CAT_CARD_POOL) {
-    acc += payMode === "stamps" ? tpl.stampWeight : tpl.weight;
-    if (target < acc) {
-      return tpl;
-    }
+  if (activeWeightSum <= 0) return [];
+
+  return CAT_RARITY_ORDER.filter((rarity) => counts[rarity] > 0).map((rarity) => {
+    const craft = RARITY_DEFAULT_CRAFT[rarity];
+    const bps = Math.round((rawOdds[rarity] * 10000) / activeWeightSum);
+    return {
+      rarity,
+      craft,
+      craftLabel: CAT_CRAFT_LABELS[craft],
+      count: counts[rarity],
+      bps,
+      pct: Number((bps / 100).toFixed(2)),
+    };
+  });
+}
+
+/**
+ * Two-stage basis-point gacha sampler (`[0, 9999]` for rarity tier + `[0, 999999]` for intra-tier selection).
+ * Eliminates the legacy 100-bucket pigeonhole deadlock so pools of 40, 200, or 1000+ cats always keep
+ * exact tier odds and strictly positive uniform intra-tier probability for every single cat.
+ */
+export function rollCatCardTemplate(
+  payMode: "pack" | "stamps",
+  tierRoll0to9999: number,
+  intraRoll0to999999?: number,
+  pool: readonly CatCardTemplate[] = CAT_CARD_POOL,
+): CatCardTemplate {
+  const safePool = pool.length > 0 ? pool : CAT_CARD_POOL;
+  const buckets: Record<CatRarity, CatCardTemplate[]> = { N: [], R: [], SR: [], SSR: [], UR: [] };
+  for (const tpl of safePool) {
+    buckets[tpl.rarity].push(tpl);
   }
-  return CAT_CARD_POOL[CAT_CARD_POOL.length - 1];
+
+  const rawOdds = CAT_TIER_ODDS_BPS[payMode];
+  const activeTiers = CAT_RARITY_ORDER.filter((r) => buckets[r].length > 0);
+  const totalBps = activeTiers.reduce((sum, r) => sum + rawOdds[r], 0);
+  const clampedTierRoll = Math.max(
+    0,
+    Math.min(9999, Math.floor(Number.isFinite(tierRoll0to9999) ? tierRoll0to9999 : 0)),
+  );
+  const scaledTarget = (clampedTierRoll * totalBps) / 10000;
+
+  let chosenTier: CatRarity = activeTiers[activeTiers.length - 1] ?? "N";
+  let acc = 0;
+  let tierStart = 0;
+  let tierSpan = 1;
+  for (const rarity of activeTiers) {
+    const span = rawOdds[rarity];
+    if (scaledTarget < acc + span) {
+      chosenTier = rarity;
+      tierStart = acc;
+      tierSpan = Math.max(1, span);
+      break;
+    }
+    acc += span;
+  }
+
+  const bucket = buckets[chosenTier];
+  if (bucket.length <= 1) {
+    return bucket[0] ?? safePool[0];
+  }
+
+  let idx: number;
+  if (typeof intraRoll0to999999 === "number" && Number.isFinite(intraRoll0to999999)) {
+    const clampedIntra = Math.max(0, Math.min(999_999, Math.floor(intraRoll0to999999)));
+    idx = Math.floor((clampedIntra * bucket.length) / 1_000_000);
+  } else {
+    const localPos = Math.max(0, scaledTarget - tierStart);
+    idx = Math.floor((localPos * bucket.length) / tierSpan);
+  }
+
+  return bucket[Math.max(0, Math.min(bucket.length - 1, idx))] ?? safePool[0];
 }
 
 function isValidArtStyle(val: unknown): val is CatArtStyle {
@@ -501,7 +553,7 @@ export function toRoamingCatSpec(cat: OwnedCompanionCat): RoamingCatSpec {
     craft: cat.craft,
     hasWaxSeal: cat.hasWaxSeal,
     natureLabel: cat.natureLabel,
-    spriteUrl: spriteSpec?.poses?.sit ?? spriteSpec?.spriteUrl,
+    spriteUrl: spriteSpec?.spriteUrl,
     sprites: spriteSpec,
   };
 }

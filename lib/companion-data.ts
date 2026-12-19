@@ -1,6 +1,7 @@
 import { LETTER_TEMPLATES_COPY } from "@/lib/copy/hachimi";
 import { todayInDiaryZone } from "@/lib/entries";
 import {
+  ACTIVE_CAT_TEMPLATE_CODES,
   type CafeState,
   type CompanionLetter,
   DAILY_CHECKIN_STUDY_BOND,
@@ -64,6 +65,7 @@ type BootstrapRow = {
 export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSummary> {
   const today = todayInDiaryZone();
   const nowMs = Date.now();
+  const activeTemplateCodes = [...ACTIVE_CAT_TEMPLATE_CODES];
   const reunionId = `reunion_${today}`;
   const reunionBodyTemplate = LETTER_TEMPLATES_COPY.reunion.formatBody(999999);
 
@@ -91,6 +93,7 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
       FROM "companion_cats" c
       LEFT JOIN prev p ON true
       WHERE c."owner_id" = ${ownerId}::uuid
+        AND c."template_code" = ANY(${activeTemplateCodes}::text[])
       ORDER BY
         CASE
           WHEN p."study_cat_ids" IS NOT NULL
@@ -248,6 +251,8 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
       CROSS JOIN checkin_gate g
       WHERE g."just_checked_in"
         AND c."owner_id" = ${ownerId}::uuid
+        AND c."template_code" = ANY(${activeTemplateCodes}::text[])
+        AND NOT (COALESCE(u."cafe_state"->'barSlots', '[]'::jsonb) @> jsonb_build_array(c."id"::text))
         AND (
           (
             jsonb_typeof(u."study_cat_ids") = 'array'
@@ -288,6 +293,7 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
       ) AS "cats"
       FROM "companion_cats" c
       WHERE c."owner_id" = ${ownerId}::uuid
+        AND c."template_code" = ANY(${activeTemplateCodes}::text[])
     )
     SELECT
       u."stamps",

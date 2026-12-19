@@ -1,5 +1,6 @@
 import type { CatEyeState, CatPose, CatRigFrame } from "../../components/companion/cat-rig-types.ts";
 import type { CatArtStyle } from "./catalog-data.ts";
+import { SERIES_01_CATS } from "./series/series-01.ts";
 
 /** Self-hosted WebGL2 WASM runtime paths (synced from `@rive-app/webgl2`). */
 export const RIVE_WASM_URL = "/rive/rive.wasm";
@@ -90,7 +91,7 @@ export type RiveCatConfig = {
   defaultFacing?: 1 | -1;
   /**
    * When true (default), if the `.riv` does not expose a sleep input or numeric pose channel,
-   * sleeping gracefully falls back to the cat's curled-up `sleep.webp` + floating `z Z`.
+   * sleeping gracefully falls back to the cat's static `sit.webp` portrait.
    */
   fallbackSleepToStatic?: boolean;
   /** Preserve crisp nearest-neighbor scaling for pixel-style `.riv` artboards. */
@@ -148,40 +149,21 @@ const SHARED_PIXEL_RIG_BASE = {
 export const STUDY_RIVE_CAT_MANIFEST: RiveCatManifest = {
   defaultCat: null,
   byStyle: {},
-  byTemplate: {
-    journal_nuomi: {
-      ...SHARED_STUDY_RIG_BASE,
-      atlasUrl: "/nook/rig/atlases/journal_nuomi.webp",
-    },
-    journal_mianmian: {
-      ...SHARED_STUDY_RIG_BASE,
-      atlasUrl: "/nook/rig/atlases/journal_mianmian.webp",
-    },
-    journal_guihua: {
-      ...SHARED_STUDY_RIG_BASE,
-      atlasUrl: "/nook/rig/atlases/journal_guihua.webp",
-    },
-    pixel_mantou: {
-      ...SHARED_PIXEL_RIG_BASE,
-      atlasUrl: "/nook/rig/atlases/pixel_mantou.webp",
-      outlineColor: "#2B201A",
-    },
-    pixel_youtiao: {
-      ...SHARED_PIXEL_RIG_BASE,
-      atlasUrl: "/nook/rig/atlases/pixel_youtiao.webp",
-      outlineColor: "#2B1D12",
-    },
-    pixel_zhishi: {
-      ...SHARED_PIXEL_RIG_BASE,
-      atlasUrl: "/nook/rig/atlases/pixel_zhishi.webp",
-      outlineColor: "#231F1D",
-    },
-    pixel_meiqiu: {
-      ...SHARED_PIXEL_RIG_BASE,
-      atlasUrl: "/nook/rig/atlases/pixel_meiqiu.webp",
-      outlineColor: "#14131A",
-    },
-  },
+  byTemplate: Object.fromEntries(
+    SERIES_01_CATS.map((cat) => [
+      cat.templateCode,
+      cat.artStyle === "pixel"
+        ? {
+            ...SHARED_PIXEL_RIG_BASE,
+            atlasUrl: `/nook/rig/atlases/${cat.templateCode}.webp`,
+            outlineColor: cat.outlineColor ?? "#2B201A",
+          }
+        : {
+            ...SHARED_STUDY_RIG_BASE,
+            atlasUrl: `/nook/rig/atlases/${cat.templateCode}.webp`,
+          },
+    ]),
+  ),
 };
 
 /**

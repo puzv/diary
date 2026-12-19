@@ -20,7 +20,8 @@ import {
 } from "./rive-manifest";
 
 let wasmConfigured = false;
-let webgl2SupportedCache: boolean | null = null;
+
+export { isWebGL2Supported } from "./native-rig-webgl2";
 
 /** Configure `@rive-app/webgl2` to load self-hosted WASM from `/rive/*` (zero external CDN). */
 export function ensureRiveWasmConfigured(): void {
@@ -31,24 +32,6 @@ export function ensureRiveWasmConfigured(): void {
     "state-machine-inputs",
   ];
   wasmConfigured = true;
-}
-
-/** Detect browser WebGL2 support once so unsupported environments gracefully fall back to static sprites. */
-export function isWebGL2Supported(): boolean {
-  if (typeof document === "undefined") return false;
-  if (webgl2SupportedCache !== null) return webgl2SupportedCache;
-  try {
-    const probe = document.createElement("canvas");
-    const gl = probe.getContext("webgl2", { failIfMajorPerformanceCaveat: false });
-    webgl2SupportedCache = Boolean(gl);
-    if (gl) {
-      const ext = gl.getExtension("WEBGL_lose_context");
-      ext?.loseContext();
-    }
-  } catch {
-    webgl2SupportedCache = false;
-  }
-  return webgl2SupportedCache;
 }
 
 export type UnifiedRiveInputHandle = {

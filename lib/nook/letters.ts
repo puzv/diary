@@ -170,13 +170,3 @@ export function buildCafeMilestoneLetter(catName: string, today: string): Compan
     giftClaimed: false,
   };
 }
-
-export function calendarDaysBetween(earlierDate: string | null, laterDate: string): number {
-  if (!earlierDate || !/^\d{4}-\d{2}-\d{2}$/.test(earlierDate) || !/^\d{4}-\d{2}-\d{2}$/.test(laterDate)) {
-    return 0;
-  }
-  const a = Date.parse(`${earlierDate}T00:00:00Z`);
-  const b = Date.parse(`${laterDate}T00:00:00Z`);
-  if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return 0;
-  return Math.floor((b - a) / 86_400_000);
-}

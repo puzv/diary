@@ -3,10 +3,15 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
+import { CAT_CARD_POOL } from "../lib/nook/cat-pool.ts";
 import { NativeRigCore, type NativeRigBundleData, evalCubicBezierY } from "../lib/nook/native-rig-engine.ts";
+import { parseHexRgb01 } from "../lib/nook/native-rig-webgl2.ts";
+import { matchesImageMagicBytes } from "../lib/photo-guard.ts";
 
 const BUNDLE_PATH = path.resolve(process.cwd(), "public/nook/rig/study-cat-rig.json");
 const BUNDLE_DATA = JSON.parse(fs.readFileSync(BUNDLE_PATH, "utf-8")) as NativeRigBundleData;
+const PIXEL_BUNDLE_PATH = path.resolve(process.cwd(), "public/nook/rig/pixel-cat-rig.json");
+const PIXEL_BUNDLE_DATA = JSON.parse(fs.readFileSync(PIXEL_BUNDLE_PATH, "utf-8")) as NativeRigBundleData;
 
 function triSignedArea(pts: Float32Array, a: number, b: number, c: number): number {
   const x0 = pts[a * 2];
@@ -178,7 +183,7 @@ test("NativeRigCore delivers single pet trigger to BOTH Eyes and PetReaction sim
   assert.equal(core.getLayerStateIds().Eyes, "0:520");
 });
 
-test("Shipped skeletal rig bundles (study, pixel) preserve bind-pose identity, zero triangle inversions, and all 7 WebP atlases exist", () => {
+test("Shipped skeletal rig bundles (study, pixel) preserve bind-pose identity, zero triangle inversions, and all 40 WebP atlases exist", () => {
   const bundles = [
     { file: "study-cat-rig.json", earsBehindHead: false },
     { file: "pixel-cat-rig.json", earsBehindHead: true },
@@ -258,19 +263,14 @@ test("Shipped skeletal rig bundles (study, pixel) preserve bind-pose identity, z
     }
   }
 
-  const allActiveCats = [
-    "journal_nuomi",
-    "journal_mianmian",
-    "journal_guihua",
-    "pixel_mantou",
-    "pixel_youtiao",
-    "pixel_zhishi",
-    "pixel_meiqiu",
-  ];
+  const allActiveCats = CAT_CARD_POOL.map((c) => c.templateCode);
+  assert.equal(allActiveCats.length, 40);
   for (const code of allActiveCats) {
     const atlasPath = path.resolve(process.cwd(), "public/nook/rig/atlases", `${code}.webp`);
     assert.ok(fs.existsSync(atlasPath), `Missing WebP atlas for ${code}`);
     assert.ok(fs.statSync(atlasPath).size > 4096, `Unexpectedly small WebP atlas for ${code}`);
+    const header = fs.readFileSync(atlasPath).subarray(0, 12);
+    assert.equal(matchesImageMagicBytes(header, "image/webp"), true, `Invalid WebP header for ${code}`);
   }
 });
 
@@ -440,4 +440,93 @@ test("V7 60fps rigs keep WalkGroundShadow floor-pinned during hops and lock pixe
     assert.ok(Math.abs(distL1 - distL0) < 1e-4, `${animName}: EarL sheared relative to HeadOpen under pixelSnapHead`);
     assert.ok(Math.abs(distR1 - distR0) < 1e-4, `${animName}: EarR sheared relative to HeadOpen under pixelSnapHead`);
   }
+});
+
+test("pixel-cat-rig.json executes full StudyCatSM state transitions, dual-layer pet trigger, extended poses & gaze clamping", () => {
+  const core = new NativeRigCore(PIXEL_BUNDLE_DATA);
+  assert.equal(core.getLayerStateIds().Posture, "0:510"); // Sit
+  assert.equal(core.getLayerStateIds().Eyes, "0:520"); // NaturalBlink
+  assert.equal(core.getLayerStateIds().PetReaction, "0:530"); // PetNeutral
+
+  // Walk -> Stand (1.2s residual speed) -> SitDown -> Sit
+  core.setBoolean("isWalking", true);
+  core.setNumber("pose", 1);
+  core.setNumber("speed", 0.7);
+  stepMs(core, 450);
+  assert.equal(core.getLayerStateIds().Posture, "0:511"); // Walk
+
+  core.setBoolean("isWalking", false);
+  core.setNumber("pose", 0);
+  stepMs(core, 60);
+  assert.equal(core.getLayerStateIds().Posture, "0:517"); // Stand
+
+  stepMs(core, 1250);
+  assert.equal(core.getLayerStateIds().Posture, "0:523"); // SitDown
+
+  stepMs(core, 650);
+  assert.equal(core.getLayerStateIds().Posture, "0:510"); // Sit
+
+  // Sit -> SitToSleep -> Sleep -> wake directly
+  core.setBoolean("isSleeping", true);
+  core.setNumber("pose", 2);
+  stepMs(core, 40);
+  assert.equal(core.getLayerStateIds().Posture, "0:525"); // SitToSleep
+  stepMs(core, 380);
+  assert.equal(core.getLayerStateIds().Posture, "0:512"); // Sleep
+  core.setBoolean("isSleeping", false);
+  core.setNumber("pose", 0);
+  stepMs(core, 1200);
+  assert.equal(core.getLayerStateIds().Posture, "0:510"); // Sit
+
+  // Dual-layer pet trigger + retrigger
+  core.fireTrigger("pet");
+  core.advance(1 / 60);
+  assert.equal(core.getLayerStateIds().Eyes, "0:521");
+  assert.equal(core.getLayerStateIds().PetReaction, "0:531");
+  stepMs(core, 400);
+  core.fireTrigger("pet");
+  core.advance(1 / 60);
+  stepMs(core, 700);
+  assert.equal(core.getLayerStateIds().PetReaction, "0:531");
+  stepMs(core, 350);
+  assert.equal(core.getLayerStateIds().PetReaction, "0:530");
+  assert.equal(core.getLayerStateIds().Eyes, "0:520");
+
+  // Extended poses + extreme gaze clamping remain finite
+  for (const { boolName, poseCode, expectedState } of [
+    { boolName: "isEating", poseCode: 4, expectedState: "0:514" },
+    { boolName: "isPlaying", poseCode: 5, expectedState: "0:515" },
+    { boolName: "isGrooming", poseCode: 6, expectedState: "0:522" },
+    { boolName: "isStretching", poseCode: 7, expectedState: "0:516" },
+  ]) {
+    core.setBoolean(boolName, true);
+    core.setNumber("pose", poseCode);
+    core.setNumber("lookX", 100);
+    core.setNumber("lookY", -100);
+    stepMs(core, 700);
+    assert.equal(core.getLayerStateIds().Posture, expectedState);
+    const meshes = core.evaluateDrawablesArtboard(false);
+    for (const m of meshes) {
+      for (let j = 0; j < m.points.length; j++) {
+        assert.ok(Number.isFinite(m.points[j]), `Non-finite vertex in pixel rig ${m.name} during ${boolName}`);
+      }
+    }
+    core.setBoolean(boolName, false);
+    core.setNumber("pose", 0);
+    stepMs(core, 900);
+    assert.equal(core.getLayerStateIds().Posture, "0:510");
+  }
+});
+
+test("parseHexRgb01 converts valid 6-digit hex strings and falls back safely on invalid input", () => {
+  const fb: [number, number, number] = [0.2, 0.3, 0.4];
+  assert.deepEqual(parseHexRgb01("#ff8000", fb), [1, 128 / 255, 0]);
+  assert.deepEqual(parseHexRgb01("  #00FF00  ", fb), [0, 1, 0]);
+  assert.deepEqual(parseHexRgb01("336699", fb), [0x33 / 255, 0x66 / 255, 0x99 / 255]);
+
+  assert.equal(parseHexRgb01(undefined, fb), fb);
+  assert.equal(parseHexRgb01("", fb), fb);
+  assert.equal(parseHexRgb01("#fff", fb), fb);
+  assert.equal(parseHexRgb01("#12345g", fb), fb);
+  assert.equal(parseHexRgb01("#1234567", fb), fb);
 });

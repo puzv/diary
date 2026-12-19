@@ -363,7 +363,7 @@ export function AuthForm({ mode, action, next, enhanced = false, minimal = false
           disabled={pending}
         >
           {pending ? (
-            <span className="inline-flex items-center justify-center gap-2">
+            <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
               <PaperFoldLoader size={14} tone="onDark" />
               <span>{copy.pending}</span>
             </span>

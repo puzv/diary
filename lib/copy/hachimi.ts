@@ -7,6 +7,8 @@
  * can import it directly.
  */
 
+import { SERIES_01_CATS } from "../nook/series/series-01.ts";
+
 export const NOOK_DEFAULTS_COPY = {
   defaultWallNoteText: "留一盏小灯，把今天慢慢写完",
   previewCatName: "糯米",
@@ -159,50 +161,25 @@ export const CAT_BINDER_COPY = {
     4: "加盖立体朱砂金边「🐾 知己火漆章」，并寄出满阶纪念书信",
     5: "已臻传世满阶 · 永久钤印朱砂知己火漆章",
   },
-  templates: {
-    journal_mianmian: {
-      defaultName: "棉棉",
-      natureLabel: "怯生好奇",
-      favoriteFood: "温牛奶泡芙",
-      quote: "“总爱从硬壳日记本后探出半颗白绒脑袋，替你压住那枚朱红书签。”",
-    },
-    pixel_mantou: {
-      defaultName: "馒头",
-      natureLabel: "温吞恋暖",
-      favoriteFood: "流心奶黄包",
-      quote: "“揣着爪子团在微热的桌角，像一枚方方正正的白面团，陪你把碎事写完。”",
-    },
-    journal_nuomi: {
-      defaultName: "糯米",
-      natureLabel: "粘人爱蹭",
-      favoriteFood: "焦香小鱼饼",
-      quote: "“每次写到第三行，它就会迈着软步凑过来，把毛茸茸的下巴搁在你手腕旁。”",
-    },
-    pixel_youtiao: {
-      defaultName: "油条",
-      natureLabel: "爽朗贪吃",
-      favoriteFood: "芝麻酥鱼干",
-      quote: "“带着刚出炉般的暖橘像素颗粒，总在浅橡木地板上踩出轻快细碎的节拍。”",
-    },
-    journal_guihua: {
-      defaultName: "桂花",
-      natureLabel: "慵懒向阳",
-      favoriteFood: "桂花蜜冻干",
-      quote: "“月色斜过拱窗台时，它的胡须与尾尖也会跟着镀上一层薄薄的清辉。”",
-    },
-    pixel_zhishi: {
-      defaultName: "芝士",
-      natureLabel: "机灵好动",
-      favoriteFood: "海盐芝士粒",
-      quote: "“像从旧掌机屏幕里跃出的三花小猫，巡视书桌时会留下几声清亮的电子轻音。”",
-    },
-    pixel_meiqiu: {
-      defaultName: "煤球",
-      natureLabel: "沉静守夜",
-      favoriteFood: "木鱼花罐头",
-      quote: "“深夜拧暗房灯后，它便端坐在墨色阴影里，一双金瞳像两盏不灭的小星灯。”",
-    },
-  },
+  templates: Object.fromEntries(
+    SERIES_01_CATS.map((cat) => [
+      cat.templateCode,
+      {
+        defaultName: cat.defaultName,
+        natureLabel: cat.natureLabel,
+        favoriteFood: cat.favoriteFood,
+        quote: cat.quote,
+      },
+    ]),
+  ) as Record<
+    string,
+    {
+      readonly defaultName: string;
+      readonly natureLabel: string;
+      readonly favoriteFood: string;
+      readonly quote: string;
+    }
+  >,
 } as const;
 
 export const LETTER_TEMPLATES_COPY = {

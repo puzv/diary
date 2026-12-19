@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 
 import { getPrisma } from "@/lib/prisma";
 import {
+  ACTIVE_CAT_TEMPLATE_CODES,
   CAFE_DOME_ORDER_MULTS,
   CAFE_ESPRESSO_BASE_RATES,
   CAFE_VINYL_CAP_HOURS,
@@ -14,9 +15,16 @@ import {
   type StudyFeedState,
 } from "@/lib/nook-catalog";
 
-import { REQUEST_ID_RE, UUID_RE, isPgUniqueViolation } from "./idempotency-guard";
+export const ACTIVE_CAT_TEMPLATE_CODES_ARR = [...ACTIVE_CAT_TEMPLATE_CODES];
 
-export { REQUEST_ID_RE, UUID_RE, isPgUniqueViolation };
+import {
+  REQUEST_ID_RE,
+  UUID_RE,
+  isPgUniqueViolation,
+  runWithIdempotentOpRecovery,
+} from "./idempotency-guard";
+
+export { REQUEST_ID_RE, UUID_RE, isPgUniqueViolation, runWithIdempotentOpRecovery };
 
 export type DailyCheckinResult =
   | { ok: false }
@@ -79,6 +87,8 @@ export type PromoteCatCardResult =
       cat: OwnedCompanionCat;
       letters: CompanionLetter[];
       nextLabel: string;
+      cafeState?: CafeState;
+      serverNowMs?: number;
     }
   | { ok: false; message: string };
 
@@ -212,6 +222,7 @@ export function ownedCatsJsonSelectSql(ownerId: string): Prisma.Sql {
     ) AS "cats"
     FROM "companion_cats" c
     WHERE c."owner_id" = ${ownerId}::uuid
+      AND c."template_code" = ANY(${ACTIVE_CAT_TEMPLATE_CODES_ARR}::text[])
   `;
 }
 
@@ -224,6 +235,7 @@ export function barMultSumForCurSql(ownerId: string): Prisma.Sql {
       SELECT SUM(${CAFE_CAT_TIP_MULT_MC_SQL})
       FROM "companion_cats" mc
       WHERE mc."owner_id" = ${ownerId}::uuid
+        AND mc."template_code" = ANY(${ACTIVE_CAT_TEMPLATE_CODES_ARR}::text[])
         AND (mc."id"::text = c."bar0" OR mc."id"::text = c."bar1")
     ), 0.0)
   `;

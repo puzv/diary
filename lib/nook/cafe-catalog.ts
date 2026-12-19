@@ -1,4 +1,5 @@
 import { type OwnedCompanionCat, getCatTierMeta } from "./cat-pool.ts";
+import { SERIES_01_CATS } from "./series/series-01.ts";
 
 /**
  * Isolated Stage 3 Cat Cafe Domain Module.
@@ -65,72 +66,20 @@ export type CafeRecipe = {
   universalDual?: boolean;
 };
 
-/** Signature cafe drink/pastry for every Series 01 cat template. */
-export const CAFE_SIGNATURE_RECIPES: readonly CafeRecipe[] = [
-  {
-    id: "sig_mianmian",
-    icon: "🧁",
-    name: "热牛奶鱼饼泡芙",
-    tags: ["点心", "治愈"],
-    reqTemplates: ["journal_mianmian"],
-    baseTip: 14,
-    combo: false,
-  },
-  {
-    id: "sig_mantou",
-    icon: "🍡",
-    name: "8-bit 暖桌奶黄包",
-    tags: ["点心", "暖胃"],
-    reqTemplates: ["pixel_mantou"],
-    baseTip: 13,
-    combo: false,
-  },
-  {
-    id: "sig_nuomi",
-    icon: "☕",
-    name: "猫爪焦糖拿铁",
-    tags: ["热饮", "香甜"],
-    reqTemplates: ["journal_nuomi"],
-    baseTip: 14,
-    combo: false,
-  },
-  {
-    id: "sig_youtiao",
-    icon: "🥨",
-    name: "芝麻酥脆豆乳卷",
-    tags: ["点心", "香甜"],
-    reqTemplates: ["pixel_youtiao"],
-    baseTip: 14,
-    combo: false,
-  },
-  {
-    id: "sig_guihua",
-    icon: "🌼",
-    name: "月光桂花冰美式",
-    tags: ["清茶", "治愈"],
-    reqTemplates: ["journal_guihua"],
-    baseTip: 15,
-    combo: false,
-  },
-  {
-    id: "sig_zhishi",
-    icon: "🧀",
-    name: "半熟海盐芝士挞",
-    tags: ["点心", "香甜"],
-    reqTemplates: ["pixel_zhishi"],
-    baseTip: 15,
-    combo: false,
-  },
-  {
-    id: "sig_meiqiu",
-    icon: "🌌",
-    name: "星夜黑巧热可可",
-    tags: ["热饮", "治愈"],
-    reqTemplates: ["pixel_meiqiu"],
-    baseTip: 16,
-    combo: false,
-  },
-] as const;
+/** Signature cafe drink/pastry for every Series 01 cat template (derived from single source of truth). */
+export const CAFE_SIGNATURE_RECIPES: readonly CafeRecipe[] = SERIES_01_CATS.map((cat) => ({
+  id: cat.signatureRecipe.id,
+  icon: cat.signatureRecipe.icon,
+  name: cat.signatureRecipe.name,
+  tags: cat.signatureRecipe.tags,
+  reqTemplates: [cat.templateCode],
+  baseTip: cat.signatureRecipe.baseTip,
+  combo: false,
+}));
+
+const CAFE_SIGNATURE_BY_TEMPLATE: ReadonlyMap<string, CafeRecipe> = new Map(
+  CAFE_SIGNATURE_RECIPES.map((rec) => [rec.reqTemplates[0] ?? "", rec]),
+);
 
 export const CAFE_COMBO_RECIPES: readonly CafeRecipe[] = [
   {
@@ -162,7 +111,7 @@ export const CAFE_COMBO_RECIPES: readonly CafeRecipe[] = [
   },
 ] as const;
 
-export const UNIVERSAL_DUAL_COMBO_RECIPE: CafeRecipe = {
+const UNIVERSAL_DUAL_COMBO_RECIPE: CafeRecipe = {
   id: "combo_house_duet",
   icon: "🐾",
   name: "双猫主理拼配特调",
@@ -254,10 +203,7 @@ function clampEquipLv(val: unknown): 1 | 2 | 3 {
 }
 
 export function getSignatureRecipeForTemplate(templateCode: string): CafeRecipe {
-  return (
-    CAFE_SIGNATURE_RECIPES.find((r) => r.reqTemplates[0] === templateCode) ??
-    CAFE_SIGNATURE_RECIPES[0]
-  );
+  return CAFE_SIGNATURE_BY_TEMPLATE.get(templateCode) ?? CAFE_SIGNATURE_RECIPES[0];
 }
 
 export function normalizeCafeState(
@@ -318,7 +264,7 @@ export function normalizeCafeState(
   };
 }
 
-export function getBarCats(
+function getBarCats(
   barSlots: readonly [string | null, string | null],
   ownedCats: readonly OwnedCompanionCat[],
 ): OwnedCompanionCat[] {
@@ -363,7 +309,7 @@ export function computeCafeHourlyRate(
   return Math.round(basePerCat * multSum);
 }
 
-export function getCafeJarCapHours(equipLevels: CafeEquipLevels): number {
+function getCafeJarCapHours(equipLevels: CafeEquipLevels): number {
   return CAFE_VINYL_CAP_HOURS[equipLevels.vinyl - 1] ?? 24;
 }
 

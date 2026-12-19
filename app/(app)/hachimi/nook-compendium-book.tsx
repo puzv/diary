@@ -169,6 +169,9 @@ export function NookCompendiumBook({
       if (filter === "journal" || filter === "pixel") {
         return tpl.artStyle === filter;
       }
+      if (filter === "UR" || filter === "SSR" || filter === "SR" || filter === "R" || filter === "N") {
+        return (owned?.rarity ?? tpl.rarity) === filter;
+      }
       return true;
     });
   }, [filter, fish, ownedByTemplate]);

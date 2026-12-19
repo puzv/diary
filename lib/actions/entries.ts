@@ -5,122 +5,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireUser } from "@/lib/auth";
-import {
-  isMood,
-  isValidEntryDate,
-  todayInDiaryZone,
-  type Mood,
-} from "@/lib/entries";
+import { todayInDiaryZone } from "@/lib/entries";
+import { parseEntryForm } from "@/lib/entry-form-validation";
 import type { EntryState } from "@/lib/entry-state";
-import { DAILY_DIARY_STUDY_BOND } from "@/lib/nook-catalog";
+import { ACTIVE_CAT_TEMPLATE_CODES, DAILY_DIARY_STUDY_BOND } from "@/lib/nook-catalog";
 
 import { isNotebookId } from "@/lib/notebook-data";
-import { parseTagsInput } from "@/lib/tags";
-
-type PhotoRef = { id: string; caption: string };
-
-function parsePhotosJson(raw: FormDataEntryValue | null): PhotoRef[] | null {
-  if (typeof raw !== "string" || !raw.trim()) return null;
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return null;
-    const refs: PhotoRef[] = [];
-    const seen = new Set<string>();
-    for (const item of parsed) {
-      if (!item || typeof item !== "object") continue;
-      const id = String((item as Record<string, unknown>).id ?? "");
-      if (!isNotebookId(id) || seen.has(id)) continue;
-      seen.add(id);
-      const caption = String((item as Record<string, unknown>).caption ?? "")
-        .replace(/\u0000/g, "")
-        .trim()
-        .slice(0, 200);
-      refs.push({ id, caption });
-      if (refs.length >= 3) break;
-    }
-    return refs;
-  } catch {
-    return null;
-  }
-}
-
-type ParsedEntry =
-  | {
-      ok: true;
-      date: string;
-      title: string | null;
-      body: string;
-      mood: Mood | null;
-      tags: string[];
-      photos: PhotoRef[] | null;
-    }
-  | {
-      ok: false;
-      state: EntryState;
-    };
 
 function toDatabaseDate(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
-}
-
-function parseEntryForm(formData: FormData): ParsedEntry {
-  const rawDate = String(formData.get("date") ?? "").trim();
-  const rawTitle = String(formData.get("title") ?? "");
-  // HTML form submissions can encode textarea newlines as CRLF. Drafts and the
-  // editor count LF, including for the 50,000-character body limit.
-  const body = String(formData.get("body") ?? "").replace(/\r\n/g, "\n");
-  const rawMood = String(formData.get("mood") ?? "").trim();
-  const tags = parseTagsInput(String(formData.get("tags") ?? ""));
-  const photos = parsePhotosJson(formData.get("photos_json"));
-  const fieldErrors: NonNullable<EntryState["fieldErrors"]> = {};
-
-  if (!rawDate) {
-    fieldErrors.date = "请选择这一篇的日期。";
-  } else if (!isValidEntryDate(rawDate)) {
-    fieldErrors.date = "日期格式不正确。";
-  }
-
-  const title = rawTitle.trim() || null;
-  if (title && title.length > 200) {
-    fieldErrors.title = "标题最多 200 个字。";
-  }
-
-  if (!body.trim()) {
-    fieldErrors.body = "正文不能为空，写一句也可以。";
-  } else if (body.length > 50_000) {
-    fieldErrors.body = "正文最多 50,000 个字。";
-  }
-
-  let mood: Mood | null = null;
-  if (rawMood) {
-    const parsedMood = Number(rawMood);
-    if (!isMood(parsedMood)) {
-      fieldErrors.mood = "请选择有效的情绪标记。";
-    } else {
-      mood = parsedMood;
-    }
-  }
-
-  if (Object.keys(fieldErrors).length > 0) {
-    return {
-      ok: false,
-      state: {
-        status: "error",
-        message: "还有几处需要调整。",
-        fieldErrors,
-      },
-    };
-  }
-
-  return {
-    ok: true,
-    date: rawDate,
-    title,
-    body,
-    mood,
-    tags,
-    photos,
-  };
 }
 
 const stale: EntryState = { status: "error", message: "日记或草稿已在其他页面更改。请保留当前文字，再重新打开。" };
@@ -156,7 +49,8 @@ async function publish(formData: FormData, editing: boolean): Promise<EntryState
     : null;
   const hasRequestedPhotos = Boolean(parsed.photos && parsed.photos.length > 0);
   const diaryBondToday = todayInDiaryZone();
-  const lockKey = id.toLowerCase();
+  const activeTemplateCodes = [...ACTIVE_CAT_TEMPLATE_CODES];
+  const lockKey = `${user.id}:${id.toLowerCase()}`;
 
   try {
     const [row] = await prisma.$queryRaw<PublishCteRow[]>`
@@ -310,7 +204,7 @@ async function publish(formData: FormData, editing: boolean): Promise<EntryState
         WHERE dm.created
           AND owner_id = ${user.id}::uuid
           AND last_diary_bond_date IS DISTINCT FROM ${diaryBondToday}::date
-        RETURNING study_cat_ids, roaming_cat_id
+        RETURNING study_cat_ids, roaming_cat_id, cafe_state
       ),
       diary_cat_bond AS (
         UPDATE companion_cats c
@@ -319,6 +213,8 @@ async function publish(formData: FormData, editing: boolean): Promise<EntryState
           updated_at = CURRENT_TIMESTAMP
         FROM diary_bond_gate g
         WHERE c.owner_id = ${user.id}::uuid
+          AND c.template_code = ANY(${activeTemplateCodes}::text[])
+          AND NOT (COALESCE(g.cafe_state->'barSlots', '[]'::jsonb) @> jsonb_build_array(c.id::text))
           AND (
             (
               jsonb_typeof(g.study_cat_ids) = 'array'

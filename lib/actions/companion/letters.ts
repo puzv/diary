@@ -8,8 +8,8 @@ import {
   type ClaimLetterGiftResult,
   REQUEST_ID_RE,
   fetchExistingOpPayload,
-  isPgUniqueViolation,
   opKeyCleanupSql,
+  runWithIdempotentOpRecovery,
 } from "./shared";
 
 /**
@@ -19,7 +19,7 @@ export async function runOpenCompanionLetter(letterId: string): Promise<{ ok: bo
   const { user } = await requireUser();
   if (!letterId || letterId.length > 80) return { ok: false };
 
-  await getPrisma().$executeRaw`
+  const updatedRows = await getPrisma().$executeRaw`
     UPDATE "companion_profiles" p
     SET
       "letters" = COALESCE((
@@ -37,9 +37,19 @@ export async function runOpenCompanionLetter(letterId: string): Promise<{ ok: bo
       ), '[]'::jsonb),
       "updated_at" = CURRENT_TIMESTAMP
     WHERE p."owner_id" = ${user.id}::uuid
+      AND EXISTS (
+        SELECT 1
+        FROM jsonb_array_elements(
+          CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
+        ) AS elem
+        WHERE elem->>'id' = ${letterId}
+          AND COALESCE((elem->>'unread')::boolean, false)
+      )
   `;
 
-  revalidatePath("/hachimi");
+  if (updatedRows > 0) {
+    revalidatePath("/hachimi");
+  }
   return { ok: true };
 }
 
@@ -49,6 +59,7 @@ type ClaimLetterRow = {
     giftFish?: number;
     letters?: unknown;
   } | null;
+  maybe_raced?: boolean;
 };
 
 /**
@@ -63,78 +74,92 @@ export async function runClaimCompanionLetterGift(
     return { ok: false, message: "请求参数无效，请重试。" };
   }
 
-  let payload: ClaimLetterRow["payload"] = null;
-  try {
-    const [row] = await getPrisma().$queryRaw<ClaimLetterRow[]>`
-      WITH cleanup AS (
-        ${opKeyCleanupSql(user.id)}
-      ), existing_op AS (
-        SELECT "result_payload"
-        FROM "companion_op_keys"
-        WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
-      ), locked_profile AS MATERIALIZED (
-        SELECT "owner_id", "letters"
-        FROM "companion_profiles"
-        WHERE "owner_id" = ${user.id}::uuid
-        FOR UPDATE
-      ), target_gift AS (
-        SELECT
-          p."owner_id",
-          GREATEST(0, LEAST(100, COALESCE((elem->>'giftFish')::int, 0))) AS "gift_fish"
-        FROM locked_profile p,
-        LATERAL jsonb_array_elements(
-          CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
-        ) AS elem
-        WHERE elem->>'id' = ${letterId}
-          AND NOT COALESCE((elem->>'giftClaimed')::boolean, false)
-          AND GREATEST(0, COALESCE((elem->>'giftFish')::int, 0)) > 0
-        LIMIT 1
-      ), updated AS (
-        UPDATE "companion_profiles" p
-        SET
-          "fish" = p."fish" + tg."gift_fish",
-          "letters" = COALESCE((
-            SELECT jsonb_agg(
-              CASE
-                WHEN elem->>'id' = ${letterId}
-                THEN elem || jsonb_build_object('unread', false, 'giftClaimed', true)
-                ELSE elem
-              END
-              ORDER BY ord ASC
+  const row = await runWithIdempotentOpRecovery<
+    ClaimLetterRow,
+    NonNullable<ClaimLetterRow["payload"]>
+  >(
+    async () => {
+      const [res] = await getPrisma().$queryRaw<ClaimLetterRow[]>`
+        WITH cleanup AS (
+          ${opKeyCleanupSql(user.id)}
+        ), existing_op AS (
+          SELECT "result_payload"
+          FROM "companion_op_keys"
+          WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
+        ), snap_profile AS MATERIALIZED (
+          SELECT p.ctid AS "snap_ctid"
+          FROM "companion_profiles" p
+          WHERE p."owner_id" = ${user.id}::uuid
+        ), locked_profile AS MATERIALIZED (
+          SELECT p.ctid AS "cur_ctid", p."owner_id", p."letters"
+          FROM "companion_profiles" p
+          WHERE p."owner_id" = ${user.id}::uuid
+          FOR UPDATE
+        ), target_gift AS (
+          SELECT
+            p."owner_id",
+            GREATEST(0, LEAST(100, COALESCE((elem->>'giftFish')::int, 0))) AS "gift_fish"
+          FROM locked_profile p,
+          LATERAL jsonb_array_elements(
+            CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
+          ) AS elem
+          WHERE elem->>'id' = ${letterId}
+            AND NOT COALESCE((elem->>'giftClaimed')::boolean, false)
+            AND GREATEST(0, COALESCE((elem->>'giftFish')::int, 0)) > 0
+          LIMIT 1
+        ), updated AS (
+          UPDATE "companion_profiles" p
+          SET
+            "fish" = p."fish" + tg."gift_fish",
+            "letters" = COALESCE((
+              SELECT jsonb_agg(
+                CASE
+                  WHEN elem->>'id' = ${letterId}
+                  THEN elem || jsonb_build_object('unread', false, 'giftClaimed', true)
+                  ELSE elem
+                END
+                ORDER BY ord ASC
+              )
+              FROM jsonb_array_elements(
+                CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
+              ) WITH ORDINALITY AS arr(elem, ord)
+            ), '[]'::jsonb),
+            "updated_at" = CURRENT_TIMESTAMP
+          FROM target_gift tg
+          WHERE p."owner_id" = tg."owner_id"
+            AND NOT EXISTS (SELECT 1 FROM existing_op)
+          RETURNING p."fish", tg."gift_fish", p."letters"
+        ), saved_op AS (
+          INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+          SELECT
+            ${user.id}::uuid,
+            ${requestId},
+            'CLAIM_LETTER_GIFT',
+            jsonb_build_object(
+              'fish', u."fish",
+              'giftFish', u."gift_fish",
+              'letters', u."letters"
             )
-            FROM jsonb_array_elements(
-              CASE WHEN jsonb_typeof(p."letters") = 'array' THEN p."letters" ELSE '[]'::jsonb END
-            ) WITH ORDINALITY AS arr(elem, ord)
-          ), '[]'::jsonb),
-          "updated_at" = CURRENT_TIMESTAMP
-        FROM target_gift tg
-        WHERE p."owner_id" = tg."owner_id"
-          AND NOT EXISTS (SELECT 1 FROM existing_op)
-        RETURNING p."fish", tg."gift_fish", p."letters"
-      ), saved_op AS (
-        INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+          FROM updated u
+          RETURNING "result_payload"
+        )
         SELECT
-          ${user.id}::uuid,
-          ${requestId},
-          'CLAIM_LETTER_GIFT',
-          jsonb_build_object(
-            'fish', u."fish",
-            'giftFish', u."gift_fish",
-            'letters', u."letters"
-          )
-        FROM updated u
-        RETURNING "result_payload"
-      )
-      SELECT COALESCE(
-        (SELECT "result_payload" FROM existing_op),
-        (SELECT "result_payload" FROM saved_op)
-      ) AS "payload"
-    `;
-    payload = row?.payload ?? null;
-  } catch (error) {
-    if (!isPgUniqueViolation(error)) throw error;
-    payload = await fetchExistingOpPayload<NonNullable<ClaimLetterRow["payload"]>>(user.id, requestId);
-  }
+          COALESCE(
+            (SELECT "result_payload" FROM existing_op),
+            (SELECT "result_payload" FROM saved_op)
+          ) AS "payload",
+          ((SELECT "snap_ctid" FROM snap_profile) IS DISTINCT FROM (SELECT "cur_ctid" FROM locked_profile)) AS "maybe_raced"
+      `;
+      return res;
+    },
+    async () => ({
+      payload: await fetchExistingOpPayload<NonNullable<ClaimLetterRow["payload"]>>(
+        user.id,
+        requestId,
+      ),
+    }),
+  );
+  const payload = row?.payload ?? null;
 
   if (payload && typeof payload.fish === "number") {
     revalidatePath("/hachimi");

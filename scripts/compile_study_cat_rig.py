@@ -1,6 +1,6 @@
 """Compile `rive/study-cat/scene.rml` + `assets/*.webp` into a compact first-party
 WebGL2 skinned-mesh rig bundle (`public/nook/rig/study-cat-rig.json` +
-`public/nook/rig/study-cat-atlas.webp`).
+`public/nook/rig/atlases/journal_nuomi.webp`).
 
 Zero Rive runtime / WASM / splash dependency: `scene.rml` remains the single source
 of truth for skeleton hierarchy, LBS meshes, 16 animations, 3-layer state machine,
@@ -23,8 +23,8 @@ RIVE_DIR = REPO / "rive" / "study-cat"
 SCENE_RML = RIVE_DIR / "scene.rml"
 OUT_DIR = REPO / "public" / "nook" / "rig"
 OUT_JSON = OUT_DIR / "study-cat-rig.json"
-OUT_ATLAS = OUT_DIR / "study-cat-atlas.webp"
-ATLAS_PUBLIC_URL = "/nook/rig/study-cat-atlas.webp"
+OUT_ATLAS = OUT_DIR / "atlases" / "journal_nuomi.webp"
+ATLAS_PUBLIC_URL = "/nook/rig/atlases/journal_nuomi.webp"
 
 ATLAS_W = 512
 ATLAS_H = 576
