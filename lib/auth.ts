@@ -5,6 +5,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { AUTH_NEXT_HEADER, authPageHref, safeAuthNext } from "@/lib/auth-next";
+import { hasBearerAuthorizationScheme, readBearerToken } from "@/lib/bearer-token";
 import {
   digestSessionToken,
   hashPassword,
@@ -14,6 +15,7 @@ import {
 import { getPrisma } from "@/lib/prisma";
 
 export { normalizeUsername, passwordValidationMessage } from "@/lib/auth-rules";
+export { readBearerToken };
 export { digestSessionToken, hashPassword, verifyDummyPassword, verifyPassword };
 
 const SESSION_TOKEN_BYTES = 32;
@@ -154,14 +156,15 @@ export async function issueSession(
  * (1 network RTT), so a session or constraint failure cannot leave a half-registered
  * account behind.
  */
-export async function createAccountWithSession(
+export async function createAccountWithSessionAndUser(
   username: string,
   passwordHash: string,
-): Promise<string> {
+  maxAge = SESSION_COOKIE_MAX_AGE,
+): Promise<{ token: string; user: AuthUser }> {
   const now = new Date();
   const token = randomBytes(SESSION_TOKEN_BYTES).toString("base64url");
   const tokenDigest = digestSessionToken(token);
-  const expiresAt = new Date(now.getTime() + SESSION_COOKIE_MAX_AGE * 1000);
+  const expiresAt = new Date(now.getTime() + maxAge * 1000);
 
   const [created] = await getPrisma().$queryRaw<AuthUser[]>`
     WITH cleaned AS (
@@ -195,6 +198,14 @@ export async function createAccountWithSession(
   }
 
   writeCachedSession(tokenDigest, created, expiresAt);
+  return { token, user: created };
+}
+
+export async function createAccountWithSession(
+  username: string,
+  passwordHash: string,
+): Promise<string> {
+  const { token } = await createAccountWithSessionAndUser(username, passwordHash, SESSION_COOKIE_MAX_AGE);
   return token;
 }
 
@@ -242,10 +253,24 @@ function getSessionUser(
   return findSessionUser(token);
 }
 
-export const getCurrentSessionUser = cache(async (): Promise<AuthUser | null> => {
-  const cookieStore = await cookies();
+/**
+ * Reads the active session token from the current request. When an explicit
+ * `Authorization: Bearer ...` header is present, never fall back to cookies.
+ */
+export async function getCurrentRequestToken(): Promise<string | null> {
+  const requestHeaders = await headers();
+  const authHeader = requestHeaders.get("authorization");
+  if (hasBearerAuthorizationScheme(authHeader)) {
+    return readBearerToken(authHeader);
+  }
 
-  return getSessionUser(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  const cookieStore = await cookies();
+  return cookieStore.get(SESSION_COOKIE_NAME)?.value ?? null;
+}
+
+export const getCurrentSessionUser = cache(async (): Promise<AuthUser | null> => {
+  const token = await getCurrentRequestToken();
+  return getSessionUser(token ?? undefined);
 });
 
 /**

@@ -17,7 +17,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "check:solar-terms": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-solar-terms.mts",
-    "test": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/domain.test.mts tests/rive-manifest.test.mts tests/native-rig-engine.test.mts tests/audit-coverage.test.mts",
+    "test": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/domain.test.mts tests/rive-manifest.test.mts tests/native-rig-engine.test.mts tests/audit-coverage.test.mts tests/mobile-api.test.mts",
     "db:generate": "prisma generate",
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",

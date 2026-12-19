@@ -1,0 +1,26 @@
+import { runRenameCompanionCat } from "@/lib/actions/companion/cat-growth";
+import { mobileJson, parseJsonBody, requireMobileUser } from "@/lib/mobile-api";
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  const auth = await requireMobileUser();
+  if (!auth.ok) return auth.response;
+
+  const body = await parseJsonBody<{ name?: unknown }>(request);
+  if (!body.ok) return body.response;
+
+  const { name } = body.data;
+  if (typeof name !== "string") {
+    return mobileJson({ ok: false, message: "请输入 1–10 个字的小猫昵称。" }, 400);
+  }
+
+  try {
+    const { id } = await context.params;
+    const result = await runRenameCompanionCat(id, name);
+    return mobileJson(result, result.ok ? 200 : 400);
+  } catch {
+    return mobileJson({ ok: false, message: "服务暂时不可用，请稍后重试。" }, 500);
+  }
+}
