@@ -63,7 +63,7 @@ export async function runClaimDailySupply(): Promise<DailyCheckinResult> {
         "last_app_checkin_date" = ${today}::date,
         "updated_at" = CURRENT_TIMESTAMP
       WHERE "companion_profiles"."last_app_checkin_date" IS DISTINCT FROM ${today}::date
-      RETURNING "owner_id", "study_cat_ids", "roaming_cat_id", "cafe_state"
+      RETURNING "owner_id", "study_cat_ids", "roaming_cat_id", "mobile_featured_cat_id", "cafe_state"
     ), checkin_bond AS (
       UPDATE "companion_cats" c
       SET
@@ -83,6 +83,10 @@ export async function runClaimDailySupply(): Promise<DailyCheckinResult> {
             (jsonb_typeof(u."study_cat_ids") IS DISTINCT FROM 'array' OR jsonb_array_length(u."study_cat_ids") = 0)
             AND u."roaming_cat_id" IS NOT NULL
             AND c."id" = u."roaming_cat_id"
+          )
+          OR (
+            u."mobile_featured_cat_id" IS NOT NULL
+            AND c."id" = u."mobile_featured_cat_id"
           )
         )
     )

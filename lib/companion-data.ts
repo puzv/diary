@@ -30,6 +30,7 @@ export type CompanionSummary = {
   today: string;
   serverNowMs: number;
   roamingCatId: string | null;
+  mobileFeaturedCatId: string | null;
   studyCatIds: string[];
   studyFeedState: StudyFeedState;
   cafeState: CafeState;
@@ -48,6 +49,7 @@ type BootstrapRow = {
   prev_nook_visit_date: string | null;
   newly_checked_in: boolean;
   roaming_cat_id: string | null;
+  mobile_featured_cat_id: string | null;
   study_cat_ids: unknown;
   study_feed_state: unknown;
   cafe_state: unknown;
@@ -234,6 +236,7 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
         "active_theme_id",
         to_char("last_app_checkin_date", 'YYYY-MM-DD') AS "last_app_checkin_date",
         "roaming_cat_id"::text AS "roaming_cat_id",
+        "mobile_featured_cat_id"::text AS "mobile_featured_cat_id",
         "study_cat_ids",
         "study_feed_state",
         "cafe_state",
@@ -263,6 +266,10 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
             (jsonb_typeof(u."study_cat_ids") IS DISTINCT FROM 'array' OR jsonb_array_length(u."study_cat_ids") = 0)
             AND u."roaming_cat_id" IS NOT NULL
             AND c."id"::text = u."roaming_cat_id"
+          )
+          OR (
+            u."mobile_featured_cat_id" IS NOT NULL
+            AND c."id"::text = u."mobile_featured_cat_id"
           )
         )
       RETURNING c."id"
@@ -304,6 +311,7 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
       (SELECT "prev_nook_visit_date" FROM prev) AS "prev_nook_visit_date",
       (SELECT "just_checked_in" FROM checkin_gate) AS "newly_checked_in",
       u."roaming_cat_id",
+      u."mobile_featured_cat_id",
       u."study_cat_ids",
       u."study_feed_state",
       u."cafe_state",
@@ -326,6 +334,7 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
       today,
       serverNowMs: nowMs,
       roamingCatId: null,
+      mobileFeaturedCatId: null,
       studyCatIds: [],
       studyFeedState: normalizeStudyFeedState(null, today),
       cafeState: normalizeCafeState(null, [], today, nowMs),
@@ -342,6 +351,10 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
   const cafeCatIdSet = new Set(cafeState.barSlots.filter((id): id is string => Boolean(id)));
   const studyCatIds = normalizeStudyCatIds(row.study_cat_ids, row.roaming_cat_id, cats, cafeCatIdSet);
   const roamingCatId = studyCatIds[0] ?? null;
+  const mobileFeaturedCatId =
+    row.mobile_featured_cat_id && cats.some((c) => c.id === row.mobile_featured_cat_id)
+      ? row.mobile_featured_cat_id
+      : null;
   const studyFeedState = normalizeStudyFeedState(row.study_feed_state, today);
 
   const letters = normalizeCompanionLetters(row.letters);
@@ -356,6 +369,7 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
     today,
     serverNowMs: nowMs,
     roamingCatId,
+    mobileFeaturedCatId,
     studyCatIds,
     studyFeedState,
     cafeState,
