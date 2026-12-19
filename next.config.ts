@@ -7,6 +7,11 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
 
+const nookAssetCacheControl =
+  process.env.NODE_ENV === "development"
+    ? "no-cache, must-revalidate"
+    : "public, max-age=86400, must-revalidate";
+
 const nextConfig: NextConfig = {
   agentRules: false,
   reactStrictMode: true,
@@ -29,6 +34,14 @@ const nextConfig: NextConfig = {
           { key: "Content-Type", value: "application/wasm" },
           { key: "Cache-Control", value: "public, max-age=86400, must-revalidate" },
         ],
+      },
+      {
+        source: "/nook/cats/:path*",
+        headers: [{ key: "Cache-Control", value: nookAssetCacheControl }],
+      },
+      {
+        source: "/nook/rig/:path*",
+        headers: [{ key: "Cache-Control", value: nookAssetCacheControl }],
       },
     ];
   },

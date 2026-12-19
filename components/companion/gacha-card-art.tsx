@@ -46,6 +46,8 @@ function CardSpriteForeground({
         alt=""
         aria-hidden="true"
         draggable={false}
+        loading="lazy"
+        decoding="async"
         style={{
           width: "100%",
           height: "100%",
@@ -64,20 +66,29 @@ function PixelLayers({
   template,
   craft,
   includeMid,
-  includeFg,
 }: {
   template: CatCardTemplate;
   craft: CatCraft;
   includeMid: boolean;
-  includeFg: boolean;
 }) {
   const isGold = craft === "gold";
   const isHolo = craft === "holo";
   const isSilver = craft === "silver";
   const isLinen = craft === "linen";
   const isPaper = craft === "paper";
-  const isNight = (template.templateCode === "pixel_meiqiu" || isHolo) && !isGold && !isPaper && !isLinen;
-  const isWarmDay = (template.templateCode === "pixel_youtiao" || isPaper) && !isGold && !isSilver && !isHolo;
+  const isNight =
+    (template.cardSceneTheme === "night" ||
+      template.cardSceneTheme === "starlight" ||
+      isHolo) &&
+    !isGold &&
+    !isPaper &&
+    !isLinen;
+  const isWarmDay =
+    (template.cardSceneTheme === "warm" || isPaper) &&
+    !isGold &&
+    !isSilver &&
+    !isHolo &&
+    template.cardSceneTheme !== "night";
   const bgFill = isGold
     ? "#362006"
     : isHolo
@@ -120,7 +131,6 @@ function PixelLayers({
         : isLinen
           ? "#9c876e"
           : "#b57647";
-  const coat = template.coat;
 
   return {
     bg: (
@@ -236,58 +246,22 @@ function PixelLayers({
         />
       </svg>
     ) : null,
-    fg: includeFg ? (
-      <svg viewBox="0 0 120 120" shapeRendering="crispEdges" aria-hidden="true">
-        <rect x="40" y="94" width="40" height="6" fill="rgba(12,16,24,0.34)" />
-        <rect x="76" y="66" width="8" height="22" fill={coat.tail} />
-        <rect x="80" y="58" width="8" height="10" fill={coat.tail} />
-        <rect x="42" y="66" width="36" height="26" fill={coat.body} />
-        <rect x="44" y="92" width="10" height="5" fill={coat.body} />
-        <rect x="66" y="92" width="10" height="5" fill={coat.body} />
-        <rect x="56" y="70" width="14" height="10" fill={coat.patch} />
-        <rect x="38" y="40" width="44" height="28" fill={coat.body} />
-        <rect x="38" y="30" width="10" height="10" fill={coat.ear} />
-        <rect x="72" y="30" width="10" height="10" fill={coat.ear} />
-        <rect x="42" y="34" width="4" height="6" fill="#eab5a8" />
-        <rect x="74" y="34" width="4" height="6" fill="#eab5a8" />
-        {coat.stripes ? (
-          <>
-            <rect x="52" y="40" width="3" height="6" fill={coat.ear} />
-            <rect x="58" y="40" width="4" height="8" fill={coat.ear} />
-            <rect x="65" y="40" width="3" height="6" fill={coat.ear} />
-          </>
-        ) : null}
-        <rect x="46" y="50" width="6" height="6" fill={coat.eye} />
-        <rect x="68" y="50" width="6" height="6" fill={coat.eye} />
-        <rect x="46" y="50" width="2" height="2" fill="#ffffff" />
-        <rect x="68" y="50" width="2" height="2" fill="#ffffff" />
-        <rect x="58" y="57" width="4" height="3" fill="#c84b38" />
-        <rect x="44" y="66" width="32" height="4" fill={isSilver ? "#94a3b8" : "#c84b38"} />
-        <rect x="57" y="69" width="6" height="6" fill={isSilver ? "#f8fafc" : "#f59e0b"} />
-      </svg>
-    ) : null,
   };
 }
 
 function JournalLayers({
-  template,
   craft,
   uid,
   includeMid,
-  includeFg,
 }: {
-  template: CatCardTemplate;
   craft: CatCraft;
   uid: string;
   includeMid: boolean;
-  includeFg: boolean;
 }) {
   const isGold = craft === "gold";
   const isHolo = craft === "holo";
   const isSilver = craft === "silver";
   const isLinen = craft === "linen";
-  const isMianmian = template.templateCode === "journal_mianmian";
-  const coat = template.coat;
   const alcoveId = `${uid}-sr-alcove`;
   const holoAlcoveId = `${uid}-ssr-journal-alcove`;
   const goldAlcoveId = `${uid}-ur-journal-alcove`;
@@ -407,50 +381,6 @@ function JournalLayers({
         <path d="M48 146 L52 170" stroke="#c84b38" strokeWidth="2.2" />
       </svg>
     ),
-    fg: includeFg ? (
-      <svg viewBox="0 0 200 200" aria-hidden="true">
-        <g
-          stroke={isSilver ? "#e2e8f0" : "#46392e"}
-          strokeWidth={isSilver ? 2.4 : 2}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        >
-          <ellipse cx="100" cy="160" rx="44" ry="10" fill="#0f172a" opacity=".24" stroke="none" />
-          <path
-            d="M126 142 C152 138 162 110 152 92 C148 84 138 88 140 98 C144 110 138 124 122 130 Z"
-            fill={coat.tail}
-          />
-          <path d="M68 112 C60 138 68 160 80 162 H120 C132 160 140 138 132 112 Z" fill={coat.body} />
-          <ellipse cx="82" cy="160" rx="8.5" ry="4.8" fill="#ffffff" />
-          <ellipse cx="118" cy="160" rx="8.5" ry="4.8" fill="#ffffff" />
-          <ellipse cx="100" cy="88" rx="34" ry="27" fill={coat.body} />
-          <path d="M74 72 L66 44 L90 58 Z M126 72 L134 44 L110 58 Z" fill={coat.ear} />
-          <ellipse cx="100" cy="92" rx="19" ry="13.5" fill={coat.patch} stroke="none" opacity="0.42" />
-          {coat.stripes ? (
-            <path d="M92 66 v8 M100 64 v10 M108 66 v8" stroke="#b96d32" strokeWidth={2.2} fill="none" />
-          ) : null}
-          <circle cx="88" cy="86" r="4.2" fill={coat.eye} stroke="none" />
-          <circle cx="112" cy="86" r="4.2" fill={coat.eye} stroke="none" />
-          <circle cx="86.6" cy="84.5" r="1.4" fill="#ffffff" stroke="none" />
-          <circle cx="110.6" cy="84.5" r="1.4" fill="#ffffff" stroke="none" />
-          <ellipse cx="78" cy="94" rx="5" ry="2.6" fill="#eab5a8" stroke="none" opacity="0.72" />
-          <ellipse cx="122" cy="94" rx="5" ry="2.6" fill="#eab5a8" stroke="none" opacity="0.72" />
-          <path
-            d="M97 93 L100 96 L103 93 M100 96 Q96 100 92 98 M100 96 Q104 100 108 98"
-            fill="none"
-            stroke="#46392e"
-            strokeWidth={1.6}
-          />
-          {isMianmian ? (
-            <g transform="translate(0 6)">
-              <rect x="64" y="120" width="72" height="44" rx="6" fill="#f7eed9" stroke="#5c4738" strokeWidth={2} />
-              <line x1="76" y1="120" x2="76" y2="164" stroke="#b99c74" strokeWidth={1.6} />
-              <path d="M116 120 v26 l-5-4 -5 4 v-26 Z" fill="#c84b38" stroke="#7d2b1e" strokeWidth={1.2} />
-            </g>
-          ) : null}
-        </g>
-      </svg>
-    ) : null,
   };
 }
 
@@ -458,12 +388,11 @@ function useCardLayers(
   template: CatCardTemplate,
   craftOverride: CatCraft | undefined,
   includeMid: boolean,
-  includeFg: boolean,
 ) {
   const uid = useId().replace(/:/g, "");
   const craft = craftOverride ?? template.craft;
-  if (template.artStyle === "pixel") return PixelLayers({ template, craft, includeMid, includeFg });
-  return JournalLayers({ template, craft, uid, includeMid, includeFg });
+  if (template.artStyle === "pixel") return PixelLayers({ template, craft, includeMid });
+  return JournalLayers({ craft, uid, includeMid });
 }
 
 export function GachaCardArtPlanes({
@@ -486,7 +415,7 @@ export function GachaCardArtPlanes({
   const craft = craftOverride ?? template.craft;
   const spriteSpec = CAT_TEMPLATE_SPRITES[template.templateCode];
   const cardUrl = spriteSpec?.cardUrl;
-  const layers = useCardLayers(template, craft, true, !cardUrl);
+  const layers = useCardLayers(template, craft, true);
   const pixelated = Boolean(spriteSpec?.pixelated || template.artStyle === "pixel");
   const filigreeColor =
     craft === "gold"
@@ -509,9 +438,7 @@ export function GachaCardArtPlanes({
             pixelated={pixelated}
             craft={craft}
           />
-        ) : (
-          layers.fg
-        )}
+        ) : null}
       </div>
       <svg
         className={filigreeClass}
@@ -541,7 +468,7 @@ export function GachaCardMiniThumb({
   const craft = craftOverride ?? template.craft;
   const spriteSpec = CAT_TEMPLATE_SPRITES[template.templateCode];
   const cardUrl = spriteSpec?.cardUrl;
-  const layers = useCardLayers(template, craft, false, !cardUrl);
+  const layers = useCardLayers(template, craft, false);
   const pixelated = Boolean(spriteSpec?.pixelated || template.artStyle === "pixel");
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden" }}>
@@ -554,9 +481,7 @@ export function GachaCardMiniThumb({
             craft={craft}
             mini
           />
-        ) : (
-          layers.fg
-        )}
+        ) : null}
       </div>
     </div>
   );

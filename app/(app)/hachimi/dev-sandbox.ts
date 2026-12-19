@@ -47,41 +47,27 @@ export type HachimiSandboxSnapshot = {
 };
 
 export function buildDevSandboxSnapshot(today: string, nowMs: number): HachimiSandboxSnapshot {
-  const mianmianTpl = getCatTemplate("journal_mianmian");
   const nuomiTpl = getCatTemplate("journal_nuomi");
   const mantouTpl = getCatTemplate("pixel_mantou");
   const guihuaTpl = getCatTemplate("journal_guihua");
-  const meiqiuTpl = getCatTemplate("pixel_meiqiu");
+  const mianmianTpl = getCatTemplate("journal_mianmian");
+  const naitanglongTpl = getCatTemplate("journal_naitanglong");
+  const taomangTpl = getCatTemplate("pixel_taomang");
 
   const cats: OwnedCompanionCat[] = [
-    {
-      id: "sandbox-cat-mianmian",
-      templateCode: mianmianTpl.templateCode,
-      name: mianmianTpl.defaultName,
-      artStyle: mianmianTpl.artStyle,
-      rarity: "N",
-      craft: "linen",
-      hasWaxSeal: false,
-      natureLabel: mianmianTpl.natureLabel,
-      favoriteFood: mianmianTpl.favoriteFood,
-      solarTerm: "大雪",
-      copies: 1,
-      affection: 900, // Ready for 5 consecutive promotions: N -> R -> SR -> SSR -> UR -> UR + Wax Seal
-      createdAt: new Date(nowMs).toISOString(),
-    },
     {
       id: "sandbox-cat-nuomi",
       templateCode: nuomiTpl.templateCode,
       name: nuomiTpl.defaultName,
       artStyle: nuomiTpl.artStyle,
-      rarity: "R",
-      craft: "paper",
+      rarity: "N",
+      craft: "linen",
       hasWaxSeal: false,
       natureLabel: nuomiTpl.natureLabel,
       favoriteFood: nuomiTpl.favoriteFood,
       solarTerm: "大雪",
-      copies: 2,
-      affection: 300,
+      copies: 1,
+      affection: 900, // Ready for 5 consecutive promotions: N -> R -> SR -> SSR -> UR -> UR + Wax Seal
       createdAt: new Date(nowMs).toISOString(),
     },
     {
@@ -89,13 +75,13 @@ export function buildDevSandboxSnapshot(today: string, nowMs: number): HachimiSa
       templateCode: mantouTpl.templateCode,
       name: mantouTpl.defaultName,
       artStyle: mantouTpl.artStyle,
-      rarity: "SR",
-      craft: "silver",
+      rarity: "R",
+      craft: "paper",
       hasWaxSeal: false,
       natureLabel: mantouTpl.natureLabel,
       favoriteFood: mantouTpl.favoriteFood,
       solarTerm: "小雪",
-      copies: 1,
+      copies: 2,
       affection: 300,
       createdAt: new Date(nowMs).toISOString(),
     },
@@ -104,8 +90,8 @@ export function buildDevSandboxSnapshot(today: string, nowMs: number): HachimiSa
       templateCode: guihuaTpl.templateCode,
       name: guihuaTpl.defaultName,
       artStyle: guihuaTpl.artStyle,
-      rarity: "SSR",
-      craft: "holo",
+      rarity: "SR",
+      craft: "silver",
       hasWaxSeal: false,
       natureLabel: guihuaTpl.natureLabel,
       favoriteFood: guihuaTpl.favoriteFood,
@@ -115,15 +101,45 @@ export function buildDevSandboxSnapshot(today: string, nowMs: number): HachimiSa
       createdAt: new Date(nowMs).toISOString(),
     },
     {
-      id: "sandbox-cat-meiqiu",
-      templateCode: meiqiuTpl.templateCode,
-      name: meiqiuTpl.defaultName,
-      artStyle: meiqiuTpl.artStyle,
+      id: "sandbox-cat-mianmian",
+      templateCode: mianmianTpl.templateCode,
+      name: mianmianTpl.defaultName,
+      artStyle: mianmianTpl.artStyle,
+      rarity: "SSR",
+      craft: "holo",
+      hasWaxSeal: false,
+      natureLabel: mianmianTpl.natureLabel,
+      favoriteFood: mianmianTpl.favoriteFood,
+      solarTerm: "大雪",
+      copies: 1,
+      affection: 300,
+      createdAt: new Date(nowMs).toISOString(),
+    },
+    {
+      id: "sandbox-cat-naitanglong",
+      templateCode: naitanglongTpl.templateCode,
+      name: naitanglongTpl.defaultName,
+      artStyle: naitanglongTpl.artStyle,
+      rarity: "UR",
+      craft: "gold",
+      hasWaxSeal: false,
+      natureLabel: naitanglongTpl.natureLabel,
+      favoriteFood: naitanglongTpl.favoriteFood,
+      solarTerm: "冬至",
+      copies: 1,
+      affection: 300,
+      createdAt: new Date(nowMs).toISOString(),
+    },
+    {
+      id: "sandbox-cat-taomang",
+      templateCode: taomangTpl.templateCode,
+      name: taomangTpl.defaultName,
+      artStyle: taomangTpl.artStyle,
       rarity: "UR",
       craft: "gold",
       hasWaxSeal: true,
-      natureLabel: meiqiuTpl.natureLabel,
-      favoriteFood: meiqiuTpl.favoriteFood,
+      natureLabel: taomangTpl.natureLabel,
+      favoriteFood: taomangTpl.favoriteFood,
       solarTerm: "霜降",
       copies: 1,
       affection: 300,
@@ -133,8 +149,8 @@ export function buildDevSandboxSnapshot(today: string, nowMs: number): HachimiSa
 
   const letters: CompanionLetter[] = [
     buildWelcomeLetter(cats[0], today),
-    buildReunionLetter(cats[1], today, 4),
-    buildCafeMilestoneLetter(cats[1].name, today),
+    buildReunionLetter(cats[3], today, 4),
+    buildCafeMilestoneLetter(cats[3].name, today),
   ];
 
   return {
@@ -142,10 +158,10 @@ export function buildDevSandboxSnapshot(today: string, nowMs: number): HachimiSa
     fish: 2000,
     unopenedPacks: 3,
     cats,
-    studyCatIds: ["sandbox-cat-guihua", cats[2].id], // 2 representative rigged cats in Study (room for Nuomi as 3rd!)
+    studyCatIds: ["sandbox-cat-naitanglong", "sandbox-cat-taomang"], // 2 flagship UR cats in Study (room for 3rd!)
     studyFeedState: { date: today, count: 0, lastFedAtMs: 0 },
     cafeState: {
-      barSlots: [cats[1].id, cats[4].id], // 2 cats on Cafe Bar -> unlocks signature + dual-cat combo immediately
+      barSlots: [cats[1].id, cats[3].id], // 2 cats on Cafe Bar -> unlocks signature + dual-cat combo immediately
       equipLevels: { espresso: 1, dome: 1, vinyl: 1 },
       jarUpdatedAtMs: nowMs,
       bankedFish: 48,
@@ -208,6 +224,7 @@ export function simulateSandboxFeedStudy(args: {
 export function simulateSandboxPullPack(args: {
   payMode: "pack" | "stamps";
   rollPercent: number;
+  intraRoll?: number;
   nowMs: number;
   stamps: number;
   fish: number;
@@ -224,7 +241,7 @@ export function simulateSandboxPullPack(args: {
   isDuplicate: boolean;
   fishBonus: number;
 } {
-  const drawn = rollCatCardTemplate(args.payMode, args.rollPercent);
+  const drawn = rollCatCardTemplate(args.payMode, args.rollPercent, args.intraRoll);
   const existing = args.cats.find((c) => c.templateCode === drawn.templateCode);
   const isDuplicate = Boolean(existing);
   const fishBonus = isDuplicate ? DUPLICATE_CAT_FISH_BONUS : 0;
@@ -345,6 +362,8 @@ export function simulateSandboxPromoteCat(args: {
   cats: readonly OwnedCompanionCat[];
   letters: readonly CompanionLetter[];
   today: string;
+  cafeState?: CafeState;
+  nowMs?: number;
 }):
   | { ok: false; toast: SandboxToast }
   | {
@@ -352,6 +371,7 @@ export function simulateSandboxPromoteCat(args: {
       fish: number;
       cats: OwnedCompanionCat[];
       letters: CompanionLetter[];
+      cafeState?: CafeState;
       promoted: OwnedCompanionCat;
       toast: SandboxToast;
     } {
@@ -379,6 +399,12 @@ export function simulateSandboxPromoteCat(args: {
     hasWaxSeal: spec.next.hasWaxSeal,
     affection: target.affection - spec.current.nextBond,
   };
+  const nextCafeState =
+    args.cafeState &&
+    typeof args.nowMs === "number" &&
+    args.cafeState.barSlots.includes(target.id)
+      ? bankCafeTipJar(args.cafeState, args.cats, args.nowMs)
+      : args.cafeState;
   const newLetter = buildPromotionLetter(promoted, spec.next.label, spec.next.hasWaxSeal, args.today);
   const nextLetters = args.letters.some((l) => l.id === newLetter.id)
     ? [...args.letters]
@@ -389,6 +415,7 @@ export function simulateSandboxPromoteCat(args: {
     fish: args.fish - spec.current.nextFish,
     cats: args.cats.map((c) => (c.id === promoted.id ? promoted : c)),
     letters: nextLetters,
+    cafeState: nextCafeState,
     promoted,
     toast: { msg: `沙盒：恭喜！「${promoted.name}」已装裱晋升为 ${spec.next.label}`, tone: "ok" },
   };

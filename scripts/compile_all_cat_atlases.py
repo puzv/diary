@@ -1,8 +1,8 @@
 """Compile per-cat lossless WebP atlases (`public/nook/rig/atlases/<templateCode>.webp`)
-for ALL 10 collectible Series 01 cats sharing the exact UV layout and 43-bone skeletal
+for ALL 7 active collectible Series 01 cats sharing the exact UV layout and 43-bone skeletal
 topology of `public/nook/rig/study-cat-rig.json`.
 
-Also renders a 10-cat x 4-pose visual QA audit sheet (`all_10_cats_rig_audit.png`)
+Also renders a 7-cat x 4-pose visual QA audit sheet (`all_7_cats_rig_audit.png`)
 composited onto `#FAF6EF` so every cat's Walk, Sit, PurrNuzzle (Happy), Sleep, neck seam,
 and accessory placement can be visually audited.
 """
@@ -36,9 +36,9 @@ CATS_DIR = REPO / "public" / "nook" / "cats"
 RIG_JSON = REPO / "public" / "nook" / "rig" / "study-cat-rig.json"
 ATLASES_DIR = REPO / "public" / "nook" / "rig" / "atlases"
 BRAIN_DIR = Path(os.environ.get("CAT_ASSETS_DIR", str(REPO / "tmp" / "cat-assets")))
-AUDIT_OUT = BRAIN_DIR / "all_10_cats_rig_audit.png"
+AUDIT_OUT = BRAIN_DIR / "all_7_cats_rig_audit.png"
 
-ArtStyle = Literal["journal", "collage", "pixel"]
+ArtStyle = Literal["journal", "pixel"]
 
 # Exact 4x3 grid slot mapping matching `nuomi_blueprint_4x3.png`
 GRID_PART_MAP = [
@@ -84,34 +84,6 @@ CAT_SPECS: list[CatSkinSpec] = [
     CatSkinSpec("journal_nuomi", "journal", None, (0.945, 0.885, 0.775)),
     CatSkinSpec("journal_mianmian", "journal", "mianmian_spritesheet_4x3_*.jpg", (0.945, 0.915, 0.875)),
     CatSkinSpec("journal_guihua", "journal", "guihua_rig_sheet_4x3_v2_*.jpg", (0.935, 0.865, 0.765)),
-    CatSkinSpec(
-        "collage_zhituan",
-        "collage",
-        "zhituan_rig_sheet_4x3_clean_*.jpg",
-        (0.935, 0.895, 0.840),
-        accessory_mode="neck",
-        feather_shoulder=True,
-        neck_acc_scale=0.92,
-    ),
-    CatSkinSpec(
-        "collage_yunduo",
-        "collage",
-        "yunduo_rig_sheet_4x3_*.jpg",
-        (0.920, 0.920, 0.935),
-        accessory_mode="neck",
-        feather_shoulder=True,
-        neck_acc_scale=0.84,
-    ),
-    CatSkinSpec(
-        "collage_hupo",
-        "collage",
-        "hupo_collage_spritesheet_4x3_*.jpg",
-        (0.935, 0.890, 0.820),
-        accessory_mode="crown_and_neck",
-        feather_shoulder=True,
-        neck_acc_scale=0.76,
-        head_acc_scale=0.92,
-    ),
     CatSkinSpec(
         "pixel_mantou",
         "pixel",
@@ -464,7 +436,7 @@ def compile_cat_atlas(
             aligned, _ = fit_rgba_into_target_bbox(keyed, target_size, target_bbox, spec.style, anchor=anchor)
 
         if aid in ("0:806", "0:807") and spec.feather_shoulder:
-            aligned = feather_leg_top(aligned, fade_frac=0.14 if spec.style == "collage" else 0.11)
+            aligned = feather_leg_top(aligned, fade_frac=0.11)
         if aid in ("0:806", "0:807") and spec.code == "pixel_meiqiu":
             aligned = soften_pixel_dark_leg_top(aligned)
         if aid == "0:815" and spec.strip_pixel_ruff_outline:
@@ -748,13 +720,13 @@ def main() -> None:
 
     shadow_arr = np.asarray(build_shadow_sprite(), dtype=np.uint8)
 
-    print("Compiling per-cat lossless WebP atlases (10 Series 01 cats)...")
+    print("Compiling per-cat lossless WebP atlases (7 Series 01 cats)...")
     built_paths: dict[str, Path] = {}
     for spec in CAT_SPECS:
         built_paths[spec.code] = compile_cat_atlas(spec, rig_data, nuomi_part_info, shadow_arr)
 
-    # Render 10-cat x 4-pose visual QA audit sheet on #FAF6EF
-    print("Rendering 10-cat x 4-pose visual QA contact sheet...")
+    # Render 7-cat x 4-pose visual QA audit sheet on #FAF6EF
+    print("Rendering 7-cat x 4-pose visual QA contact sheet...")
     cell_w, cell_h = 235, 235
     sheet = Image.new("RGB", (180 + cell_w * 4, 34 + cell_h * len(CAT_SPECS)), (250, 246, 239))
     draw = ImageDraw.Draw(sheet)
@@ -780,7 +752,7 @@ def main() -> None:
             sheet.paste(tile, (180 + ci * cell_w, y0))
 
     sheet.save(AUDIT_OUT, "PNG")
-    print(f"Saved 10-cat visual QA audit sheet: {AUDIT_OUT}")
+    print(f"Saved 7-cat visual QA audit sheet: {AUDIT_OUT}")
 
 
 if __name__ == "__main__":

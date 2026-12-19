@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState, useSyncExternalStore } from "react";
+import { useActionState, useEffect, useState, useSyncExternalStore } from "react";
 
 import { DownloadRingLink } from "@/components/moments/action-feedback";
 import { HoldConfirmButton } from "@/components/moments/hold-confirm-button";
@@ -10,6 +10,7 @@ import { PinBoxes } from "@/components/moments/pin-boxes";
 import { StrengthMeter } from "@/components/moments/strength-meter";
 import { usePrivacyLockConfig } from "@/components/privacy-lock";
 import { changePasswordAction, type ChangePasswordState } from "@/lib/actions/account";
+import { clearClientPrefetchCache } from "@/lib/client-prefetch";
 import styles from "./account.module.css";
 
 type AlmanacSegment = {
@@ -76,6 +77,12 @@ export function AccountClient({
     changePasswordAction,
     { status: "idle" },
   );
+
+  useEffect(() => {
+    if (passwordState.status === "success") {
+      clearClientPrefetchCache();
+    }
+  }, [passwordState]);
 
   function recordBackup() {
     try {

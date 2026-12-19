@@ -37,7 +37,7 @@ async function changeItem(db: PrismaClient, ownerId: string, { id, kind, operati
     return true;
   }
 
-  const lockKey = id.toLowerCase();
+  const lockKey = `${ownerId}:${id.toLowerCase()}`;
 
   if (operation === "favorite" || operation === "unfavorite") {
     if (kind !== "entry") return false;

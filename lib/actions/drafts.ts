@@ -30,7 +30,7 @@ export async function saveDraftAction(input: SaveDraftInput): Promise<DraftResul
   const tags = parseTagsInput(fields.tags ?? "");
   const entryDate = fields.date ? new Date(fields.date + "T00:00:00Z") : null;
   const mood = fields.mood ? Number(fields.mood) : null;
-  const lockKey = id.toLowerCase();
+  const lockKey = `${user.id}:${id.toLowerCase()}`;
 
   try {
     const [row] = await prisma.$queryRaw<SaveDraftCteRow[]>`

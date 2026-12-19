@@ -13,10 +13,10 @@
    - 对照红色**地板锚线**微调 `scale / offsetX / offsetY / defaultFacing`；
    - 在右侧「书房对齐、换皮与输入别名」里把该 `.riv` 的输入名映射到 `isWalking / speed / petTrigger` 等书房通道；
    - 点击「复制代码」导出配置片段。
-4. 将 `.riv` 放入 `public/nook/rive/`（例如 `public/nook/rive/study-cat.riv`），把配置片段粘贴进 `lib/nook/rive-manifest.ts` 的 `STUDY_RIVE_CAT_MANIFEST`（可放到 `defaultCat`、`byStyle.journal` 或 `byTemplate.journal_nuomi`），刷新 `/hachimi` 即刻生效。
+4. 生产环境 `/hachimi` 舞台由内置 **Native WebGL2 骨骼引擎**直接驱动编译产物（`public/nook/rig/study-cat-rig.json`、`public/nook/rig/pixel-cat-rig.json` 与每只小猫独立 WebP 图集 `public/nook/rig/atlases/*.webp`）；`/hachimi/rig-lab`（仅开发环境启用）同时支持加载编译 JSON 与本地 `.riv` 文件调试，并可复制 `STUDY_RIVE_CAT_MANIFEST` 对齐片段。
 
-### 第 2 步：在 Rive 编辑器制作专属水彩/矢量猫
-- 运行时采用 `@rive-app/webgl2`（共享离屏渲染 + 自托管 `public/rive/rive.wasm`），完整支持 **Rive Vector Feathering（矢量羽化）** 与 **PNG 网格蒙皮（Mesh Deformation）**，可直接还原水彩绘本柔焦毛边。
+### 第 2 步：在 Rive / 编译管线制作专属水彩或像素猫
+- 本地调试台 `/hachimi/rig-lab` 使用 `@rive-app/webgl2`（`devDependencies`）与自托管 `public/rive/rive.wasm` 预览 `.riv` 文件，线上生产环境仅运行零额外依赖的原生 WebGL2 蒙皮管线（`lib/nook/native-rig-engine.ts` + `lib/nook/native-rig-webgl2.ts`）。
 
 ---
 
@@ -42,7 +42,7 @@
 | :--- | :--- | :--- |
 | `pose` | Number | `0 = sit`（坐/待机），`1 = walk`（漫步），`2 = sleep`（睡觉），`3 = happy`（开心蹭蹭） |
 | `isWalking` | Boolean | `true` 进入走路循环，`false` 回到坐姿待机 |
-| `isSleeping` | Boolean | `true` 进入蜷缩睡姿（若未提供此输入且无 `pose`，书房自动降级展示 `sleep.webp` + `zZ`） |
+| `isSleeping` | Boolean | `true` 进入蜷缩睡姿（若未提供此输入且无 `pose`，则保持静态坐姿待机并叠加飘浮 `zZ`） |
 | `isHappy` | Boolean | 摸头/喂食开心状态（可持续约 1.2s） |
 | `speed` | Number (`0..1`) | 归一化移速，可接入 Blend State 混合慢步/小跑 |
 | `pet` | Trigger | 点击摸头时触发一次性抖耳/眯眼/轻跳反馈 |

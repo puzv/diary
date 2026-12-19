@@ -40,7 +40,7 @@ export type NookPresetId = "read_corner" | "study_corner" | "custom";
 
 export const DEFAULT_NOTE_TEXT = NOOK_DEFAULTS_COPY.defaultWallNoteText;
 export const MAX_NOTE_LENGTH = 28;
-export const DEFAULT_CAT_NAME = NOOK_DEFAULTS_COPY.previewCatName;
+const DEFAULT_CAT_NAME = NOOK_DEFAULTS_COPY.previewCatName;
 
 export type CatArtStyle = "journal" | "pixel";
 export type CatRarity = "N" | "R" | "SR" | "SSR" | "UR";
@@ -66,12 +66,11 @@ export const PREVIEW_RESIDENT_CAT: RoamingCatSpec = {
   name: DEFAULT_CAT_NAME,
   artStyle: "journal",
   coatId: "caramel_cream",
-  rarity: "R",
-  craft: "paper",
+  rarity: "N",
+  craft: "linen",
   natureLabel: NOOK_DEFAULTS_COPY.previewCatNatureLabel,
   get spriteUrl() {
-    const spec = CAT_TEMPLATE_SPRITES.journal_nuomi;
-    return spec?.poses?.sit ?? spec?.spriteUrl;
+    return CAT_TEMPLATE_SPRITES.journal_nuomi?.spriteUrl;
   },
   get sprites() {
     return CAT_TEMPLATE_SPRITES.journal_nuomi;

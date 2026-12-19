@@ -600,3 +600,23 @@ export function renderCanvas2DFallback(
     ctx.restore();
   }
 }
+
+let webgl2SupportedCache: boolean | null = null;
+
+/** Detect browser WebGL2 support once so unsupported environments gracefully fall back to static sprites. */
+export function isWebGL2Supported(): boolean {
+  if (typeof document === "undefined") return false;
+  if (webgl2SupportedCache !== null) return webgl2SupportedCache;
+  try {
+    const probe = document.createElement("canvas");
+    const gl = probe.getContext("webgl2", { failIfMajorPerformanceCaveat: false });
+    webgl2SupportedCache = Boolean(gl);
+    if (gl) {
+      const ext = gl.getExtension("WEBGL_lose_context");
+      ext?.loseContext();
+    }
+  } catch {
+    webgl2SupportedCache = false;
+  }
+  return webgl2SupportedCache;
+}

@@ -1,5 +1,5 @@
 export const MAX_TAGS = 8;
-export const MAX_TAG_LENGTH = 24;
+const MAX_TAG_LENGTH = 24;
 
 export function normalizeTag(raw: string): string | null {
   const cleaned = raw

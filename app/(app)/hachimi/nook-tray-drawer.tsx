@@ -53,6 +53,89 @@ export type NookTrayDrawerProps = {
 
 type AtelierMode = "owned" | "shop";
 
+function SurfaceSpecimenCard({
+  name,
+  desc,
+  swatchColor,
+  badge,
+  activeLabel,
+  applyLabel,
+  buyingLabel,
+  buyLabel,
+  owned,
+  active,
+  isBuying,
+  buyDisabled,
+  acted,
+  staggerIdx,
+  onApply,
+  onBuy,
+}: {
+  name: string;
+  desc: string;
+  swatchColor: string;
+  badge: string;
+  activeLabel: string;
+  applyLabel: string;
+  buyingLabel: string;
+  buyLabel: string;
+  owned: boolean;
+  active: boolean;
+  isBuying: boolean;
+  buyDisabled: boolean;
+  acted: boolean;
+  staggerIdx: number;
+  onApply: () => void;
+  onBuy: () => void;
+}) {
+  return (
+    <article
+      className={styles.atelierSpecimen}
+      style={{ "--item-i": staggerIdx } as React.CSSProperties}
+      data-placed={active ? "true" : "false"}
+      data-owned={owned ? "true" : "false"}
+      data-acted={acted ? "true" : undefined}
+      data-lit-card=""
+    >
+      <div
+        className={styles.atelierThumb}
+        data-tappable={owned && !active ? "true" : "false"}
+        onClick={() => {
+          if (owned && !active) {
+            onApply();
+          }
+        }}
+      >
+        <div className={styles.surfaceSwatch} style={{ background: swatchColor }} />
+        <span className={styles.atelierLayerTag}>{badge}</span>
+      </div>
+      <div className={styles.atelierName}>{name}</div>
+      <div className={styles.atelierDesc}>{desc}</div>
+      <div className={styles.atelierActions}>
+        {owned ? (
+          <button
+            type="button"
+            className={active ? styles.atelierBtnPlaced : styles.atelierBtnPrimary}
+            onClick={onApply}
+          >
+            {active ? activeLabel : applyLabel}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={styles.atelierBtnBuy}
+            disabled={buyDisabled}
+            onClick={onBuy}
+          >
+            <NookIcon name="fish" size={12} />
+            <span>{isBuying ? buyingLabel : buyLabel}</span>
+          </button>
+        )}
+      </div>
+    </article>
+  );
+}
+
 export function NookTrayDrawer({
   visible,
   inventory,
@@ -277,125 +360,55 @@ export function NookTrayDrawer({
         </div>
       ) : (
         <div key={`${mode}:${category}`} className={styles.atelierRail}>
-          {visibleWalls.map((wp, idx) => {
-            const owned = inventory.ownedWalls.includes(wp.id);
-            const active = roomState.wallpaperId === wp.id;
-            const isBuying = buyingKey === `wall:${wp.id}`;
-            const staggerIdx = Math.min(wallOffset + idx, 10);
-            return (
-              <article
-                key={wp.id}
-                className={styles.atelierSpecimen}
-                style={{ "--item-i": staggerIdx } as React.CSSProperties}
-                data-placed={active ? "true" : "false"}
-                data-owned={owned ? "true" : "false"}
-                data-acted={justActedKey === `wall:${wp.id}` ? "true" : undefined}
-                data-lit-card=""
-              >
-                <div
-                  className={styles.atelierThumb}
-                  data-tappable={owned && !active ? "true" : "false"}
-                  onClick={() => {
-                    if (owned && !active) {
-                      markActed(`wall:${wp.id}`);
-                      onApplyWallpaper(wp.id, wp.name);
-                    }
-                  }}
-                >
-                  <div className={styles.surfaceSwatch} style={{ background: wp.swatchColor }} />
-                  <span className={styles.atelierLayerTag}>{trayCopy.wallBadge}</span>
-                </div>
-                <div className={styles.atelierName}>{wp.name}</div>
-                <div className={styles.atelierDesc}>{wp.desc}</div>
-                <div className={styles.atelierActions}>
-                  {owned ? (
-                    <button
-                      type="button"
-                      className={active ? styles.atelierBtnPlaced : styles.atelierBtnPrimary}
-                      onClick={() => {
-                        markActed(`wall:${wp.id}`);
-                        onApplyWallpaper(wp.id, wp.name);
-                      }}
-                    >
-                      {active ? trayCopy.activeWallBtn : trayCopy.applyWallBtn}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className={styles.atelierBtnBuy}
-                      disabled={Boolean(buyingKey) || fish < wp.price}
-                      onClick={() => onBuyEntry("wall", wp.id, wp.name, wp.price)}
-                    >
-                      <NookIcon name="fish" size={12} />
-                      <span>
-                        {isBuying ? trayCopy.buyingBtn : cleanCopy(trayCopy.formatBuyBtn(wp.price))}
-                      </span>
-                    </button>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+          {visibleWalls.map((wp, idx) => (
+            <SurfaceSpecimenCard
+              key={wp.id}
+              name={wp.name}
+              desc={wp.desc}
+              swatchColor={wp.swatchColor}
+              badge={trayCopy.wallBadge}
+              activeLabel={trayCopy.activeWallBtn}
+              applyLabel={trayCopy.applyWallBtn}
+              buyingLabel={trayCopy.buyingBtn}
+              buyLabel={cleanCopy(trayCopy.formatBuyBtn(wp.price))}
+              owned={inventory.ownedWalls.includes(wp.id)}
+              active={roomState.wallpaperId === wp.id}
+              isBuying={buyingKey === `wall:${wp.id}`}
+              buyDisabled={Boolean(buyingKey) || fish < wp.price}
+              acted={justActedKey === `wall:${wp.id}`}
+              staggerIdx={Math.min(wallOffset + idx, 10)}
+              onApply={() => {
+                markActed(`wall:${wp.id}`);
+                onApplyWallpaper(wp.id, wp.name);
+              }}
+              onBuy={() => onBuyEntry("wall", wp.id, wp.name, wp.price)}
+            />
+          ))}
 
-          {visibleFloors.map((fl, idx) => {
-            const owned = inventory.ownedFloors.includes(fl.id);
-            const active = roomState.flooringId === fl.id;
-            const isBuying = buyingKey === `floor:${fl.id}`;
-            const staggerIdx = Math.min(floorOffset + idx, 10);
-            return (
-              <article
-                key={fl.id}
-                className={styles.atelierSpecimen}
-                style={{ "--item-i": staggerIdx } as React.CSSProperties}
-                data-placed={active ? "true" : "false"}
-                data-owned={owned ? "true" : "false"}
-                data-acted={justActedKey === `floor:${fl.id}` ? "true" : undefined}
-                data-lit-card=""
-              >
-                <div
-                  className={styles.atelierThumb}
-                  data-tappable={owned && !active ? "true" : "false"}
-                  onClick={() => {
-                    if (owned && !active) {
-                      markActed(`floor:${fl.id}`);
-                      onApplyFlooring(fl.id, fl.name);
-                    }
-                  }}
-                >
-                  <div className={styles.surfaceSwatch} style={{ background: fl.swatchColor }} />
-                  <span className={styles.atelierLayerTag}>{trayCopy.floorBadge}</span>
-                </div>
-                <div className={styles.atelierName}>{fl.name}</div>
-                <div className={styles.atelierDesc}>{fl.desc}</div>
-                <div className={styles.atelierActions}>
-                  {owned ? (
-                    <button
-                      type="button"
-                      className={active ? styles.atelierBtnPlaced : styles.atelierBtnPrimary}
-                      onClick={() => {
-                        markActed(`floor:${fl.id}`);
-                        onApplyFlooring(fl.id, fl.name);
-                      }}
-                    >
-                      {active ? trayCopy.activeFloorBtn : trayCopy.applyFloorBtn}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className={styles.atelierBtnBuy}
-                      disabled={Boolean(buyingKey) || fish < fl.price}
-                      onClick={() => onBuyEntry("floor", fl.id, fl.name, fl.price)}
-                    >
-                      <NookIcon name="fish" size={12} />
-                      <span>
-                        {isBuying ? trayCopy.buyingBtn : cleanCopy(trayCopy.formatBuyBtn(fl.price))}
-                      </span>
-                    </button>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+          {visibleFloors.map((fl, idx) => (
+            <SurfaceSpecimenCard
+              key={fl.id}
+              name={fl.name}
+              desc={fl.desc}
+              swatchColor={fl.swatchColor}
+              badge={trayCopy.floorBadge}
+              activeLabel={trayCopy.activeFloorBtn}
+              applyLabel={trayCopy.applyFloorBtn}
+              buyingLabel={trayCopy.buyingBtn}
+              buyLabel={cleanCopy(trayCopy.formatBuyBtn(fl.price))}
+              owned={inventory.ownedFloors.includes(fl.id)}
+              active={roomState.flooringId === fl.id}
+              isBuying={buyingKey === `floor:${fl.id}`}
+              buyDisabled={Boolean(buyingKey) || fish < fl.price}
+              acted={justActedKey === `floor:${fl.id}`}
+              staggerIdx={Math.min(floorOffset + idx, 10)}
+              onApply={() => {
+                markActed(`floor:${fl.id}`);
+                onApplyFlooring(fl.id, fl.name);
+              }}
+              onBuy={() => onBuyEntry("floor", fl.id, fl.name, fl.price)}
+            />
+          ))}
 
           {filteredCatalogKeys.map((kind, idx) => {
             const spec = NookCatalog[kind];

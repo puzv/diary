@@ -10,6 +10,7 @@
  */
 
 import type { FlooringId, NookItemKind, WallpaperId } from "./catalog-data.ts";
+import { SERIES_01_CATS } from "./series/series-01.ts";
 
 export type SpriteBox = {
   x: number;
@@ -38,35 +39,15 @@ export type SurfaceSpriteSpec = {
   spriteNightUrl?: string;
 };
 
-export type CatPoseSpriteKey = "sit" | "happy" | "sleep" | "walk1" | "walk2" | "eat" | "play";
-
 export type CatSpriteSpec = {
-  /** Legacy/default Study Nook sprite fallback (typically mirrors `poses.sit`). */
+  /** Fallback static WebP sprite for Study Nook if WebGL2/rig loading fails (`sit.webp`). */
   spriteUrl?: string;
-  /** Multi-pose transparent WebP sprites for the Study Nook (`sit`, `happy`, `sleep`, `walk1`, `walk2`, `eat`, `play`). */
-  poses?: Partial<Record<CatPoseSpriteKey, string>>;
   /** Dedicated high-resolution transparent WebP portrait for 3D Collectible Cards & mini thumbs (`planeFg`). */
   cardUrl?: string;
   /** Render sprites with crisp nearest-neighbor pixel grid (`image-rendering: pixelated`). */
   pixelated?: boolean;
-  /** Optional anchor-relative SVG bounding box overrides per pose (defaults to `DEFAULT_CAT_POSE_BOXES`). */
-  poseBoxes?: Partial<Record<CatPoseSpriteKey, SpriteBox>>;
   /** Optional night-mode CSS filter override (e.g. gentler dimming for dark coats like `pixel_meiqiu`). */
   nightFilter?: string;
-};
-
-/**
- * Calibrated default anchor-relative SVG bounding boxes for Study Nook cat poses,
- * matching the `OBLIQUE_GRID` (`6×4.5`) furniture scale and `cat_cushion` (`yOffset = -11`) hollow.
- */
-export const DEFAULT_CAT_POSE_BOXES: Record<CatPoseSpriteKey, SpriteBox> = {
-  sit: { x: -30, y: -58, width: 60, height: 62 },
-  happy: { x: -30, y: -58, width: 60, height: 62 },
-  sleep: { x: -30, y: -35, width: 60, height: 39 },
-  walk1: { x: -32, y: -54, width: 64, height: 58 },
-  walk2: { x: -32, y: -54, width: 64, height: 58 },
-  eat: { x: -32, y: -52, width: 64, height: 56 },
-  play: { x: -32, y: -60, width: 64, height: 64 },
 };
 
 /**
@@ -179,170 +160,14 @@ export const NOOK_SURFACE_SPRITES: {
   },
 };
 
-export const CAT_TEMPLATE_SPRITES: Record<string, CatSpriteSpec> = {
-  journal_mianmian: {
-    spriteUrl: "/nook/cats/journal_mianmian/sit.webp",
-    cardUrl: "/nook/cats/journal_mianmian/card.webp",
-    poses: {
-      sit: "/nook/cats/journal_mianmian/sit.webp",
-      happy: "/nook/cats/journal_mianmian/happy.webp",
-      sleep: "/nook/cats/journal_mianmian/sleep.webp",
-      walk1: "/nook/cats/journal_mianmian/walk1.webp",
-      walk2: "/nook/cats/journal_mianmian/walk2.webp",
-      eat: "/nook/cats/journal_mianmian/eat.webp",
-      play: "/nook/cats/journal_mianmian/play.webp",
-    },
-    poseBoxes: {
-      sit: { x: -27, y: -58, width: 54, height: 60 },
-      happy: { x: -27, y: -58, width: 54, height: 60 },
-      sleep: { x: -28, y: -36, width: 56, height: 42 },
-      walk1: { x: -33, y: -46, width: 66, height: 49 },
-      walk2: { x: -33, y: -46, width: 66, height: 49 },
-      eat: { x: -33, y: -34, width: 66, height: 36 },
-      play: { x: -33, y: -46, width: 66, height: 49 },
-    },
-  },
-  pixel_mantou: {
-    spriteUrl: "/nook/cats/pixel_mantou/sit.webp",
-    cardUrl: "/nook/cats/pixel_mantou/card.webp",
-    pixelated: true,
-    poses: {
-      sit: "/nook/cats/pixel_mantou/sit.webp",
-      happy: "/nook/cats/pixel_mantou/happy.webp",
-      sleep: "/nook/cats/pixel_mantou/sleep.webp",
-      walk1: "/nook/cats/pixel_mantou/walk1.webp",
-      walk2: "/nook/cats/pixel_mantou/walk2.webp",
-      eat: "/nook/cats/pixel_mantou/eat.webp",
-      play: "/nook/cats/pixel_mantou/play.webp",
-    },
-    poseBoxes: {
-      sit: { x: -29, y: -53, width: 58, height: 55 },
-      happy: { x: -29, y: -53, width: 58, height: 55 },
-      sleep: { x: -26, y: -38, width: 53, height: 46 },
-      walk1: { x: -32, y: -49, width: 64, height: 52 },
-      walk2: { x: -32, y: -49, width: 64, height: 52 },
-      eat: { x: -31, y: -41, width: 62, height: 43 },
-      play: { x: -32, y: -52, width: 64, height: 55 },
-    },
-  },
-  journal_nuomi: {
-    spriteUrl: "/nook/cats/journal_nuomi/sit.webp",
-    cardUrl: "/nook/cats/journal_nuomi/card.webp",
-    poses: {
-      sit: "/nook/cats/journal_nuomi/sit.webp",
-      happy: "/nook/cats/journal_nuomi/happy.webp",
-      sleep: "/nook/cats/journal_nuomi/sleep.webp",
-      walk1: "/nook/cats/journal_nuomi/walk1.webp",
-      walk2: "/nook/cats/journal_nuomi/walk2.webp",
-      eat: "/nook/cats/journal_nuomi/eat.webp",
-      play: "/nook/cats/journal_nuomi/play.webp",
-    },
-    poseBoxes: {
-      sit: { x: -29, y: -56, width: 58, height: 58 },
-      happy: { x: -29, y: -56, width: 58, height: 58 },
-      sleep: { x: -28, y: -36, width: 56, height: 42 },
-      walk1: { x: -34, y: -45, width: 68, height: 48 },
-      walk2: { x: -34, y: -45, width: 68, height: 48 },
-      eat: { x: -33, y: -36, width: 66, height: 38 },
-      play: { x: -29, y: -59, width: 58, height: 61 },
-    },
-  },
-  pixel_youtiao: {
-    spriteUrl: "/nook/cats/pixel_youtiao/sit.webp",
-    cardUrl: "/nook/cats/pixel_youtiao/card.webp",
-    pixelated: true,
-    poses: {
-      sit: "/nook/cats/pixel_youtiao/sit.webp",
-      happy: "/nook/cats/pixel_youtiao/happy.webp",
-      sleep: "/nook/cats/pixel_youtiao/sleep.webp",
-      walk1: "/nook/cats/pixel_youtiao/walk1.webp",
-      walk2: "/nook/cats/pixel_youtiao/walk2.webp",
-      eat: "/nook/cats/pixel_youtiao/eat.webp",
-      play: "/nook/cats/pixel_youtiao/play.webp",
-    },
-    poseBoxes: {
-      sit: { x: -29, y: -56, width: 58, height: 58 },
-      happy: { x: -29, y: -56, width: 58, height: 58 },
-      sleep: { x: -27, y: -36, width: 54, height: 42 },
-      walk1: { x: -31, y: -48, width: 62, height: 50 },
-      walk2: { x: -31, y: -48, width: 62, height: 50 },
-      eat: { x: -29, y: -46, width: 58, height: 48 },
-      play: { x: -34, y: -39, width: 68, height: 41 },
-    },
-  },
-  journal_guihua: {
-    spriteUrl: "/nook/cats/journal_guihua/sit.webp",
-    cardUrl: "/nook/cats/journal_guihua/card.webp",
-    poses: {
-      sit: "/nook/cats/journal_guihua/sit.webp",
-      happy: "/nook/cats/journal_guihua/happy.webp",
-      sleep: "/nook/cats/journal_guihua/sleep.webp",
-      walk1: "/nook/cats/journal_guihua/walk1.webp",
-      walk2: "/nook/cats/journal_guihua/walk2.webp",
-      eat: "/nook/cats/journal_guihua/eat.webp",
-      play: "/nook/cats/journal_guihua/play.webp",
-    },
-    poseBoxes: {
-      sit: { x: -28, y: -58, width: 57, height: 60 },
-      happy: { x: -28, y: -58, width: 57, height: 60 },
-      sleep: { x: -28, y: -37, width: 56, height: 44 },
-      walk1: { x: -32, y: -50, width: 65, height: 53 },
-      walk2: { x: -32, y: -50, width: 65, height: 53 },
-      eat: { x: -32, y: -36, width: 64, height: 38 },
-      play: { x: -32, y: -53, width: 64, height: 56 },
-    },
-  },
-  pixel_zhishi: {
-    spriteUrl: "/nook/cats/pixel_zhishi/sit.webp",
-    cardUrl: "/nook/cats/pixel_zhishi/card.webp",
-    pixelated: true,
-    poses: {
-      sit: "/nook/cats/pixel_zhishi/sit.webp",
-      happy: "/nook/cats/pixel_zhishi/happy.webp",
-      sleep: "/nook/cats/pixel_zhishi/sleep.webp",
-      walk1: "/nook/cats/pixel_zhishi/walk1.webp",
-      walk2: "/nook/cats/pixel_zhishi/walk2.webp",
-      eat: "/nook/cats/pixel_zhishi/eat.webp",
-      play: "/nook/cats/pixel_zhishi/play.webp",
-    },
-    poseBoxes: {
-      sit: { x: -29, y: -56, width: 58, height: 58 },
-      happy: { x: -29, y: -56, width: 58, height: 58 },
-      sleep: { x: -27, y: -36, width: 54, height: 43 },
-      walk1: { x: -31, y: -48, width: 62, height: 50 },
-      walk2: { x: -32, y: -48, width: 64, height: 50 },
-      eat: { x: -32, y: -34, width: 64, height: 35 },
-      play: { x: -29, y: -50, width: 58, height: 52 },
-    },
-  },
-  pixel_meiqiu: {
-    spriteUrl: "/nook/cats/pixel_meiqiu/sit.webp",
-    cardUrl: "/nook/cats/pixel_meiqiu/card.webp",
-    pixelated: true,
-    nightFilter: "brightness(0.96) contrast(1.04) saturate(1.02)",
-    poses: {
-      sit: "/nook/cats/pixel_meiqiu/sit.webp",
-      happy: "/nook/cats/pixel_meiqiu/happy.webp",
-      sleep: "/nook/cats/pixel_meiqiu/sleep.webp",
-      walk1: "/nook/cats/pixel_meiqiu/walk1.webp",
-      walk2: "/nook/cats/pixel_meiqiu/walk2.webp",
-      eat: "/nook/cats/pixel_meiqiu/eat.webp",
-      play: "/nook/cats/pixel_meiqiu/play.webp",
-    },
-    poseBoxes: {
-      sit: { x: -28, y: -55, width: 56, height: 58 },
-      happy: { x: -28, y: -55, width: 56, height: 58 },
-      sleep: { x: -27, y: -36, width: 54, height: 42 },
-      walk1: { x: -32, y: -48, width: 64, height: 50 },
-      walk2: { x: -32, y: -48, width: 64, height: 50 },
-      eat: { x: -30, y: -37, width: 60, height: 39 },
-      play: { x: -28, y: -61, width: 56, height: 64 },
-    },
-  },
-};
-
-export function hasStudyCatSprites(spec: CatSpriteSpec | undefined): boolean {
-  if (!spec) return false;
-  if (spec.spriteUrl) return true;
-  return Boolean(spec.poses && Object.values(spec.poses).some(Boolean));
-}
+export const CAT_TEMPLATE_SPRITES: Record<string, CatSpriteSpec> = Object.fromEntries(
+  SERIES_01_CATS.map((cat) => [
+    cat.templateCode,
+    {
+      spriteUrl: `/nook/cats/${cat.templateCode}/sit.webp`,
+      cardUrl: `/nook/cats/${cat.templateCode}/card.webp`,
+      ...(cat.artStyle === "pixel" ? { pixelated: true } : {}),
+      ...(cat.nightFilter ? { nightFilter: cat.nightFilter } : {}),
+    } satisfies CatSpriteSpec,
+  ]),
+);

@@ -58,10 +58,11 @@ export async function POST(request: Request) {
   }
 
   const prisma = getPrisma();
+  const lockKey = `${user.id}:${itemId.toLowerCase()}`;
   try {
     const rows = await prisma.$queryRaw<CreatedPhotoRow[]>`
       WITH locked AS (
-        SELECT pg_advisory_xact_lock(hashtextextended(${itemId.toLowerCase()}, 0))
+        SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
       ),
       orphan_candidates AS (
         SELECT

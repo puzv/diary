@@ -469,7 +469,6 @@ export function NookStage({
                       catId={cat.id}
                       templateCode={cat.templateCode}
                       config={riveConfig}
-                      coat={tpl.coat}
                       initialPose={vis?.pose ?? "sit"}
                       initialEyeState={vis?.eyeState ?? "open"}
                       initialDir={vis?.dir ?? 1}
@@ -505,9 +504,6 @@ export function NookStage({
                           coat={tpl.coat}
                           craft={cat.craft ?? tpl.craft}
                           showTeaser={Boolean(vis?.teaserActive)}
-                          spriteUrl={cat.spriteUrl}
-                          sprites={cat.sprites}
-                          isDark={isDark}
                           phaseSeed={cat.id}
                           reactionPulse={vis?.reactionPulse ?? null}
                         />

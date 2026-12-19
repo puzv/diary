@@ -14,7 +14,17 @@ import {
 import styles from "./nook-compendium.module.css";
 import { NookIcon, cleanCopy } from "./nook-moments";
 
-export type BinderFilterKey = "all" | "owned" | "promotable" | "journal" | "pixel";
+export type BinderFilterKey =
+  | "all"
+  | "owned"
+  | "promotable"
+  | "journal"
+  | "pixel"
+  | "UR"
+  | "SSR"
+  | "SR"
+  | "R"
+  | "N";
 
 const FILTER_OPTIONS: ReadonlyArray<{ id: BinderFilterKey; label: string }> = [
   { id: "all", label: "全部" },
@@ -22,6 +32,11 @@ const FILTER_OPTIONS: ReadonlyArray<{ id: BinderFilterKey; label: string }> = [
   { id: "promotable", label: "可装裱" },
   { id: "journal", label: "手账淡彩" },
   { id: "pixel", label: "复古像素" },
+  { id: "UR", label: "UR" },
+  { id: "SSR", label: "SSR" },
+  { id: "SR", label: "SR" },
+  { id: "R", label: "R" },
+  { id: "N", label: "N" },
 ];
 
 export type NookCompendiumBinderProps = {
@@ -89,7 +104,7 @@ export function NookCompendiumBinder({
     const owned = ownedByTemplate.get(tpl.templateCode);
     const isReceiving = receivingCode === tpl.templateCode;
     const isLanded = landedCode === tpl.templateCode;
-    const noStr = `No.${String(poolIdx + 1).padStart(2, "0")}`;
+    const noStr = `No.${String(poolIdx + 1).padStart(CAT_CARD_POOL.length >= 100 ? 3 : 2, "0")}`;
 
     // During 3D new-cat flight, keep target pocket in glowing golden receiving state until landing!
     if (!owned || isReceiving) {

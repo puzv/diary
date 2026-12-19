@@ -1,6 +1,10 @@
 import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import path from "node:path";
 
+if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
+  process.exit(0);
+}
+
 const root = process.cwd();
 const srcDir = path.join(root, "node_modules", "@rive-app", "webgl2");
 const outDir = path.join(root, "public", "rive");

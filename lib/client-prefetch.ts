@@ -3,38 +3,35 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
 
+import {
+  PrefetchDedupeCache,
+  normalizeLocalPrefetchHref,
+} from "@/lib/client-prefetch-cache";
+
 type AppRouter = ReturnType<typeof useRouter>;
 type PrefetchOptions = NonNullable<Parameters<AppRouter["prefetch"]>[1]>;
 type PrefetchKind = PrefetchOptions["kind"];
 
-const DEDUPE_TTL_MS = 25_000;
-const MAX_CACHE_KEYS = 200;
 const HOVER_DEBOUNCE_MS = 45;
 const IDLE_INITIAL_DELAY_MS = 250;
 const IDLE_STEP_DELAY_MS = 550;
 const MAX_IDLE_PREFETCHES = 3;
 
-const prefetchedAt = new Map<string, number>();
+const prefetchCache = new PrefetchDedupeCache();
 
 export function clearClientPrefetchCache() {
-  prefetchedAt.clear();
+  prefetchCache.clear();
 }
 
 function normalizeLocalHref(href: string): string | null {
-  if (!href || href.startsWith("#") || typeof window === "undefined") {
+  if (typeof window === "undefined") {
     return null;
   }
-  try {
-    const url = new URL(href, window.location.origin);
-    if (url.origin !== window.location.origin) {
-      return null;
-    }
-    const key = `${url.pathname}${url.search}`;
-    const current = `${window.location.pathname}${window.location.search}`;
-    return key === current ? null : key;
-  } catch {
-    return null;
-  }
+  return normalizeLocalPrefetchHref(
+    href,
+    window.location.origin,
+    `${window.location.pathname}${window.location.search}`,
+  );
 }
 
 function prefetchFull(router: AppRouter, href: string) {
@@ -43,21 +40,9 @@ function prefetchFull(router: AppRouter, href: string) {
     return;
   }
 
-  const now = Date.now();
-  const last = prefetchedAt.get(key);
-  if (last !== undefined && now - last < DEDUPE_TTL_MS) {
+  if (!prefetchCache.shouldPrefetchAndRecord(key, Date.now())) {
     return;
   }
-
-  if (prefetchedAt.has(key)) {
-    prefetchedAt.delete(key);
-  } else if (prefetchedAt.size >= MAX_CACHE_KEYS) {
-    const oldest = prefetchedAt.keys().next().value;
-    if (oldest !== undefined) {
-      prefetchedAt.delete(oldest);
-    }
-  }
-  prefetchedAt.set(key, now);
 
   try {
     // Search-param routes (/timeline?entry=..., /timeline?tab=...) only cache

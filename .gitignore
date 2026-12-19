@@ -23,6 +23,9 @@ __pycache__/
 *.pyc
 rive/*/build/
 
+# local codegraph index
+.codegraph/
+
 # misc
 .DS_Store
 *.log

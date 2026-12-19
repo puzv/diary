@@ -210,17 +210,6 @@ export function buildStandeeWorld3dCardTransform(
   return Math.abs(worldYawDeg) > 0.01 ? `${base} rotateY(${worldYawDeg.toFixed(2)}deg)` : base;
 }
 
-/**
- * Single-element variant including inline `perspective(cam.fov)` for flat 3D anchors.
- */
-export function buildStandeeWorld3dCssTransform(
-  cam: StudyCamera3D,
-  world: Vec3,
-  worldYawDeg = 0,
-): string {
-  return `perspective(${cam.fov.toFixed(1)}px) ${buildStandeeWorld3dCardTransform(cam, world, worldYawDeg)}`;
-}
-
 /** Convert 0..cols / 0..rows floor grid coordinates into CSS 3D world coordinates. */
 export function gridFloorToWorld(gx: number, gy: number, liftY = 0): Vec3 {
   return {
@@ -393,7 +382,7 @@ export function project3D(xw: number, yw: number, zw: number, cam: StudyCamera3D
 }
 
 /** Exact analytic inverse ray of `project3D` from stage-local `(sx, sy)` into CSS 3D world space. */
-export function unprojectRay3D(
+function unprojectRay3D(
   sx: number,
   sy: number,
   cam: StudyCamera3D,

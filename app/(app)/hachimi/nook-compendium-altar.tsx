@@ -4,7 +4,11 @@ import React from "react";
 
 import { PackTearCanvas } from "@/components/companion/pack-tear-canvas";
 import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
-import { CAT_CARD_POOL, STAMP_PACK_COST } from "@/lib/nook-catalog";
+import {
+  CAT_CARD_POOL,
+  STAMP_PACK_COST,
+  getActiveTierOdds,
+} from "@/lib/nook-catalog";
 import styles from "./nook-compendium.module.css";
 import { NookIcon, StepTrackBar, cleanCopy } from "./nook-moments";
 
@@ -27,6 +31,8 @@ export function NookCompendiumAltar({
   const canPullFree = unopenedPacks > 0 && !pullingPack;
   const canPullStamps = stamps >= STAMP_PACK_COST && !pullingPack;
   const canTriggerOpen = canPullFree || canPullStamps;
+  const activePayMode: "pack" | "stamps" = unopenedPacks > 0 ? "pack" : "stamps";
+  const activeOdds = getActiveTierOdds(activePayMode);
 
   function handlePackClick() {
     if (canPullFree) onPullPack("pack");
@@ -118,12 +124,18 @@ export function NookCompendiumAltar({
           </button>
         </div>
 
-        <div className={styles.altarOddsRow} aria-label="第 01 辑工艺概率公示">
-          <span className={styles.altarOddChip}>N 素笺 45%</span>
-          <span className={styles.altarOddChip}>R 压纹 28%</span>
-          <span className={styles.altarOddChip}>SR 烫银 16%</span>
-          <span className={styles.altarOddChip}>SSR 螺钿 8%</span>
-          <span className={styles.altarOddChip}>UR 鎏金 3%</span>
+        <div
+          className={styles.altarOddsRow}
+          aria-label={`第 01 辑工艺概率公示（${activePayMode === "pack" ? "免费猫包" : `${STAMP_PACK_COST} 印章精抽`}）`}
+        >
+          <span className={styles.altarOddChip}>
+            {activePayMode === "pack" ? "免费猫包概率" : `${STAMP_PACK_COST} 印章精抽`}
+          </span>
+          {activeOdds.map((entry) => (
+            <span key={entry.rarity} className={styles.altarOddChip}>
+              {entry.craftLabel.replace(" · ", " ")} {entry.pct}%
+            </span>
+          ))}
         </div>
       </div>
     </div>

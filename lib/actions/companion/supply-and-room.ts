@@ -17,14 +17,15 @@ import {
 import { getPrisma } from "@/lib/prisma";
 
 import {
+  ACTIVE_CAT_TEMPLATE_CODES_ARR,
   type BuyNookEntryResult,
   type ConvertStampResult,
   type DailyCheckinResult,
   REQUEST_ID_RE,
   type SaveNookRoomResult,
   fetchExistingOpPayload,
-  isPgUniqueViolation,
   opKeyCleanupSql,
+  runWithIdempotentOpRecovery,
 } from "./shared";
 
 /**
@@ -62,7 +63,7 @@ export async function runClaimDailySupply(): Promise<DailyCheckinResult> {
         "last_app_checkin_date" = ${today}::date,
         "updated_at" = CURRENT_TIMESTAMP
       WHERE "companion_profiles"."last_app_checkin_date" IS DISTINCT FROM ${today}::date
-      RETURNING "owner_id", "study_cat_ids", "roaming_cat_id"
+      RETURNING "owner_id", "study_cat_ids", "roaming_cat_id", "cafe_state"
     ), checkin_bond AS (
       UPDATE "companion_cats" c
       SET
@@ -70,6 +71,8 @@ export async function runClaimDailySupply(): Promise<DailyCheckinResult> {
         "updated_at" = CURRENT_TIMESTAMP
       FROM upserted u
       WHERE c."owner_id" = ${user.id}::uuid
+        AND c."template_code" = ANY(${ACTIVE_CAT_TEMPLATE_CODES_ARR}::text[])
+        AND NOT (COALESCE(u."cafe_state"->'barSlots', '[]'::jsonb) @> jsonb_build_array(c."id"::text))
         AND (
           (
             jsonb_typeof(u."study_cat_ids") = 'array'
@@ -100,6 +103,7 @@ type ConvertRow = {
     fish?: number;
     unopenedPacks?: number;
   } | null;
+  maybe_raced?: boolean;
 };
 
 /**
@@ -112,52 +116,60 @@ export async function runConvertStampToFish(requestId: string): Promise<ConvertS
     return { ok: false, message: "请求凭据格式无效，请重试。" };
   }
 
-  let payload: ConvertRow["payload"] = null;
-  try {
-    const [row] = await getPrisma().$queryRaw<ConvertRow[]>`
-      WITH cleanup AS (
-        ${opKeyCleanupSql(user.id)}
-      ), existing_op AS (
-        SELECT "result_payload"
-        FROM "companion_op_keys"
-        WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
-      ), locked_profile AS MATERIALIZED (
-        SELECT "owner_id", "stamps"
-        FROM "companion_profiles"
-        WHERE "owner_id" = ${user.id}::uuid
-        FOR UPDATE
-      ), updated_profile AS (
-        UPDATE "companion_profiles" p
-        SET
-          "stamps" = p."stamps" - 1,
-          "fish" = p."fish" + 10,
-          "updated_at" = CURRENT_TIMESTAMP
-        FROM locked_profile lp
-        WHERE p."owner_id" = lp."owner_id"
-          AND lp."stamps" >= 1
-          AND p."stamps" >= 1
-          AND NOT EXISTS (SELECT 1 FROM existing_op)
-        RETURNING p."stamps", p."fish", p."unopened_packs"
-      ), saved_op AS (
-        INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+  const row = await runWithIdempotentOpRecovery<ConvertRow, NonNullable<ConvertRow["payload"]>>(
+    async () => {
+      const [res] = await getPrisma().$queryRaw<ConvertRow[]>`
+        WITH cleanup AS (
+          ${opKeyCleanupSql(user.id)}
+        ), existing_op AS (
+          SELECT "result_payload"
+          FROM "companion_op_keys"
+          WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
+        ), snap_profile AS MATERIALIZED (
+          SELECT p.ctid AS "snap_ctid"
+          FROM "companion_profiles" p
+          WHERE p."owner_id" = ${user.id}::uuid
+        ), locked_profile AS MATERIALIZED (
+          SELECT p.ctid AS "cur_ctid", p."owner_id", p."stamps"
+          FROM "companion_profiles" p
+          WHERE p."owner_id" = ${user.id}::uuid
+          FOR UPDATE
+        ), updated_profile AS (
+          UPDATE "companion_profiles" p
+          SET
+            "stamps" = p."stamps" - 1,
+            "fish" = p."fish" + 10,
+            "updated_at" = CURRENT_TIMESTAMP
+          FROM locked_profile lp
+          WHERE p."owner_id" = lp."owner_id"
+            AND lp."stamps" >= 1
+            AND p."stamps" >= 1
+            AND NOT EXISTS (SELECT 1 FROM existing_op)
+          RETURNING p."stamps", p."fish", p."unopened_packs"
+        ), saved_op AS (
+          INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+          SELECT
+            ${user.id}::uuid,
+            ${requestId},
+            'CONVERT_STAMP',
+            jsonb_build_object('stamps', "stamps", 'fish', "fish", 'unopenedPacks', "unopened_packs")
+          FROM updated_profile
+          RETURNING "result_payload"
+        )
         SELECT
-          ${user.id}::uuid,
-          ${requestId},
-          'CONVERT_STAMP',
-          jsonb_build_object('stamps', "stamps", 'fish', "fish", 'unopenedPacks', "unopened_packs")
-        FROM updated_profile
-        RETURNING "result_payload"
-      )
-      SELECT COALESCE(
-        (SELECT "result_payload" FROM existing_op),
-        (SELECT "result_payload" FROM saved_op)
-      ) AS "payload"
-    `;
-    payload = row?.payload ?? null;
-  } catch (error) {
-    if (!isPgUniqueViolation(error)) throw error;
-    payload = await fetchExistingOpPayload<NonNullable<ConvertRow["payload"]>>(user.id, requestId);
-  }
+          COALESCE(
+            (SELECT "result_payload" FROM existing_op),
+            (SELECT "result_payload" FROM saved_op)
+          ) AS "payload",
+          ((SELECT "snap_ctid" FROM snap_profile) IS DISTINCT FROM (SELECT "cur_ctid" FROM locked_profile)) AS "maybe_raced"
+      `;
+      return res;
+    },
+    async () => ({
+      payload: await fetchExistingOpPayload<NonNullable<ConvertRow["payload"]>>(user.id, requestId),
+    }),
+  );
+  const payload = row?.payload ?? null;
 
   if (!payload || typeof payload.stamps !== "number" || typeof payload.fish !== "number") {
     return { ok: false, message: "猫猫印章不足 1 枚。" };
@@ -179,6 +191,7 @@ type BuyNookRow = {
   } | null;
   already_owned: boolean;
   current_fish: number;
+  maybe_raced?: boolean;
 };
 
 /**
@@ -217,61 +230,69 @@ export async function runBuyNookShopEntry(
 
   const targetJson = JSON.stringify([targetId]);
 
-  let row: BuyNookRow | undefined;
-  try {
-    [row] = await getPrisma().$queryRaw<BuyNookRow[]>`
-      WITH cleanup AS (
-        ${opKeyCleanupSql(user.id)}
-      ), existing_op AS (
-        SELECT "result_payload"
-        FROM "companion_op_keys"
-        WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
-      ), cur_profile AS MATERIALIZED (
-        SELECT "owner_id", "fish", "inventory"
-        FROM "companion_profiles"
-        WHERE "owner_id" = ${user.id}::uuid
-        FOR UPDATE
-      ), updated_profile AS (
-        UPDATE "companion_profiles" p
-        SET
-          "fish" = p."fish" - ${price},
-          "inventory" = jsonb_set(
-            CASE WHEN jsonb_typeof(p."inventory") = 'object' THEN p."inventory" ELSE '{}'::jsonb END,
-            ARRAY[${invKey}]::text[],
-            COALESCE(p."inventory"->${invKey}, '[]'::jsonb) || ${targetJson}::jsonb,
-            true
-          ),
-          "updated_at" = CURRENT_TIMESTAMP
-        FROM cur_profile cp
-        WHERE p."owner_id" = cp."owner_id"
-          AND cp."fish" >= ${price}
-          AND p."fish" >= ${price}
-          AND NOT (COALESCE(cp."inventory"->${invKey}, '[]'::jsonb) @> ${targetJson}::jsonb)
-          AND NOT EXISTS (SELECT 1 FROM existing_op)
-        RETURNING p."fish", p."inventory"
-      ), saved_op AS (
-        INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+  const row = await runWithIdempotentOpRecovery<BuyNookRow, NonNullable<BuyNookRow["payload"]>>(
+    async () => {
+      const [res] = await getPrisma().$queryRaw<BuyNookRow[]>`
+        WITH cleanup AS (
+          ${opKeyCleanupSql(user.id)}
+        ), existing_op AS (
+          SELECT "result_payload"
+          FROM "companion_op_keys"
+          WHERE "owner_id" = ${user.id}::uuid AND "request_id" = ${requestId}
+        ), snap_profile AS MATERIALIZED (
+          SELECT p.ctid AS "snap_ctid"
+          FROM "companion_profiles" p
+          WHERE p."owner_id" = ${user.id}::uuid
+        ), cur_profile AS MATERIALIZED (
+          SELECT p.ctid AS "cur_ctid", p."owner_id", p."fish", p."inventory"
+          FROM "companion_profiles" p
+          WHERE p."owner_id" = ${user.id}::uuid
+          FOR UPDATE
+        ), updated_profile AS (
+          UPDATE "companion_profiles" p
+          SET
+            "fish" = p."fish" - ${price},
+            "inventory" = jsonb_set(
+              CASE WHEN jsonb_typeof(p."inventory") = 'object' THEN p."inventory" ELSE '{}'::jsonb END,
+              ARRAY[${invKey}]::text[],
+              COALESCE(p."inventory"->${invKey}, '[]'::jsonb) || ${targetJson}::jsonb,
+              true
+            ),
+            "updated_at" = CURRENT_TIMESTAMP
+          FROM cur_profile cp
+          WHERE p."owner_id" = cp."owner_id"
+            AND cp."fish" >= ${price}
+            AND p."fish" >= ${price}
+            AND NOT (COALESCE(cp."inventory"->${invKey}, '[]'::jsonb) @> ${targetJson}::jsonb)
+            AND NOT EXISTS (SELECT 1 FROM existing_op)
+          RETURNING p."fish", p."inventory"
+        ), saved_op AS (
+          INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+          SELECT
+            ${user.id}::uuid,
+            ${requestId},
+            'BUY_NOOK_ITEM',
+            jsonb_build_object('fish', "fish", 'inventory', "inventory")
+          FROM updated_profile
+          RETURNING "result_payload"
+        )
         SELECT
-          ${user.id}::uuid,
-          ${requestId},
-          'BUY_NOOK_ITEM',
-          jsonb_build_object('fish', "fish", 'inventory', "inventory")
-        FROM updated_profile
-        RETURNING "result_payload"
-      )
-      SELECT
-        COALESCE(
-          (SELECT "result_payload" FROM existing_op),
-          (SELECT "result_payload" FROM saved_op)
-        ) AS "payload",
-        COALESCE((SELECT (COALESCE("inventory"->${invKey}, '[]'::jsonb) @> ${targetJson}::jsonb) FROM cur_profile), false) AS "already_owned",
-        COALESCE((SELECT "fish" FROM cur_profile), 0) AS "current_fish"
-    `;
-  } catch (error) {
-    if (!isPgUniqueViolation(error)) throw error;
-    const payload = await fetchExistingOpPayload<NonNullable<BuyNookRow["payload"]>>(user.id, requestId);
-    row = { payload, already_owned: false, current_fish: 0 };
-  }
+          COALESCE(
+            (SELECT "result_payload" FROM existing_op),
+            (SELECT "result_payload" FROM saved_op)
+          ) AS "payload",
+          COALESCE((SELECT (COALESCE("inventory"->${invKey}, '[]'::jsonb) @> ${targetJson}::jsonb) FROM cur_profile), false) AS "already_owned",
+          COALESCE((SELECT "fish" FROM cur_profile), 0) AS "current_fish",
+          ((SELECT "snap_ctid" FROM snap_profile) IS DISTINCT FROM (SELECT "cur_ctid" FROM cur_profile)) AS "maybe_raced"
+      `;
+      return res;
+    },
+    async () => ({
+      payload: await fetchExistingOpPayload<NonNullable<BuyNookRow["payload"]>>(user.id, requestId),
+      already_owned: false,
+      current_fish: 0,
+    }),
+  );
 
   if (row?.payload && typeof row.payload.fish === "number") {
     revalidatePath("/hachimi");

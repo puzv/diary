@@ -5,10 +5,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 
 import {
   dispatchCompanionCatAction,
-  feedStudyCatsAction,
-  promoteCatCardAction,
   pullCatBoosterPackAction,
-  renameCompanionCatAction,
 } from "@/lib/actions/companion";
 import { clearClientPrefetchCache } from "@/lib/client-prefetch";
 import type { CompanionSummary } from "@/lib/companion-data";
@@ -29,13 +26,11 @@ import {
 } from "@/lib/nook-catalog";
 import {
   simulateSandboxDispatchCat,
-  simulateSandboxFeedStudy,
-  simulateSandboxPromoteCat,
   simulateSandboxPullPack,
-  simulateSandboxRenameCat,
 } from "./dev-sandbox";
 import type { HachimiScene } from "./nook-workbench";
 import { useHachimiCafeAndLetters } from "./use-hachimi-cafe-letters";
+import { useHachimiCatGrowth } from "./use-hachimi-cat-growth";
 import { formatCooldownShort, useHachimiClock } from "./use-hachimi-clock";
 import { useHachimiSandbox } from "./use-hachimi-sandbox";
 import { newRequestId } from "./use-nook-drag";
@@ -83,15 +78,10 @@ export function useHachimiCompanion({
 
   const [pullingPack, setPullingPack] = useState(false);
   const [dispatchingCatId, setDispatchingCatId] = useState<string | null>(null);
-  const [feedBusy, setFeedBusy] = useState(false);
-  const [promoteBusy, setPromoteBusy] = useState(false);
-  const [renameBusy, setRenameBusy] = useState(false);
   const [cafeBusy, setCafeBusy] = useState(false);
   const [tearModal, setTearModal] = useState<TearModalState | null>(null);
 
   const pullReqIdRef = useRef<{ payMode: "pack" | "stamps"; id: string } | null>(null);
-  const feedReqIdRef = useRef<string | null>(null);
-  const promoteReqRef = useRef<{ catId: string; id: string } | null>(null);
   const modalSeqRef = useRef(0);
 
   const { nowMs, setNowMs } = useHachimiClock({
@@ -139,10 +129,30 @@ export function useHachimiCompanion({
     [cats, fish],
   );
 
+  const growthControls = useHachimiCatGrowth({
+    today: initial.today,
+    sandboxMode,
+    fish,
+    setFish,
+    cats,
+    setCats,
+    studyCatIds,
+    studyOwnedCount: studyOwnedCats.length,
+    studyFeedState,
+    setStudyFeedState,
+    cafeState,
+    setCafeState,
+    letters,
+    setLetters,
+    roomStateRef,
+    setNowMs,
+    showToast,
+  });
+
   const feedMetaBadge = useMemo(() => {
     if (cats.length === 0) return "试住";
     if (studyOwnedCats.length === 0) return "";
-    if (feedBusy) return "…";
+    if (growthControls.feedBusy) return "…";
     if (feedAvailability.reason === "daily_limit") {
       return `${STUDY_DAILY_FEED_LIMIT}/${STUDY_DAILY_FEED_LIMIT}`;
     }
@@ -150,101 +160,11 @@ export function useHachimiCompanion({
       return formatCooldownShort(feedAvailability.cooldownRemainingMs);
     }
     return `${feedAvailability.usedToday}/${STUDY_DAILY_FEED_LIMIT}`;
-  }, [cats.length, feedAvailability, feedBusy, studyOwnedCats.length]);
+  }, [cats.length, feedAvailability, growthControls.feedBusy, studyOwnedCats.length]);
 
   const feedDisabled =
-    feedBusy || (cats.length > 0 && (studyOwnedCats.length === 0 || !feedAvailability.canFeed));
-
-  const runFeedStudy = useCallback(
-    async (animateFeedStudy: (bondGain: number) => void) => {
-      if (cats.length === 0) {
-        animateFeedStudy(0);
-        showToast("试住小猫尝了口鱼饼，打开图鉴书拆开首包即可正式结缘");
-        return;
-      }
-      if (feedBusy) return;
-      if (studyOwnedCats.length === 0) {
-        showToast("书房暂时空着，先从图鉴书请小猫回书房再投喂吧", "error");
-        return;
-      }
-      const liveAvailability = getStudyFeedAvailability(studyFeedState, initial.today, Date.now());
-      if (!liveAvailability.canFeed) {
-        showToast(
-          liveAvailability.reason === "daily_limit"
-            ? "今日 3 次投喂已满，明天再来吧"
-            : "小猫还在消化上一顿鱼饼，每 4 小时可投喂 1 次",
-          "error",
-        );
-        return;
-      }
-
-      if (sandboxMode) {
-        const fedNow = Date.now();
-        const sim = simulateSandboxFeedStudy({
-          fish,
-          cats,
-          studyCatIds,
-          placed: roomStateRef.current.placed,
-          usedToday: liveAvailability.usedToday,
-          today: initial.today,
-          nowMs: fedNow,
-        });
-        if (!sim.ok) {
-          showToast(sim.toast.msg, sim.toast.tone);
-          return;
-        }
-        setFish(sim.fish);
-        setStudyFeedState(sim.studyFeedState);
-        setCats(sim.cats);
-        setNowMs(fedNow);
-        animateFeedStudy(sim.bondGain);
-        showToast(sim.toast.msg, sim.toast.tone);
-        return;
-      }
-
-      const reqId = feedReqIdRef.current ?? newRequestId();
-      feedReqIdRef.current = reqId;
-      setFeedBusy(true);
-      try {
-        const res = await feedStudyCatsAction(reqId);
-        feedReqIdRef.current = null;
-        if (!res.ok) {
-          showToast(res.message, "error");
-          return;
-        }
-        clearClientPrefetchCache();
-        setFish(res.fish);
-        setStudyFeedState(res.studyFeedState);
-        setCats(res.cats);
-        setNowMs(res.serverNowMs);
-        animateFeedStudy(res.bondGain);
-        showToast(
-          res.usedBowlBonus
-            ? `瓷碗添鱼饼成功，书房 ${res.fedCount} 只小猫各 +${res.bondGain} 好感（含瓷碗 +3）`
-            : `投喂成功，书房 ${res.fedCount} 只小猫各 +${res.bondGain} 好感`,
-          "ok",
-        );
-      } catch {
-        showToast("投喂请求超时，请重试（不会重复扣鱼干）", "error");
-      } finally {
-        setFeedBusy(false);
-      }
-    },
-    [
-      cats,
-      feedBusy,
-      fish,
-      initial.today,
-      roomStateRef,
-      sandboxMode,
-      setFish,
-      setNowMs,
-      showToast,
-      studyCatIds,
-      studyFeedState,
-      studyOwnedCats.length,
-    ],
-  );
+    growthControls.feedBusy ||
+    (cats.length > 0 && (studyOwnedCats.length === 0 || !feedAvailability.canFeed));
 
   const handlePullPack = useCallback(
     async (payMode: "pack" | "stamps") => {
@@ -261,7 +181,8 @@ export function useHachimiCompanion({
       if (sandboxMode) {
         const sim = simulateSandboxPullPack({
           payMode,
-          rollPercent: Math.floor(Math.random() * 100),
+          rollPercent: Math.floor(Math.random() * 10000),
+          intraRoll: Math.floor(Math.random() * 1_000_000),
           nowMs: Date.now(),
           stamps,
           fish,
@@ -405,90 +326,6 @@ export function useHachimiCompanion({
     [cafeBusy, cafeState, cats, dispatchingCatId, sandboxMode, setNowMs, setScene, showToast, studyCatIds],
   );
 
-  const handlePromoteCat = useCallback(
-    async (catId: string): Promise<OwnedCompanionCat | null> => {
-      if (promoteBusy) return null;
-      if (sandboxMode) {
-        const sim = simulateSandboxPromoteCat({
-          catId,
-          fish,
-          cats,
-          letters,
-          today: initial.today,
-        });
-        if (!sim.ok) {
-          showToast(sim.toast.msg, sim.toast.tone);
-          return null;
-        }
-        setFish(sim.fish);
-        setCats(sim.cats);
-        setLetters(sim.letters);
-        showToast(sim.toast.msg, sim.toast.tone);
-        return sim.promoted;
-      }
-      const reqId =
-        promoteReqRef.current && promoteReqRef.current.catId === catId
-          ? promoteReqRef.current.id
-          : newRequestId();
-      promoteReqRef.current = { catId, id: reqId };
-      setPromoteBusy(true);
-      try {
-        const res = await promoteCatCardAction(reqId, catId);
-        promoteReqRef.current = null;
-        if (!res.ok) {
-          showToast(res.message, "error");
-          return null;
-        }
-        clearClientPrefetchCache();
-        setFish(res.fish);
-        setCats((prev) => prev.map((c) => (c.id === res.cat.id ? res.cat : c)));
-        setLetters(res.letters);
-        showToast(`恭喜！「${res.cat.name}」已装裱晋升为 ${res.nextLabel}`, "ok");
-        return res.cat;
-      } catch {
-        showToast("装裱晋升超时，请重试（不会重复扣费）", "error");
-        return null;
-      } finally {
-        setPromoteBusy(false);
-      }
-    },
-    [cats, fish, initial.today, letters, promoteBusy, sandboxMode, setFish, showToast],
-  );
-
-  const handleRenameCat = useCallback(
-    async (catId: string, nextName: string): Promise<boolean> => {
-      if (renameBusy) return false;
-      if (sandboxMode) {
-        const sim = simulateSandboxRenameCat({ catId, rawName: nextName, cats });
-        if (!sim.ok) {
-          showToast(sim.toast.msg, sim.toast.tone);
-          return false;
-        }
-        setCats(sim.cats);
-        showToast(sim.toast.msg, sim.toast.tone);
-        return true;
-      }
-      setRenameBusy(true);
-      try {
-        const res = await renameCompanionCatAction(catId, nextName);
-        if (!res.ok) {
-          showToast(res.message, "error");
-          return false;
-        }
-        clearClientPrefetchCache();
-        setCats((prev) => prev.map((c) => (c.id === res.catId ? { ...c, name: res.name } : c)));
-        showToast(`已为小猫题名为「${res.name}」`, "ok");
-        return true;
-      } catch {
-        showToast("题名保存失败，请稍后重试", "error");
-        return false;
-      } finally {
-        setRenameBusy(false);
-      }
-    },
-    [cats, renameBusy, sandboxMode, showToast],
-  );
-
   const cafeAndLetters = useHachimiCafeAndLetters({
     today: initial.today,
     sandboxMode,
@@ -551,9 +388,6 @@ export function useHachimiCompanion({
     nowMs,
     pullingPack,
     dispatchingCatId,
-    feedBusy,
-    promoteBusy,
-    renameBusy,
     cafeBusy,
     tearModal,
     setTearModal,
@@ -565,11 +399,9 @@ export function useHachimiCompanion({
     promotableCount,
     feedMetaBadge,
     feedDisabled,
-    runFeedStudy,
     handlePullPack,
     handleDispatchCat,
-    handlePromoteCat,
-    handleRenameCat,
+    ...growthControls,
     ...sandboxControls,
     ...cafeAndLetters,
   };

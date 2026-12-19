@@ -3,23 +3,17 @@
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { GachaRevealModal } from "@/components/companion/holo-cat-card";
-import { NookThumbSvg } from "@/components/companion/nook-decor-art";
 import { useThemeMode } from "@/components/edition/edition";
 import type { CompanionSummary } from "@/lib/companion-data";
 import { HACHIMI_STUDY_UI_COPY } from "@/lib/copy/hachimi";
-import { type NookItemKind, STAMP_PACK_COST, raycastStudyFloor } from "@/lib/nook-catalog";
+import { type NookItemKind, type OwnedCompanionCat, raycastStudyFloor } from "@/lib/nook-catalog";
 import { CafeBarStage } from "./cafe-bar-stage";
 import { HachimiMobileDock } from "./hachimi-mobile-dock";
+import { HachimiOverlayLayer } from "./hachimi-overlay-layer";
 import styles from "./hachimi.module.css";
-import {
-  type ArchiveInsertPayload,
-  type CompendiumTab,
-  NookCompendiumBook,
-} from "./nook-compendium-book";
+import type { ArchiveInsertPayload, CompendiumTab } from "./nook-compendium-book";
 import { NookDeskCurios } from "./nook-desk-curios";
 import { NookHudBar } from "./nook-hud-bar";
-import { NookLettersDesk } from "./nook-letters-desk";
 import { NookStage } from "./nook-stage";
 import { NookTrayDrawer } from "./nook-tray-drawer";
 import { type HachimiScene, NookCafeBackbarRail } from "./nook-workbench";
@@ -220,6 +214,7 @@ export function HachimiShell({
     placed: roomState.placed,
     camera3DRef,
     showToast,
+    paused: scene !== "study" || activeModule === "book" || activeModule === "letters" || Boolean(tearModal),
   });
 
   const handleFeedStudy = useCallback(() => {
@@ -302,9 +297,15 @@ export function HachimiShell({
     [arranging, startTrayDrag],
   );
 
-  const canPullAnother = unopenedPacks > 0 || stamps >= STAMP_PACK_COST;
-  const nextPullLabel =
-    unopenedPacks > 0 ? "再拆一包" : `${STAMP_PACK_COST} 印章兑一包`;
+  const handleCollectNewCat = useCallback(
+    (collectedCat: OwnedCompanionCat) => {
+      setBookInitialTab("binder");
+      setArchiveInsert({ key: Date.now(), cat: collectedCat });
+      setActiveModule("book");
+      showToast(`新伙伴「${collectedCat.name}」已滑入活页猫册`, "ok");
+    },
+    [showToast],
+  );
 
   return (
     <main
@@ -501,107 +502,45 @@ export function HachimiShell({
         </div>
       </div>
 
-      {activeModule === "book" ? (
-        <NookCompendiumBook
-          initialTab={bookInitialTab}
-          archiveInsert={archiveInsert}
-          stamps={stamps}
-          fish={fish}
-          unopenedPacks={unopenedPacks}
-          cats={cats}
-          studyCatIds={studyCatIds}
-          barSlots={cafeState.barSlots}
-          pullingPack={pullingPack}
-          dispatchingCatId={dispatchingCatId}
-          promoteBusy={promoteBusy}
-          renameBusy={renameBusy}
-          onPullPack={(payMode) => {
-            void handlePullPack(payMode);
-          }}
-          onDispatchCat={(catId, target) => {
-            void handleDispatchCat(catId, target, { keepScene: true });
-          }}
-          onPromoteCat={handlePromoteCat}
-          onRenameCat={handleRenameCat}
-          onArchiveInsertComplete={handleClearArchiveInsert}
-          onClose={handleCloseModule}
-        />
-      ) : null}
-
-      {activeModule === "letters" ? (
-        <NookLettersDesk
-          today={initial.today}
-          stamps={stamps}
-          fish={fish}
-          unopenedPacks={unopenedPacks}
-          cats={cats}
-          studyCatIds={studyCatIds}
-          cafeState={cafeState}
-          roomState={roomState}
-          letters={letters}
-          claimingGift={claimingLetterGift}
-          onMarkRead={handleMarkLetterRead}
-          onClaimGift={(letterId) => {
-            void handleClaimLetterGift(letterId);
-          }}
-          onClose={handleCloseModule}
-        />
-      ) : null}
-
-      {tearModal && liveTearCat ? (
-        <GachaRevealModal
-          key={tearModal.key}
-          cat={liveTearCat}
-          isDuplicate={tearModal.isDuplicate}
-          fishBonus={tearModal.fishBonus}
-          isEquipped={studyCatIds.includes(liveTearCat.id)}
-          canPullAnother={canPullAnother}
-          nextPullLabel={nextPullLabel}
-          pullBusy={pullingPack}
-          equipBusy={dispatchingCatId === liveTearCat.id}
-          onClose={() => setTearModal(null)}
-          onCollectAndClose={() => {
-            const isNewCat = !tearModal.isDuplicate;
-            const collectedCat = liveTearCat;
-            setTearModal(null);
-            if (isNewCat) {
-              setBookInitialTab("binder");
-              setArchiveInsert({ key: Date.now(), cat: collectedCat });
-              setActiveModule("book");
-              showToast(`新伙伴「${collectedCat.name}」已滑入活页猫册`, "ok");
-              return;
-            }
-            const inStudy = studyCatIds.includes(collectedCat.id);
-            showToast(
-              inStudy
-                ? `已收下「${collectedCat.name}」，正在书房陪你`
-                : `已将「${collectedCat.name}」收录进活页猫册`,
-              "ok",
-            );
-          }}
-          onEquip={(catId) => {
-            void handleDispatchCat(catId, "study", { keepScene: true });
-            setTearModal(null);
-          }}
-          onPullAnother={() => {
-            if (unopenedPacks > 0) {
-              void handlePullPack("pack");
-            } else if (stamps >= STAMP_PACK_COST) {
-              void handlePullPack("stamps");
-            }
-          }}
-        />
-      ) : null}
-
-      {dragUi?.ghost ? (
-        <div
-          className={styles.dragGhost}
-          style={{ left: `${dragUi.ghost.x}px`, top: `${dragUi.ghost.y}px` }}
-          aria-hidden="true"
-        >
-          <NookThumbSvg kind={dragUi.ghost.kind} className={styles.trayThumbSvg} />
-        </div>
-      ) : null}
+      <HachimiOverlayLayer
+        today={initial.today}
+        activeModule={activeModule}
+        bookInitialTab={bookInitialTab}
+        archiveInsert={archiveInsert}
+        stamps={stamps}
+        fish={fish}
+        unopenedPacks={unopenedPacks}
+        cats={cats}
+        studyCatIds={studyCatIds}
+        cafeState={cafeState}
+        roomState={roomState}
+        letters={letters}
+        pullingPack={pullingPack}
+        dispatchingCatId={dispatchingCatId}
+        promoteBusy={promoteBusy}
+        renameBusy={renameBusy}
+        claimingLetterGift={claimingLetterGift}
+        tearModal={tearModal}
+        liveTearCat={liveTearCat}
+        dragUi={dragUi}
+        onPullPack={(payMode) => {
+          void handlePullPack(payMode);
+        }}
+        onDispatchCat={(catId, target, options) => {
+          void handleDispatchCat(catId, target, options);
+        }}
+        onPromoteCat={handlePromoteCat}
+        onRenameCat={handleRenameCat}
+        onMarkLetterRead={handleMarkLetterRead}
+        onClaimLetterGift={(letterId) => {
+          void handleClaimLetterGift(letterId);
+        }}
+        onClearArchiveInsert={handleClearArchiveInsert}
+        onCloseModule={handleCloseModule}
+        onCloseTearModal={() => setTearModal(null)}
+        onCollectNewCat={handleCollectNewCat}
+        showToast={showToast}
+      />
     </main>
   );
 }

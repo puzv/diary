@@ -49,8 +49,9 @@ import {
   CAFE_REGULARS,
   CAT_CARD_POOL,
   CAT_PROMOTION_TIERS,
+  CAT_RARITY_ORDER,
   CAT_TEMPLATE_SPRITES,
-  DEFAULT_CAT_POSE_BOXES,
+  CAT_TIER_ODDS_BPS,
   NOOK_ITEM_SPRITES,
   NookCatalog,
   PREVIEW_RESIDENT_CAT,
@@ -64,10 +65,8 @@ import {
   buildReadCornerPreset,
   buildReunionLetter,
   buildStandeeWorld3dCardTransform,
-  buildStandeeWorld3dCssTransform,
   buildStudyCornerPreset,
   buildWelcomeLetter,
-  calendarDaysBetween,
   canPromoteCat,
   canRenameCat,
   cleanCopy,
@@ -77,6 +76,7 @@ import {
   computeStudyCamera3D,
   findAutoSpot,
   findCatWalkPath,
+  getActiveTierOdds,
   getCatCraftDisplayLabel,
   getCatTemplate,
   getCatTierIndex,
@@ -92,7 +92,6 @@ import {
   getUnlockedCafeRecipes,
   gridCeilingToWorld,
   gridFloorToWorld,
-  hasStudyCatSprites,
   isFloorPointBlockedForCat,
   normalizeCafeState,
   normalizeCompanionLetters,
@@ -418,29 +417,99 @@ describe("nook 2.5D geometry, room validation & cat pathfinding", () => {
 });
 
 describe("cat gacha pool and collection helpers", () => {
-  it("maps pack and stamp rolls proportionally across all 7 active Series 01 templates", () => {
-    assert.equal(CAT_CARD_POOL.length, 7);
-    const starterSum = CAT_CARD_POOL.reduce((acc, tpl) => acc + tpl.weight, 0);
-    const stampSum = CAT_CARD_POOL.reduce((acc, tpl) => acc + tpl.stampWeight, 0);
-    assert.ok(starterSum > 0);
-    assert.ok(stampSum > 0);
+  it("maps two-stage basis-point pack and stamp rolls cleanly across all 40 Series 01 templates and scales to 200+ cats", () => {
+    assert.equal(CAT_CARD_POOL.length, 40);
+    const wcCount = CAT_CARD_POOL.filter((t) => t.artStyle === "journal").length;
+    const pxCount = CAT_CARD_POOL.filter((t) => t.artStyle === "pixel").length;
+    assert.equal(wcCount, 20);
+    assert.equal(pxCount, 20);
 
-    // Check deterministic proportional boundaries across N (linen) -> R -> SSR for both pay modes
-    assert.equal(rollCatCardTemplate("pack", 0).templateCode, "journal_mianmian");
-    assert.equal(rollCatCardTemplate("pack", 0).rarity, "N");
-    assert.equal(rollCatCardTemplate("pack", 0).craft, "linen");
-    assert.equal(rollCatCardTemplate("pack", 21).templateCode, "pixel_mantou");
-    assert.equal(rollCatCardTemplate("pack", 40).templateCode, "journal_nuomi");
-    assert.equal(rollCatCardTemplate("pack", 95).templateCode, "pixel_meiqiu");
-    assert.equal(rollCatCardTemplate("pack", 99).templateCode, "pixel_meiqiu");
+    // Verify exact Series 01 tier quotas (12 N, 8 R, 8 SR, 6 SSR, 6 UR)
+    const countsByTier = Object.fromEntries(
+      CAT_RARITY_ORDER.map((r) => [r, CAT_CARD_POOL.filter((t) => t.rarity === r).length]),
+    );
+    assert.deepEqual(countsByTier, { N: 12, R: 8, SR: 8, SSR: 6, UR: 6 });
 
-    assert.equal(rollCatCardTemplate("stamps", 0).templateCode, "journal_mianmian");
-    assert.equal(rollCatCardTemplate("stamps", 30).templateCode, "journal_nuomi");
-    assert.equal(rollCatCardTemplate("stamps", 92).templateCode, "pixel_meiqiu");
-    assert.equal(rollCatCardTemplate("stamps", 99).templateCode, "pixel_meiqiu");
+    // Verify re-tiered existing 7 cats + flagship UR roster presence
+    assert.equal(getCatTemplate("journal_mianmian").rarity, "SSR");
+    assert.equal(getCatTemplate("journal_nuomi").rarity, "N");
+    assert.equal(getCatTemplate("journal_guihua").rarity, "SR");
+    assert.equal(getCatTemplate("pixel_mantou").rarity, "N");
+    assert.equal(getCatTemplate("pixel_youtiao").rarity, "N");
+    assert.equal(getCatTemplate("pixel_zhishi").rarity, "R");
+    assert.equal(getCatTemplate("pixel_meiqiu").rarity, "SR");
+    for (const urCode of [
+      "journal_naitanglong",
+      "journal_jingxun",
+      "journal_tunju",
+      "pixel_zhihuan",
+      "pixel_taomang",
+      "pixel_mibo",
+    ]) {
+      assert.equal(getCatTemplate(urCode).rarity, "UR", `Expected ${urCode} to be UR`);
+      assert.equal(getCatTemplate(urCode).craft, "gold");
+    }
+
+    // Dynamic odds disclosure sums to exactly 100% for both modes
+    for (const mode of ["pack", "stamps"] as const) {
+      const odds = getActiveTierOdds(mode);
+      const totalBps = odds.reduce((sum, entry) => sum + entry.bps, 0);
+      assert.equal(totalBps, 10_000, `Expected ${mode} active odds to sum to 10,000 bps`);
+      assert.equal(odds.length, 5);
+    }
+
+    // Two-stage basis-point tier boundaries for pack (4500/2800/1600/800/300)
+    assert.equal(CAT_TIER_ODDS_BPS.pack.N, 4500);
+    assert.equal(rollCatCardTemplate("pack", 0, 0).templateCode, "journal_nuomi");
+    assert.equal(rollCatCardTemplate("pack", 0, 0).rarity, "N");
+    assert.equal(rollCatCardTemplate("pack", 4499, 0).rarity, "N");
+    assert.equal(rollCatCardTemplate("pack", 4500, 0).rarity, "R");
+    assert.equal(rollCatCardTemplate("pack", 7299, 0).rarity, "R");
+    assert.equal(rollCatCardTemplate("pack", 7300, 0).rarity, "SR");
+    assert.equal(rollCatCardTemplate("pack", 8899, 0).rarity, "SR");
+    assert.equal(rollCatCardTemplate("pack", 8900, 0).rarity, "SSR");
+    assert.equal(rollCatCardTemplate("pack", 9699, 0).rarity, "SSR");
+    assert.equal(rollCatCardTemplate("pack", 9700, 0).rarity, "UR");
+    assert.equal(rollCatCardTemplate("pack", 9999, 5).rarity, "UR");
+
+    // Two-stage basis-point tier boundaries for stamps (2800/3000/2400/1300/500)
+    assert.equal(rollCatCardTemplate("stamps", 0, 0).rarity, "N");
+    assert.equal(rollCatCardTemplate("stamps", 2799, 0).rarity, "N");
+    assert.equal(rollCatCardTemplate("stamps", 2800, 0).rarity, "R");
+    assert.equal(rollCatCardTemplate("stamps", 5800, 0).rarity, "SR");
+    assert.equal(rollCatCardTemplate("stamps", 8200, 0).rarity, "SSR");
+    assert.equal(rollCatCardTemplate("stamps", 9500, 0).rarity, "UR");
+    assert.equal(rollCatCardTemplate("stamps", 9999, 5).rarity, "UR");
+
+    // Every single cat inside UR tier is reachable via uniform intraRoll in [0, 999_999]
+    const urSeen = new Set<string>();
+    for (let i = 0; i < 6; i++) {
+      const intra = Math.floor(((i + 0.5) * 1_000_000) / 6);
+      urSeen.add(rollCatCardTemplate("pack", 9800, intra).templateCode);
+    }
+    assert.equal(urSeen.size, 6);
+
     // Out-of-bounds rolls clamp safely
-    assert.equal(rollCatCardTemplate("pack", -10).templateCode, "journal_mianmian");
-    assert.equal(rollCatCardTemplate("stamps", 999).templateCode, "pixel_meiqiu");
+    assert.equal(rollCatCardTemplate("pack", -10, -5).rarity, "N");
+    assert.equal(rollCatCardTemplate("stamps", 999_999, 999_999).rarity, "UR");
+
+    // 200-cat scalability test: ZERO 0%-probability deadlock buckets!
+    const synthetic200 = Array.from({ length: 200 }, (_, i) => ({
+      ...CAT_CARD_POOL[i % CAT_CARD_POOL.length],
+      templateCode: `synth_${i}`,
+      rarity: (i < 70 ? "N" : i < 120 ? "R" : i < 160 ? "SR" : i < 186 ? "SSR" : "UR") as
+        | "N"
+        | "R"
+        | "SR"
+        | "SSR"
+        | "UR",
+    }));
+    const synthUrSeen = new Set<string>();
+    for (let i = 0; i < 14; i++) {
+      const intra = Math.floor(((i + 0.5) * 1_000_000) / 14);
+      synthUrSeen.add(rollCatCardTemplate("pack", 9900, intra, synthetic200).templateCode);
+    }
+    assert.equal(synthUrSeen.size, 14, "All 14 UR cats in a 200-cat pool must be equally reachable");
   });
 
   it("normalizes owned cats including N linen cards, deduplicates templates, and maps to roaming specs", () => {
@@ -665,7 +734,6 @@ describe("Stage 3 promotion ladder, study feeding caps, isolated cafe & letters"
     assert.equal(list.length, 4);
     assert.equal(list[2].kind, "wax_seal");
     assert.equal(list[2].giftFish, 25);
-    assert.equal(calendarDaysBetween("2026-12-01", "2026-12-07"), 6);
   });
 
   it("keeps copy dictionary and sprite manifest in sync with NookCatalog and CAT_CARD_POOL", () => {
@@ -688,19 +756,12 @@ describe("Stage 3 promotion ladder, study feeding caps, isolated cafe & letters"
       }
     }
 
-    const poseKeys = ["sit", "happy", "sleep", "walk1", "walk2", "eat", "play"] as const;
-    for (const poseKey of poseKeys) {
-      const box = DEFAULT_CAT_POSE_BOXES[poseKey];
-      assert.ok(box && box.width > 0 && box.height > 0, `invalid default pose box for ${poseKey}`);
-    }
-    assert.equal(hasStudyCatSprites(undefined), false);
-    assert.equal(hasStudyCatSprites({ poses: { sit: "/nook/cats/journal_nuomi/sit.webp" } }), true);
     assert.equal(PREVIEW_RESIDENT_CAT.sprites, CAT_TEMPLATE_SPRITES.journal_nuomi);
 
     // Every configured cat WebP URL in CAT_TEMPLATE_SPRITES must exist on disk with valid WebP header
     const publicRoot = path.resolve(process.cwd(), "public");
     for (const [code, spec] of Object.entries(CAT_TEMPLATE_SPRITES)) {
-      const urls = [spec.spriteUrl, spec.cardUrl, ...Object.values(spec.poses ?? {})].filter(
+      const urls = [spec.spriteUrl, spec.cardUrl].filter(
         (u): u is string => Boolean(u),
       );
       for (const relUrl of urls) {
@@ -1046,13 +1107,13 @@ describe("cleanCopy emoji stripping & Hachimi pure sandbox simulator", () => {
     assert.equal(feedRes.bondGain, 18);
     assert.equal(feedRes.fish, snap.fish - 5);
 
-    // 2. Promote Mianmian consecutively from N -> R -> SR -> SSR -> UR -> UR Wax Seal
+    // 2. Promote Nuomi consecutively from N -> R -> SR -> SSR -> UR -> UR Wax Seal
     let cats = feedRes.cats;
     let fish = feedRes.fish;
     let letters = snap.letters;
     for (let step = 0; step < 5; step++) {
       const promo = simulateSandboxPromoteCat({
-        catId: "sandbox-cat-mianmian",
+        catId: "sandbox-cat-nuomi",
         fish,
         cats,
         letters,
@@ -1064,17 +1125,17 @@ describe("cleanCopy emoji stripping & Hachimi pure sandbox simulator", () => {
       fish = promo.fish;
       letters = promo.letters;
     }
-    const maxedMianmian = cats.find((c) => c.id === "sandbox-cat-mianmian")!;
-    assert.equal(maxedMianmian.rarity, "UR");
-    assert.equal(maxedMianmian.hasWaxSeal, true);
+    const maxedNuomi = cats.find((c) => c.id === "sandbox-cat-nuomi")!;
+    assert.equal(maxedNuomi.rarity, "UR");
+    assert.equal(maxedNuomi.hasWaxSeal, true);
     assert.equal(
-      simulateSandboxPromoteCat({ catId: "sandbox-cat-mianmian", fish, cats, letters, today }).ok,
+      simulateSandboxPromoteCat({ catId: "sandbox-cat-nuomi", fish, cats, letters, today }).ok,
       false,
     );
 
     // 3. Dispatch cafe cat into Study (up to 3 max, removing it from Cafe barSlots)
     const disp = simulateSandboxDispatchCat({
-      catId: "sandbox-cat-nuomi",
+      catId: "sandbox-cat-mantou",
       target: "study",
       cats,
       studyCatIds: snap.studyCatIds,
@@ -1083,13 +1144,13 @@ describe("cleanCopy emoji stripping & Hachimi pure sandbox simulator", () => {
     });
     assert.equal(disp.ok, true);
     if (!disp.ok) throw new Error("expected sandbox dispatch ok");
-    assert.equal(disp.studyCatIds.includes("sandbox-cat-nuomi"), true);
-    assert.equal(disp.cafeState.barSlots.includes("sandbox-cat-nuomi"), false);
+    assert.equal(disp.studyCatIds.includes("sandbox-cat-mantou"), true);
+    assert.equal(disp.cafeState.barSlots.includes("sandbox-cat-mantou"), false);
     assert.ok(disp.cafeState.bankedFish > snap.cafeState.bankedFish);
 
     // 4th study cat must be rejected when Study already holds 3 cats
     const overflow = simulateSandboxDispatchCat({
-      catId: "sandbox-cat-meiqiu",
+      catId: "sandbox-cat-mianmian",
       target: "study",
       cats,
       studyCatIds: disp.studyCatIds,
@@ -1101,7 +1162,8 @@ describe("cleanCopy emoji stripping & Hachimi pure sandbox simulator", () => {
     // 4. Pack pull duplicate awards +25 fish & +15 affection
     const dupPull = simulateSandboxPullPack({
       payMode: "pack",
-      rollPercent: 0, // journal_mianmian (already owned)
+      rollPercent: 0, // N tier, intraRoll 0 -> journal_nuomi (already owned)
+      intraRoll: 0,
       nowMs: t0 + 5000,
       stamps: snap.stamps,
       fish,
@@ -1116,7 +1178,7 @@ describe("cleanCopy emoji stripping & Hachimi pure sandbox simulator", () => {
     // 5. Serve 3 cafe regulars to unlock cafe_guest_milestone_3 letter & claim its gift
     const cafeState = { ...snap.cafeState, totalOrdersServed: 2 };
     const serveRes = simulateSandboxServeCafe({
-      recipeId: "sig_nuomi",
+      recipeId: "sig_mantou",
       fish,
       cats,
       cafeState,
@@ -1386,10 +1448,8 @@ describe("cleanCopy emoji stripping & Hachimi pure sandbox simulator", () => {
     const card3d = buildStandeeWorld3dCardTransform(rightCam, sampleWorld, 0);
     assert.ok(card3d.startsWith(`${buildCameraWorldCssTransform(rightCam)} translate3d(`));
     assert.ok(!card3d.endsWith("deg)"), "0deg worldYaw should omit trailing rotateY");
-    const css3d = buildStandeeWorld3dCssTransform(rightCam, sampleWorld, 0);
-    assert.equal(css3d, `perspective(${rightCam.fov.toFixed(1)}px) ${card3d}`);
-    const css3dSide = buildStandeeWorld3dCssTransform(rightCam, sampleWorld, 90);
-    assert.ok(css3dSide.endsWith(" rotateY(90.00deg)"));
+    const card3dSide = buildStandeeWorld3dCardTransform(rightCam, sampleWorld, 90);
+    assert.ok(card3dSide.endsWith(" rotateY(90.00deg)"));
   });
 
   it("simulates sandbox cafe tip jar claim, equipment upgrades, regular cycling, shop buys & cat rename", () => {

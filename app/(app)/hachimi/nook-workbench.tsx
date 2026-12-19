@@ -53,18 +53,26 @@ export function NookCafeBackbarRail({
   );
 
   const displayCafeRecipes = useMemo(() => {
-    const ownedSigRecipes =
+    const activeSigIds = new Set(
+      unlockedCafeRecipes.filter((r) => !r.combo).map((r) => r.id),
+    );
+    const activeSigs = unlockedCafeRecipes.filter((r) => !r.combo);
+    const extraOwnedSigs =
       cats.length > 0
         ? cats
             .map((c) => CAFE_SIGNATURE_RECIPES.find((r) => r.reqTemplates[0] === c.templateCode))
-            .filter((r): r is (typeof CAFE_SIGNATURE_RECIPES)[number] => Boolean(r))
+            .filter(
+              (r): r is (typeof CAFE_SIGNATURE_RECIPES)[number] =>
+                r != null && !activeSigIds.has(r.id),
+            )
+            .slice(0, 6)
         : CAFE_SIGNATURE_RECIPES.slice(0, 4);
     const activeCombos = unlockedCafeRecipes.filter((r) => r.combo);
     const comboList = [
       ...activeCombos,
       ...CAFE_COMBO_RECIPES.filter((c) => !activeCombos.some((a) => a.id === c.id)),
     ].slice(0, 4);
-    return [...ownedSigRecipes, ...comboList];
+    return [...activeSigs, ...extraOwnedSigs, ...comboList];
   }, [cats, unlockedCafeRecipes]);
 
   if (!visible) return null;
