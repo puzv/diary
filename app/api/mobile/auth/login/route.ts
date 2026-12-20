@@ -10,7 +10,7 @@ import {
 } from "@/lib/auth";
 import { beginLoginAttempt, readClientIp } from "@/lib/login-rate-limit";
 import { mobileJson, parseJsonBody } from "@/lib/mobile-api";
-import { getPrisma } from "@/lib/prisma";
+import { getPrisma, withTransientDbRetry } from "@/lib/prisma";
 
 const INVALID_LOGIN_MESSAGE = "用户名或密码不正确。";
 const LOGIN_UNAVAILABLE_MESSAGE = "登录暂时没有完成，请稍后再试。";
@@ -41,10 +41,12 @@ export async function POST(request: Request) {
       return mobileJson({ ok: false, message: INVALID_LOGIN_MESSAGE }, 401);
     }
 
-    const account = await getPrisma().user.findUnique({
-      where: { username },
-      select: { id: true, displayName: true, username: true, passwordHash: true },
-    });
+    const account = await withTransientDbRetry(() =>
+      getPrisma().user.findUnique({
+        where: { username },
+        select: { id: true, displayName: true, username: true, passwordHash: true },
+      }),
+    );
 
     if (!account?.passwordHash) {
       // Legacy accounts have no login credentials; match scrypt cost to avoid account enumeration.
@@ -63,7 +65,9 @@ export async function POST(request: Request) {
       displayName: account.displayName,
       username: account.username,
     };
-    const token = await issueSession(account.id, REMEMBERED_SESSION_MAX_AGE, user);
+    const token = await withTransientDbRetry(() =>
+      issueSession(account.id, REMEMBERED_SESSION_MAX_AGE, user),
+    );
     outcome = "success";
     return mobileJson({ ok: true, token, user }, 200);
   } catch {

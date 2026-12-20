@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getCurrentSessionUser, type AuthUser } from "@/lib/auth";
+import { getCurrentSessionLookup, type AuthUser } from "@/lib/auth";
 
 export const MOBILE_NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -14,14 +14,20 @@ export async function requireMobileUser(): Promise<
   | { ok: true; user: AuthUser }
   | { ok: false; response: NextResponse<{ ok: false; message: string }> }
 > {
-  const user = await getCurrentSessionUser();
-  if (!user) {
+  const result = await getCurrentSessionLookup();
+  if (result.status === "unavailable") {
+    return {
+      ok: false,
+      response: mobileJson({ ok: false, message: "服务连接波动，请稍后重试。" }, 503),
+    };
+  }
+  if (result.status === "unauthenticated") {
     return {
       ok: false,
       response: mobileJson({ ok: false, message: "请先登录。" }, 401),
     };
   }
-  return { ok: true, user };
+  return { ok: true, user: result.user };
 }
 
 export async function parseJsonBody<T = Record<string, unknown>>(

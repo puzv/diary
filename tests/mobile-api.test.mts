@@ -12,6 +12,7 @@ import {
   buildMobileCatCatalog,
   resolveMobileActiveCatId,
 } from "../lib/nook/mobile-helpers.ts";
+import { isTransientDbConnectionError, withTransientDbRetry } from "../lib/prisma.ts";
 
 describe("bearer token parsing", () => {
   it("accepts valid URL-safe bearer tokens case-insensitively with whitespace", () => {
@@ -176,5 +177,66 @@ describe("mobile entry JSON validation", () => {
       ).ok,
       false,
     );
+  });
+});
+
+describe("transient database retry helper", () => {
+  it("classifies transient Prisma/socket connection errors accurately", () => {
+    assert.equal(isTransientDbConnectionError({ code: "P1001" }), true);
+    assert.equal(isTransientDbConnectionError({ code: "P1017" }), true);
+    assert.equal(isTransientDbConnectionError({ code: "P2024" }), true);
+    assert.equal(isTransientDbConnectionError(new Error("Server has closed the connection.")), true);
+    assert.equal(isTransientDbConnectionError(new Error("read ECONNRESET")), true);
+
+    assert.equal(isTransientDbConnectionError({ code: "P2002" }), false);
+    assert.equal(isTransientDbConnectionError({ code: "P2025" }), false);
+    assert.equal(isTransientDbConnectionError(new Error("bad input")), false);
+    assert.equal(isTransientDbConnectionError(null), false);
+  });
+
+  it("retries once on transient errors and succeeds on the second attempt", async () => {
+    let calls = 0;
+    const result = await withTransientDbRetry(
+      async () => {
+        calls += 1;
+        if (calls === 1) {
+          throw Object.assign(new Error("Server has closed the connection."), { code: "P1017" });
+        }
+        return "ok";
+      },
+      { delayMs: 0 },
+    );
+
+    assert.equal(result, "ok");
+    assert.equal(calls, 2);
+  });
+
+  it("does not retry non-transient errors", async () => {
+    let calls = 0;
+    await assert.rejects(
+      withTransientDbRetry(
+        async () => {
+          calls += 1;
+          throw Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
+        },
+        { delayMs: 0 },
+      ),
+    );
+    assert.equal(calls, 1);
+  });
+
+  it("rethrows when the retry attempt also fails transiently", async () => {
+    let calls = 0;
+    await assert.rejects(
+      withTransientDbRetry(
+        async () => {
+          calls += 1;
+          throw new Error("Connection terminated unexpectedly");
+        },
+        { delayMs: 0 },
+      ),
+      /Connection terminated unexpectedly/,
+    );
+    assert.equal(calls, 2);
   });
 });
