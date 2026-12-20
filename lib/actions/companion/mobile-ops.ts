@@ -12,6 +12,17 @@ import {
   normalizeOwnedCats,
   normalizeStudyFeedState,
 } from "@/lib/nook-catalog";
+import type { CatRarity } from "@/lib/nook/catalog-data";
+import {
+  DEFAULT_MOBILE_SCENE_ID,
+  type MobileAccessorySlot,
+  type MobileCosmeticsState,
+  canCatEquipMobileAccessory,
+  getMobileAccessoryById,
+  getMobileSceneById,
+  hasRequiredCatForMobileCosmetic,
+  normalizeMobileCosmetics,
+} from "@/lib/nook/mobile-cosmetics";
 import { getPrisma } from "@/lib/prisma";
 
 import {
@@ -338,4 +349,319 @@ export async function runFeedMobileCat(
     ok: false,
     message: `小鱼干不足 ${STUDY_FEED_FISH_COST} 🐟，可以去街角猫咖收小费罐或招待熟客赚鱼干。`,
   };
+}
+
+export type BuyMobileCosmeticKind = "accessory" | "scene";
+
+export type BuyMobileCosmeticResult =
+  | {
+      ok: true;
+      fish: number;
+      mobileCosmetics: MobileCosmeticsState;
+      kind: BuyMobileCosmeticKind;
+      itemId: string;
+    }
+  | { ok: false; message: string };
+
+export type UpdateMobileCosmeticsAction =
+  | {
+      action: "equip_accessory";
+      catId: string;
+      slot: MobileAccessorySlot;
+      accessoryId: string;
+    }
+  | {
+      action: "reset_cat_loadout";
+      catId: string;
+    }
+  | {
+      action: "select_scene";
+      sceneId: string;
+    }
+  | {
+      action: "set_auto_match_ur";
+      autoMatchUr: boolean;
+    };
+
+export type UpdateMobileCosmeticsResult =
+  | { ok: true; mobileCosmetics: MobileCosmeticsState }
+  | { ok: false; message: string };
+
+type BuyCosmeticPayload = {
+  fish?: number;
+  mobileCosmetics?: unknown;
+  kind?: BuyMobileCosmeticKind;
+  itemId?: string;
+};
+
+type LockedCosmeticProfileRow = {
+  fish: number;
+  mobile_cosmetics: unknown;
+};
+
+type OwnedCatSummaryRow = {
+  id: string;
+  template_code: string;
+  rarity: string;
+};
+
+/**
+ * Purchases one mobile accessory or stage scene with real DB `fish` and persists
+ * ownership inside `companion_profiles.mobile_cosmetics` with idempotency via
+ * `companion_op_keys`. Never mutates Web-only columns.
+ */
+export async function runBuyMobileCosmetic(
+  ownerId: string,
+  requestId: string,
+  kind: BuyMobileCosmeticKind,
+  itemId: string,
+): Promise<BuyMobileCosmeticResult> {
+  if (!REQUEST_ID_RE.test(requestId)) {
+    return { ok: false, message: "请求凭据格式无效，请重试。" };
+  }
+
+  const accessoryItem = kind === "accessory" ? getMobileAccessoryById(itemId) : null;
+  const sceneItem = kind === "scene" ? getMobileSceneById(itemId) : null;
+
+  if (!accessoryItem && !sceneItem) {
+    return { ok: false, message: "未找到对应的装扮商品。" };
+  }
+  if (sceneItem && sceneItem.id === DEFAULT_MOBILE_SCENE_ID) {
+    return { ok: false, message: "默认场景已拥有，无需购买。" };
+  }
+
+  const priceFish = accessoryItem ? accessoryItem.priceFish : sceneItem!.priceFish;
+  const requiredCatCodes = accessoryItem
+    ? accessoryItem.requiredCatCodes
+    : sceneItem!.requiredCatCodes;
+
+  const outcome = await getPrisma().$transaction(async (tx) => {
+    const [profile] = await tx.$queryRaw<LockedCosmeticProfileRow[]>`
+      SELECT "fish", "mobile_cosmetics"
+      FROM "companion_profiles"
+      WHERE "owner_id" = ${ownerId}::uuid
+      FOR UPDATE
+    `;
+    if (!profile) {
+      return { ok: false as const, message: "伴读档案尚未初始化，请先刷新页面。" };
+    }
+
+    const [existingOp] = await tx.$queryRaw<{ result_payload: BuyCosmeticPayload }[]>`
+      SELECT "result_payload"
+      FROM "companion_op_keys"
+      WHERE "owner_id" = ${ownerId}::uuid AND "request_id" = ${requestId}
+      LIMIT 1
+    `;
+    if (
+      existingOp?.result_payload &&
+      typeof existingOp.result_payload.fish === "number" &&
+      existingOp.result_payload.mobileCosmetics
+    ) {
+      return {
+        ok: true as const,
+        fish: existingOp.result_payload.fish,
+        mobileCosmetics: normalizeMobileCosmetics(existingOp.result_payload.mobileCosmetics),
+        kind: existingOp.result_payload.kind === "scene" ? ("scene" as const) : ("accessory" as const),
+        itemId:
+          typeof existingOp.result_payload.itemId === "string"
+            ? existingOp.result_payload.itemId
+            : itemId,
+      };
+    }
+
+    const cats = await tx.$queryRaw<OwnedCatSummaryRow[]>`
+      SELECT "id"::text AS "id", "template_code", "rarity"
+      FROM "companion_cats"
+      WHERE "owner_id" = ${ownerId}::uuid
+        AND "template_code" = ANY(${ACTIVE_CAT_TEMPLATE_CODES_ARR}::text[])
+    `;
+    const validCatIds = new Set(cats.map((c) => c.id));
+    const ownedCodes = new Set(cats.map((c) => c.template_code));
+    const cosmetics = normalizeMobileCosmetics(profile.mobile_cosmetics, validCatIds);
+
+    if (kind === "accessory" && cosmetics.ownedAccessoryIds.includes(itemId)) {
+      return { ok: false as const, message: "已经拥有这件饰品啦。" };
+    }
+    if (kind === "scene" && cosmetics.ownedSceneIds.includes(itemId)) {
+      return { ok: false as const, message: "已经拥有这个舞台场景啦。" };
+    }
+
+    if (!hasRequiredCatForMobileCosmetic(requiredCatCodes, ownedCodes)) {
+      return {
+        ok: false as const,
+        message:
+          kind === "scene"
+            ? "需要先抽到对应 UR 小猫才能解锁购买该专属场景。"
+            : "需要先抽到对应小猫才能在市场解锁该专属饰品。",
+      };
+    }
+
+    const currentFish = Number(profile.fish);
+    if (currentFish < priceFish) {
+      return { ok: false as const, message: `小鱼干不足 ${priceFish} 🐟，先去攒一点再买吧。` };
+    }
+
+    const nextFish = currentFish - priceFish;
+    const nextCosmetics: MobileCosmeticsState = {
+      ...cosmetics,
+      ownedAccessoryIds:
+        kind === "accessory"
+          ? [...cosmetics.ownedAccessoryIds, itemId]
+          : cosmetics.ownedAccessoryIds,
+      ownedSceneIds:
+        kind === "scene"
+          ? [...cosmetics.ownedSceneIds, itemId]
+          : cosmetics.ownedSceneIds,
+    };
+
+    const nextCosmeticsJson = JSON.stringify(nextCosmetics);
+    await tx.$executeRaw`
+      UPDATE "companion_profiles"
+      SET
+        "fish" = ${nextFish},
+        "mobile_cosmetics" = ${nextCosmeticsJson}::jsonb,
+        "updated_at" = CURRENT_TIMESTAMP
+      WHERE "owner_id" = ${ownerId}::uuid
+    `;
+
+    const payloadJson = JSON.stringify({
+      fish: nextFish,
+      mobileCosmetics: nextCosmetics,
+      kind,
+      itemId,
+    });
+    await tx.$executeRaw`${opKeyCleanupSql(ownerId)}`;
+    await tx.$executeRaw`
+      INSERT INTO "companion_op_keys" ("owner_id", "request_id", "op_type", "result_payload")
+      VALUES (${ownerId}::uuid, ${requestId}, 'MOBILE_BUY_COSMETIC', ${payloadJson}::jsonb)
+    `;
+
+    return {
+      ok: true as const,
+      fish: nextFish,
+      mobileCosmetics: nextCosmetics,
+      kind,
+      itemId,
+    };
+  });
+
+  if (outcome.ok) {
+    revalidatePath("/hachimi");
+  }
+  return outcome;
+}
+
+/**
+ * Updates mobile-only equipped accessories, selected stage scene, or `autoMatchUr`
+ * inside `companion_profiles.mobile_cosmetics` without mutating Web-only columns.
+ */
+export async function runUpdateMobileCosmetics(
+  ownerId: string,
+  input: UpdateMobileCosmeticsAction,
+): Promise<UpdateMobileCosmeticsResult> {
+  return getPrisma().$transaction(async (tx) => {
+    const [profile] = await tx.$queryRaw<LockedCosmeticProfileRow[]>`
+      SELECT "fish", "mobile_cosmetics"
+      FROM "companion_profiles"
+      WHERE "owner_id" = ${ownerId}::uuid
+      FOR UPDATE
+    `;
+    if (!profile) {
+      return { ok: false as const, message: "伴读档案尚未初始化，请先刷新页面。" };
+    }
+
+    const cats = await tx.$queryRaw<OwnedCatSummaryRow[]>`
+      SELECT "id"::text AS "id", "template_code", "rarity"
+      FROM "companion_cats"
+      WHERE "owner_id" = ${ownerId}::uuid
+        AND "template_code" = ANY(${ACTIVE_CAT_TEMPLATE_CODES_ARR}::text[])
+    `;
+    const catById = new Map(cats.map((c) => [c.id, c]));
+    const ownedCodes = new Set(cats.map((c) => c.template_code));
+    const current = normalizeMobileCosmetics(profile.mobile_cosmetics, new Set(catById.keys()));
+
+    let next: MobileCosmeticsState = current;
+
+    if (input.action === "set_auto_match_ur") {
+      next = { ...current, autoMatchUr: input.autoMatchUr };
+    } else if (input.action === "select_scene") {
+      const scene = getMobileSceneById(input.sceneId);
+      if (!scene) {
+        return { ok: false as const, message: "未找到对应的舞台场景。" };
+      }
+      if (!current.ownedSceneIds.includes(scene.id)) {
+        return { ok: false as const, message: "请先在场景市场购买该舞台。" };
+      }
+      if (!hasRequiredCatForMobileCosmetic(scene.requiredCatCodes, ownedCodes)) {
+        return { ok: false as const, message: "需要先抽到对应 UR 小猫才能启用该专属场景。" };
+      }
+      next = { ...current, selectedSceneId: scene.id, autoMatchUr: false };
+    } else if (input.action === "reset_cat_loadout") {
+      if (!UUID_RE.test(input.catId) || !catById.has(input.catId)) {
+        return { ok: false as const, message: "未找到对应的小猫档案。" };
+      }
+      const nextLoadouts = { ...current.loadoutsByCatId };
+      delete nextLoadouts[input.catId];
+      next = { ...current, loadoutsByCatId: nextLoadouts };
+    } else if (input.action === "equip_accessory") {
+      if (!UUID_RE.test(input.catId)) {
+        return { ok: false as const, message: "未找到对应的小猫档案。" };
+      }
+      const targetCat = catById.get(input.catId);
+      if (!targetCat) {
+        return { ok: false as const, message: "未找到对应的小猫档案。" };
+      }
+      if (
+        input.accessoryId === "none" &&
+        ((input.slot === "head" && (targetCat.rarity === "N" || targetCat.rarity === "R")) ||
+          (input.slot === "aura" &&
+            (targetCat.rarity === "N" || targetCat.rarity === "R" || targetCat.rarity === "SR")))
+      ) {
+        return {
+          ok: false as const,
+          message:
+            input.slot === "head" ? "升至 SR 阶解锁头饰栏" : "升至 SSR 阶解锁星眸光韵栏",
+        };
+      }
+      if (input.accessoryId !== "default" && input.accessoryId !== "none") {
+        const item = getMobileAccessoryById(input.accessoryId);
+        if (!item || item.slot !== input.slot) {
+          return { ok: false as const, message: "饰品与部位不匹配。" };
+        }
+        if (!current.ownedAccessoryIds.includes(item.id)) {
+          return { ok: false as const, message: "请先在饰品市场购买这件饰品。" };
+        }
+        const canEquip = canCatEquipMobileAccessory(targetCat.rarity as CatRarity, item);
+        if (!canEquip.ok) {
+          return { ok: false as const, message: canEquip.reason ?? "当前小猫暂不可佩戴该饰品。" };
+        }
+      }
+      const nextLoadouts = { ...current.loadoutsByCatId };
+      const existing = { ...(nextLoadouts[input.catId] ?? {}) };
+      if (input.accessoryId === "default") {
+        delete existing[input.slot];
+      } else {
+        existing[input.slot] = input.accessoryId;
+      }
+      if (Object.keys(existing).length === 0) {
+        delete nextLoadouts[input.catId];
+      } else {
+        nextLoadouts[input.catId] = existing;
+      }
+      next = { ...current, loadoutsByCatId: nextLoadouts };
+    } else {
+      return { ok: false as const, message: "不支持的装扮操作。" };
+    }
+
+    const nextJson = JSON.stringify(next);
+    await tx.$executeRaw`
+      UPDATE "companion_profiles"
+      SET
+        "mobile_cosmetics" = ${nextJson}::jsonb,
+        "updated_at" = CURRENT_TIMESTAMP
+      WHERE "owner_id" = ${ownerId}::uuid
+    `;
+
+    return { ok: true as const, mobileCosmetics: next };
+  });
 }

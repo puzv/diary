@@ -18,6 +18,10 @@ import {
   normalizeStudyCatIds,
   normalizeStudyFeedState,
 } from "@/lib/nook-catalog";
+import {
+  type MobileCosmeticsState,
+  normalizeMobileCosmetics,
+} from "@/lib/nook/mobile-cosmetics";
 import { getPrisma } from "@/lib/prisma";
 
 export type CompanionSummary = {
@@ -31,6 +35,7 @@ export type CompanionSummary = {
   serverNowMs: number;
   roamingCatId: string | null;
   mobileFeaturedCatId: string | null;
+  mobileCosmetics: MobileCosmeticsState;
   studyCatIds: string[];
   studyFeedState: StudyFeedState;
   cafeState: CafeState;
@@ -50,6 +55,7 @@ type BootstrapRow = {
   newly_checked_in: boolean;
   roaming_cat_id: string | null;
   mobile_featured_cat_id: string | null;
+  mobile_cosmetics: unknown;
   study_cat_ids: unknown;
   study_feed_state: unknown;
   cafe_state: unknown;
@@ -237,6 +243,7 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
         to_char("last_app_checkin_date", 'YYYY-MM-DD') AS "last_app_checkin_date",
         "roaming_cat_id"::text AS "roaming_cat_id",
         "mobile_featured_cat_id"::text AS "mobile_featured_cat_id",
+        "mobile_cosmetics",
         "study_cat_ids",
         "study_feed_state",
         "cafe_state",
@@ -312,6 +319,7 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
       (SELECT "just_checked_in" FROM checkin_gate) AS "newly_checked_in",
       u."roaming_cat_id",
       u."mobile_featured_cat_id",
+      u."mobile_cosmetics",
       u."study_cat_ids",
       u."study_feed_state",
       u."cafe_state",
@@ -335,6 +343,7 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
       serverNowMs: nowMs,
       roamingCatId: null,
       mobileFeaturedCatId: null,
+      mobileCosmetics: normalizeMobileCosmetics(null),
       studyCatIds: [],
       studyFeedState: normalizeStudyFeedState(null, today),
       cafeState: normalizeCafeState(null, [], today, nowMs),
@@ -355,6 +364,10 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
     row.mobile_featured_cat_id && cats.some((c) => c.id === row.mobile_featured_cat_id)
       ? row.mobile_featured_cat_id
       : null;
+  const mobileCosmetics = normalizeMobileCosmetics(
+    row.mobile_cosmetics,
+    new Set(cats.map((c) => c.id)),
+  );
   const studyFeedState = normalizeStudyFeedState(row.study_feed_state, today);
 
   const letters = normalizeCompanionLetters(row.letters);
@@ -370,6 +383,7 @@ export async function getHachimiBootstrap(ownerId: string): Promise<CompanionSum
     serverNowMs: nowMs,
     roamingCatId,
     mobileFeaturedCatId,
+    mobileCosmetics,
     studyCatIds,
     studyFeedState,
     cafeState,
