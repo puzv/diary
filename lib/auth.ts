@@ -12,7 +12,7 @@ import {
   verifyDummyPassword,
   verifyPassword,
 } from "@/lib/password-crypto";
-import { getPrisma } from "@/lib/prisma";
+import { getPrisma, withTransientDbRetry } from "@/lib/prisma";
 
 export { normalizeUsername, passwordValidationMessage } from "@/lib/auth-rules";
 export { readBearerToken };
@@ -40,6 +40,11 @@ export type AuthUser = {
   displayName: string;
   username: string | null;
 };
+
+export type SessionLookupResult =
+  | { status: "authenticated"; user: AuthUser }
+  | { status: "unauthenticated" }
+  | { status: "unavailable" };
 
 type CachedSessionEntry = {
   user: AuthUser;
@@ -209,48 +214,40 @@ export async function createAccountWithSession(
   return token;
 }
 
-async function findSessionUser(token: string): Promise<AuthUser | null> {
+async function lookupSessionUser(token: string): Promise<SessionLookupResult> {
   const tokenDigest = digestSessionToken(token);
   const cached = readCachedSession(tokenDigest);
   if (cached) {
-    return cached;
+    return { status: "authenticated", user: cached };
   }
 
   try {
-    const session = await getPrisma().session.findUnique({
-      where: { tokenDigest },
-      select: {
-        expiresAt: true,
-        user: {
-          select: {
-            id: true,
-            displayName: true,
-            username: true,
+    const session = await withTransientDbRetry(() =>
+      getPrisma().session.findUnique({
+        where: { tokenDigest },
+        select: {
+          expiresAt: true,
+          user: {
+            select: {
+              id: true,
+              displayName: true,
+              username: true,
+            },
           },
         },
-      },
-    });
+      }),
+    );
 
     if (!session || session.expiresAt.getTime() <= Date.now()) {
-      return null;
+      return { status: "unauthenticated" };
     }
 
     writeCachedSession(tokenDigest, session.user, session.expiresAt);
-    return session.user;
+    return { status: "authenticated", user: session.user };
   } catch {
-    // Authentication fails closed on database errors. Nothing secret is logged.
-    return null;
+    // Callers decide how to surface transient database outages without logging secrets.
+    return { status: "unavailable" };
   }
-}
-
-function getSessionUser(
-  token: string | undefined,
-): Promise<AuthUser | null> {
-  if (!token) {
-    return Promise.resolve(null);
-  }
-
-  return findSessionUser(token);
 }
 
 /**
@@ -268,9 +265,19 @@ export async function getCurrentRequestToken(): Promise<string | null> {
   return cookieStore.get(SESSION_COOKIE_NAME)?.value ?? null;
 }
 
-export const getCurrentSessionUser = cache(async (): Promise<AuthUser | null> => {
+export const getCurrentSessionLookup = cache(async (): Promise<SessionLookupResult> => {
   const token = await getCurrentRequestToken();
-  return getSessionUser(token ?? undefined);
+  if (!token) {
+    return { status: "unauthenticated" };
+  }
+
+  return lookupSessionUser(token);
+});
+
+export const getCurrentSessionUser = cache(async (): Promise<AuthUser | null> => {
+  const result = await getCurrentSessionLookup();
+  // Authentication fails closed on database errors for Web routes.
+  return result.status === "authenticated" ? result.user : null;
 });
 
 /**
