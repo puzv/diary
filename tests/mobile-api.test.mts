@@ -12,6 +12,14 @@ import {
   buildMobileCatCatalog,
   resolveMobileActiveCatId,
 } from "../lib/nook/mobile-helpers.ts";
+import {
+  DEFAULT_MOBILE_SCENE_ID,
+  MOBILE_ACCESSORY_CATALOG,
+  MOBILE_SCENE_CATALOG,
+  canCatEquipMobileAccessory,
+  hasRequiredCatForMobileCosmetic,
+  normalizeMobileCosmetics,
+} from "../lib/nook/mobile-cosmetics.ts";
 import { isTransientDbConnectionError, withTransientDbRetry } from "../lib/prisma.ts";
 
 describe("bearer token parsing", () => {
@@ -238,5 +246,88 @@ describe("transient database retry helper", () => {
       /Connection terminated unexpectedly/,
     );
     assert.equal(calls, 2);
+  });
+});
+
+describe("mobile cosmetics catalog and normalization", () => {
+  it("matches all 30 accessories, 10 scenes, and valid Series 01 cat codes", () => {
+    assert.equal(MOBILE_ACCESSORY_CATALOG.length, 30);
+    assert.equal(MOBILE_SCENE_CATALOG.length, 10);
+
+    const catalogCodes = new Set(buildMobileCatCatalog().map((c) => c.templateCode));
+    const accIds = new Set<string>();
+    for (const item of MOBILE_ACCESSORY_CATALOG) {
+      assert.equal(accIds.has(item.id), false);
+      accIds.add(item.id);
+      assert.ok(item.priceFish > 0);
+      for (const code of item.requiredCatCodes ?? []) {
+        assert.equal(catalogCodes.has(code), true, `Missing cat code ${code} for ${item.id}`);
+      }
+    }
+
+    const sceneIds = new Set<string>();
+    for (const scene of MOBILE_SCENE_CATALOG) {
+      assert.equal(sceneIds.has(scene.id), false);
+      sceneIds.add(scene.id);
+      if (scene.id === DEFAULT_MOBILE_SCENE_ID) {
+        assert.equal(scene.priceFish, 0);
+      } else if (scene.kind === "ur_exclusive") {
+        assert.equal(scene.priceFish, 180);
+      } else {
+        assert.ok(scene.priceFish > 0);
+      }
+      for (const code of scene.requiredCatCodes ?? []) {
+        assert.equal(catalogCodes.has(code), true, `Missing cat code ${code} for ${scene.id}`);
+      }
+    }
+  });
+
+  it("normalizes cosmetics safely and drops unowned or invalid entries", () => {
+    const normalized = normalizeMobileCosmetics(
+      {
+        ownedAccessoryIds: ["neck_crimson_bow", "fake_item", "neck_crimson_bow"],
+        ownedSceneIds: ["tea_veranda", "fake_scene"],
+        selectedSceneId: "midnight_lantern",
+        autoMatchUr: false,
+        loadoutsByCatId: {
+          "cat-1": { neck: "neck_crimson_bow", head: "head_beret", aura: "none" },
+          "cat-stale": { neck: "neck_crimson_bow" },
+          __proto__: { neck: "neck_crimson_bow" },
+        },
+      },
+      new Set(["cat-1"]),
+    );
+
+    assert.deepEqual(normalized.ownedAccessoryIds, ["neck_crimson_bow"]);
+    assert.deepEqual(normalized.ownedSceneIds.sort(), [DEFAULT_MOBILE_SCENE_ID, "tea_veranda"].sort());
+    assert.equal(normalized.selectedSceneId, DEFAULT_MOBILE_SCENE_ID);
+    assert.equal(normalized.autoMatchUr, false);
+    assert.deepEqual(normalized.loadoutsByCatId, {
+      "cat-1": { neck: "neck_crimson_bow", aura: "none" },
+    });
+  });
+
+  it("enforces rarity slot and cat-ownership rules", () => {
+    const genNeck = MOBILE_ACCESSORY_CATALOG.find((x) => x.id === "neck_crimson_bow")!;
+    const srNeck = MOBILE_ACCESSORY_CATALOG.find((x) => x.id === "neck_lanyard")!;
+    const srHead = MOBILE_ACCESSORY_CATALOG.find((x) => x.id === "head_beret")!;
+    const ssrAura = MOBILE_ACCESSORY_CATALOG.find((x) => x.id === "aura_aurora_eye")!;
+
+    assert.equal(canCatEquipMobileAccessory("N", genNeck).ok, true);
+    assert.equal(canCatEquipMobileAccessory("N", srNeck).ok, false);
+    assert.equal(canCatEquipMobileAccessory("R", srNeck).ok, true);
+    assert.equal(canCatEquipMobileAccessory("R", srHead).ok, false);
+    assert.equal(canCatEquipMobileAccessory("SR", srHead).ok, true);
+    assert.equal(canCatEquipMobileAccessory("SR", ssrAura).ok, false);
+    assert.equal(canCatEquipMobileAccessory("SSR", ssrAura).ok, true);
+
+    assert.equal(
+      hasRequiredCatForMobileCosmetic(["journal_yantai"], new Set(["journal_guihua"])),
+      false,
+    );
+    assert.equal(
+      hasRequiredCatForMobileCosmetic(["journal_yantai"], new Set(["journal_yantai"])),
+      true,
+    );
   });
 });

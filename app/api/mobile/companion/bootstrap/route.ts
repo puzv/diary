@@ -33,6 +33,7 @@ export async function GET() {
         today: summary.today,
         serverNowMs: summary.serverNowMs,
         activeCatId,
+        mobileCosmetics: summary.mobileCosmetics,
         studyFeedState: summary.studyFeedState,
         feedAvailability,
         letters: summary.letters,
